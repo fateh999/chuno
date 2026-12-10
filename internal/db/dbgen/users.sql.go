@@ -54,6 +54,20 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	return i, err
 }
 
+const deleteMember = `-- name: DeleteMember :execrows
+DELETE FROM users WHERE id = $1 AND role <> 'owner'
+`
+
+// Removes a member and, through ON DELETE CASCADE, their sessions. Never the
+// owner.
+func (q *Queries) DeleteMember(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteMember, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getOwner = `-- name: GetOwner :one
 SELECT id, name, email, password_hash, role, created_at FROM users WHERE role = 'owner'
 `
@@ -106,6 +120,68 @@ func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const listMembers = `-- name: ListMembers :many
+SELECT u.id, u.name, u.email, u.role, u.created_at,
+       (SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id)::timestamptz AS last_seen_at
+FROM users u
+ORDER BY u.role = 'owner' DESC, u.created_at
+`
+
+type ListMembersRow struct {
+	ID         pgtype.UUID
+	Name       string
+	Email      string
+	Role       string
+	CreatedAt  pgtype.Timestamptz
+	LastSeenAt pgtype.Timestamptz
+}
+
+// Everyone on the team, owner first, with when they last used the app.
+func (q *Queries) ListMembers(ctx context.Context) ([]ListMembersRow, error) {
+	rows, err := q.db.Query(ctx, listMembers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMembersRow
+	for rows.Next() {
+		var i ListMembersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Email,
+			&i.Role,
+			&i.CreatedAt,
+			&i.LastSeenAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setMemberRole = `-- name: SetMemberRole :execrows
+UPDATE users SET role = $1 WHERE id = $2 AND role <> 'owner'
+`
+
+type SetMemberRoleParams struct {
+	Role string
+	ID   pgtype.UUID
+}
+
+// The owner's role never changes here.
+func (q *Queries) SetMemberRole(ctx context.Context, arg SetMemberRoleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setMemberRole, arg.Role, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateUserPassword = `-- name: UpdateUserPassword :exec
