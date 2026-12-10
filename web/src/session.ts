@@ -57,13 +57,15 @@ export interface ApiError {
   field?: string
   /** The HTTP status; 401 means this device was logged out. */
   status?: number
+  /** The whole answer, for errors that carry more (like a storage test's steps). */
+  details?: Record<string, unknown>
 }
 
 const OFFLINE: ApiError = { error: "Can't reach the server. Check your connection and try again." }
 
 async function errorOf(res: Response): Promise<ApiError> {
-  const data = (await res.json().catch(() => ({}))) as Partial<ApiError>
-  return { error: data.error || 'Something went wrong. Try again.', field: data.field, status: res.status }
+  const data = (await res.json().catch(() => ({}))) as Partial<ApiError> & Record<string, unknown>
+  return { error: data.error || 'Something went wrong. Try again.', field: data.field, status: res.status, details: data }
 }
 
 /** POSTs JSON. The API only takes JSON: that is part of its CSRF defence. */

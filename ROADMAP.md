@@ -24,7 +24,7 @@ Self-hosted photo selection for wedding photographers. Go + Postgres + S3-compat
 
 ## M2 · Storage
 
-- [ ] **#9 Storage connection.** Bucket settings, connection test, signed links. _(after #6)_
+- [x] **#9 Storage connection.** Bucket settings, connection test, signed links. _(after #6)_
 
 ## M3 · Galleries and upload
 
