@@ -17,6 +17,7 @@ import { TeamPage } from './screens/Team'
 
 // Only in `vite dev`: production builds drop this import entirely.
 const DevComponents = import.meta.env.DEV ? lazy(() => import('./dev/Components')) : null
+const DevWatermark = import.meta.env.DEV ? lazy(() => import('./dev/Watermark')) : null
 
 async function logout() {
   await postJSON('/api/logout')
@@ -65,7 +66,8 @@ export function App({
     applyDashboardTheme(next)
     setConfig(next)
   }, [])
-  const dev = DevComponents && path === '/dev/components'
+  const DevPage = path === '/dev/components' ? DevComponents : path === '/dev/watermark' ? DevWatermark : null
+  const dev = !!DevPage
   // Send signed-out visitors to Login (or Setup on a fresh install), and
   // signed-in ones away from those screens.
   const redirect = dev
@@ -81,9 +83,9 @@ export function App({
       <ReloadConfigContext.Provider value={reloadConfig}>
         <SessionContext.Provider value={session}>
           <SiteNotice text={config.siteNotice} />
-          {dev ? (
+          {DevPage ? (
             <Suspense>
-              <DevComponents />
+              <DevPage />
             </Suspense>
           ) : (
             <Page path={shown} session={session} />
