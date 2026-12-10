@@ -36,6 +36,7 @@ const json = (status: number, body?: unknown) =>
   Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status }))
 
 let fetchMock: ReturnType<typeof vi.fn>
+let go: ReturnType<typeof vi.spyOn>
 /** Replies by path; records every call. */
 function serve(routes: Record<string, (body: Record<string, unknown>) => Promise<Response>>) {
   fetchMock.mockImplementation((path: string, init?: RequestInit) => {
@@ -49,7 +50,7 @@ const calls = () => fetchMock.mock.calls.map(([path, init]) => [path, init?.body
 beforeEach(() => {
   fetchMock = vi.fn()
   vi.stubGlobal('fetch', fetchMock)
-  vi.spyOn(nav, 'go').mockImplementation(() => {})
+  go = vi.spyOn(nav, 'go').mockImplementation(() => {})
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -149,6 +150,113 @@ describe('Team', () => {
     expect(redirectFor('/team/invite', as('uploader'), true)).toBe('/')
     expect(redirectFor('/team', as('owner'), true)).toBeNull()
     expect(redirectFor(`/join/${TOKEN}`, { user: null, setupOpen: false }, true)).toBeNull()
+  })
+})
+
+describe('Invite flow (phones)', () => {
+  it('makes the link and shows it once, with pending invites', async () => {
+    serve({
+      '/api/invites': (body) => json(200, { invite: { id: 'i1', name: body.name, email: body.email, role: body.role, expiresAt: inHours(48) }, link: LINK }),
+      '/api/team': () => json(200, { members: [], invites: [{ ...TEAM.invites[0], expiresAt: inHours(48) }] }),
+    })
+    render(<App config={config} session={as('owner', '')} path="/team/invite" />)
+    expect(screen.getByRole('link', { name: 'Team' })).toHaveAttribute('href', '/team')
+    await userEvent.type(screen.getByLabelText('Name'), 'Pooja')
+    await userEvent.type(screen.getByLabelText('Email'), 'pooja@gmail.com')
+    expect(screen.getByRole('radio', { name: /Editor/ })).toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: 'Create invite link' }))
+
+    expect(await screen.findByRole('heading', { name: 'Invite link ready' })).toBeInTheDocument()
+    expect(screen.getByText('For Pooja · Editor')).toBeInTheDocument()
+    expect(screen.getByText('photos.friendstudios.in/join/k3J9xQ7mPq2…')).toBeInTheDocument()
+    expect(screen.getByText('Works once · expires in 48 hours · shown only now')).toBeInTheDocument()
+    expect(
+      screen.getByText('Send it to Pooja directly, not in a group. Anyone with this link can join Friend Studios as an Editor.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Send on WhatsApp' })).toHaveAttribute(
+      'href',
+      whatsAppURL(inviteMessage('Pooja', 'Friend Studios', 'editor', LINK)),
+    )
+    expect(await screen.findByText('Pooja · Editor')).toBeInTheDocument()
+    expect(screen.getByText('Expires in 48 hours')).toBeInTheDocument()
+
+    // Going back drops the link: it is never shown again.
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.queryByText(/k3J9xQ/)).toBeNull()
+  })
+})
+
+describe('Join', () => {
+  const info = { name: 'Pooja', email: 'pooja@gmail.com', role: 'editor', expiresAt: inHours(31) }
+
+  it('shows the invite, then joins and goes to the welcome page', async () => {
+    serve({ '/api/join/check': () => json(200, info), '/api/join': () => json(200, { ok: true }) })
+    render(<App config={config} path={`/join/${TOKEN}`} />)
+    expect(await screen.findByLabelText('Email')).toHaveValue('pooja@gmail.com')
+    expect(screen.getByRole('heading', { name: 'Join Friend Studios' })).toBeInTheDocument()
+    expect(screen.getByText(/You've been invited as an/)).toHaveTextContent(
+      "You've been invited as an Editor: you can create galleries, share client links and export selections.",
+    )
+    expect(screen.getByLabelText('Email')).toHaveAttribute('readonly')
+    expect(screen.getByLabelText('Your name')).toHaveValue('Pooja')
+    expect(screen.getByText('This link works once and expires in 31 hours.')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('Choose a password'), 'a long password')
+    await userEvent.click(screen.getByRole('button', { name: 'Join studio' }))
+    expect(calls()).toEqual([
+      ['/api/join/check', { token: TOKEN }],
+      ['/api/join', { token: TOKEN, name: 'Pooja', password: 'a long password' }],
+    ])
+    expect(go).toHaveBeenCalledWith('/welcome')
+  })
+
+  it('shows a short password error on the field', async () => {
+    serve({ '/api/join/check': () => json(200, info), '/api/join': () => json(400, { error: 'Use at least 10 characters.', field: 'password' }) })
+    render(<App config={config} path={`/join/${TOKEN}`} />)
+    await userEvent.type(await screen.findByLabelText('Choose a password'), 'short')
+    await userEvent.click(screen.getByRole('button', { name: 'Join studio' }))
+    expect(await screen.findByText('Use at least 10 characters.')).toBeInTheDocument()
+    expect(go).not.toHaveBeenCalled()
+  })
+
+  it('shows the invalid page for a used, expired or revoked link', async () => {
+    serve({ '/api/join/check': () => json(404, { error: "This link isn't valid anymore." }) })
+    render(<App config={config} path={`/join/${TOKEN}`} />)
+    expect(await screen.findByRole('heading', { name: "This link isn't valid anymore" })).toBeInTheDocument()
+    expect(screen.getByText('Ask the studio to send you a new invite. Links work once and expire after 48 hours.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Already joined? Log in' })).toHaveAttribute('href', '/login')
+  })
+
+  it('shows the invalid page when the link is used while the form is open', async () => {
+    serve({ '/api/join/check': () => json(200, info), '/api/join': () => json(404, { error: "This link isn't valid anymore." }) })
+    render(<App config={config} path={`/join/${TOKEN}`} />)
+    await userEvent.type(await screen.findByLabelText('Choose a password'), 'a long password')
+    await userEvent.click(screen.getByRole('button', { name: 'Join studio' }))
+    expect(await screen.findByRole('heading', { name: "This link isn't valid anymore" })).toBeInTheDocument()
+  })
+})
+
+describe('Roles in the app', () => {
+  it('welcomes a new Editor to galleries without Team or Storage', () => {
+    render(<App config={config} session={as('editor')} path="/welcome" />)
+    expect(screen.getByRole('status')).toHaveTextContent("Welcome, PoojaYou're an Editor at Friend Studios.")
+    expect(screen.getByRole('heading', { name: 'Galleries' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'New gallery' })).toHaveLength(2)
+    expect(screen.queryByRole('link', { name: 'Team' })).toBeNull()
+    expect(screen.queryByText('Getting set up')).toBeNull()
+    expect(screen.queryByText(/storage/i)).toBeNull()
+  })
+
+  it('gives an Uploader no gallery creation', () => {
+    render(<App config={config} session={as('uploader')} path="/" />)
+    expect(screen.getByRole('heading', { name: 'Nothing to upload to yet' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /New gallery/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Team' })).toBeNull()
+  })
+
+  it('shows Team to the owner', () => {
+    render(<App config={config} session={as('owner')} path="/" />)
+    expect(screen.getByRole('link', { name: 'Team' })).toHaveAttribute('href', '/team')
   })
 })
 

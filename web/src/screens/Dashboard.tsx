@@ -1,8 +1,10 @@
-import { useFeature } from '../config'
+import { useEffect } from 'react'
+import { useConfig, useFeature } from '../config'
 import { COOKIE_PATH } from '../components/cookie'
 import { AppShell } from '../components/navigation'
 import { Button, Card, EmptyState } from '../components/ui'
-import type { Checklist } from '../session'
+import { can, useSession, type Checklist } from '../session'
+import { ROLE_LABEL, withArticle } from '../team'
 
 interface Item {
   done: boolean
@@ -69,10 +71,53 @@ export function GettingSetUp({ checklist }: { checklist: Checklist }) {
   )
 }
 
-/** The galleries page before the first gallery. */
-export function Dashboard({ checklist, onLogout }: { checklist: Checklist; onLogout: () => void }) {
+
+/** Shown once, right after someone joins with an invite. */
+function Welcome() {
+  const { branding } = useConfig()
+  const { user } = useSession()
+  if (!user) return null
+  return (
+    <div role="status" className="welcome">
+      <svg aria-hidden="true" width="48" height="48" viewBox="0 0 100 100">
+        <path d={COOKIE_PATH} fill="var(--md-success)" />
+        <path d="M33 51l11 11 23-24" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span className="welcome-text">
+        <b>Welcome, {user.name}</b>
+        <span>
+          You're {withArticle(ROLE_LABEL[user.role])} at {branding.studioName}.
+        </span>
+      </span>
+    </div>
+  )
+}
+
+/**
+ * The galleries page before the first gallery. What it offers depends on the
+ * role: only people who manage galleries can create one, and only the owner
+ * sees the "Getting set up" checklist.
+ */
+export function Dashboard({
+  checklist,
+  onLogout,
+  welcome,
+}: {
+  checklist: Checklist
+  onLogout: () => void
+  /** Right after joining with an invite. */
+  welcome?: boolean
+}) {
+  const session = useSession()
+  // Show the welcome once: a reload lands on the plain galleries page.
+  useEffect(() => {
+    if (welcome) window.history.replaceState(null, '', '/')
+  }, [welcome])
+  const manages = can(session, 'galleries.manage')
+  const owner = session.user?.role === 'owner'
   return (
     <AppShell active="galleries" onLogout={onLogout}>
+      {welcome && <Welcome />}
       <div className="page-head">
         <h1 className="page-title">Galleries</h1>
         <span className="page-sub">No galleries yet</span>
@@ -80,21 +125,29 @@ export function Dashboard({ checklist, onLogout }: { checklist: Checklist; onLog
       <div className="split">
         <div className="split-main">
           <Card>
-            <EmptyState
-              title="Create your first gallery"
-              action={
-                <Button variant="fab" icon="plus" href="/galleries/new">
-                  New gallery
-                </Button>
-              }
-            >
-              Upload a wedding, share a link with the family, and get their album picks back.
-            </EmptyState>
+            {manages ? (
+              <EmptyState
+                title="Create your first gallery"
+                action={
+                  <Button variant="fab" icon="plus" href="/galleries/new">
+                    New gallery
+                  </Button>
+                }
+              >
+                Upload a wedding, share a link with the family, and get their album picks back.
+              </EmptyState>
+            ) : (
+              <EmptyState title="Nothing to upload to yet">
+                When the studio adds a gallery, you can upload its photos here.
+              </EmptyState>
+            )}
           </Card>
         </div>
-        <aside className="split-side">
-          <GettingSetUp checklist={checklist} />
-        </aside>
+        {owner && (
+          <aside className="split-side">
+            <GettingSetUp checklist={checklist} />
+          </aside>
+        )}
       </div>
     </AppShell>
   )

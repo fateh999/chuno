@@ -429,3 +429,137 @@ a.auth-link { text-decoration: none; }
 .invite-link-actions { display: flex; gap: 8px; }
 .invite-link-actions > .btn { flex: 1 1 0; }
 .invite-warning { font-size: 12px; font-weight: 600; color: var(--md-primary); }
+
+/* Invite flow (phones): one column, the main button at the bottom. */
+.flow-page,
+.flow-form {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.flow-page { min-height: 100vh; max-width: 480px; margin: 0 auto; padding: 12px 20px 20px; }
+.flow-form { flex-grow: 1; }
+.flow-head { display: flex; flex-direction: column; gap: 10px; }
+.flow-fields { display: flex; flex-direction: column; gap: 16px; }
+.flow-spacer { flex-grow: 1; }
+.flow-submit { height: 60px; font-size: 17px; }
+.back-link {
+  align-self: flex-start;
+  height: 48px;
+  padding: 0;
+  border: none;
+  background: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+  text-decoration: none;
+  cursor: pointer;
+}
+.back-link > span {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  background: var(--md-surface-high);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.role-cards { border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.role-cards > legend { padding: 0; margin-bottom: 8px; }
+.role-card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: var(--md-surface-card);
+  border-radius: 12px;
+  padding: 16px;
+  cursor: pointer;
+}
+.role-card-on { background: var(--md-secondary-container); border-radius: 24px; }
+.role-card > input { width: 20px; height: 20px; margin: 0; accent-color: var(--md-primary); flex-shrink: 0; }
+.role-card-text { display: flex; flex-direction: column; gap: 2px; }
+.role-card-text > b { font-size: 16px; }
+.role-card-text > span { font-size: 13px; color: var(--md-on-surface-variant); }
+.role-card-check { margin-left: auto; flex-shrink: 0; }
+.flow-link-card { background: var(--md-surface-low); border-radius: var(--radius-card); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.invite-link-text-big { font-size: 14px; padding: 12px; border-radius: 12px; }
+.connected { display: flex; gap: 2px; }
+.connected > .btn { font-size: 15px; font-weight: 700; padding: 0 12px; }
+.connected-main { flex: 1.4 1 0; border-radius: 999px 8px 8px 999px; }
+.connected-side { flex: 1 1 0; border-radius: 8px 999px 999px 8px; }
+.flow-note {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-radius: 20px;
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.flow-pending { display: flex; flex-direction: column; gap: 8px; }
+.pending {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--md-surface-card);
+  border-radius: 24px;
+  padding: 12px 12px 12px 16px;
+}
+.pending > .avatar { width: 40px; height: 40px; color: var(--md-on-tertiary-container); }
+.pending-name { font-size: 15px; }
+.pending-sub { font-size: 12px; color: var(--md-on-surface-variant); }
+
+/* Join */
+.field > input[readonly] { background: var(--md-surface-high); color: var(--md-on-surface-variant); border-color: var(--md-surface-high); }
+.field > input[readonly]:focus { outline: none; }
+.join-role { color: var(--md-on-surface); }
+.join-expiry { font-size: 13px; color: var(--md-on-surface-variant); text-align: center; }
+/* On phones the join form fills the screen, as in the design. */
+@media (max-width: 671px) {
+  .auth-page:has(.join-card) { align-items: stretch; padding: 28px 20px 20px; }
+  .join-card { background: none; padding: 0; border-radius: 0; }
+}
+
+/* Invite link no longer works */
+.invalid-page {
+  min-height: 100vh;
+  max-width: 420px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  text-align: center;
+}
+.invalid-art { position: relative; width: 120px; height: 120px; color: var(--md-on-surface-variant); }
+.invalid-art > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.invalid-page > h1 { margin: 0; font-size: 32px; font-weight: 850; letter-spacing: -0.8px; line-height: 1.1; }
+.invalid-page > p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--md-on-surface-variant); }
+.invalid-login { align-self: stretch; height: 48px; font-size: 14px; }
+
+/* Welcome, after joining */
+.welcome {
+  background: var(--md-success-container);
+  color: var(--md-on-success-container);
+  border-radius: var(--radius-card);
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.welcome > svg { flex-shrink: 0; }
+.welcome-text { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.welcome-text > b { font-size: 19px; }
+
+/* Team page: the invite form sits beside the list on wide screens; phones get a button to its own page. */
+.team-invite-button { display: none; }
+@media (max-width: 671px) {
+  .team-invite-button { display: inline-flex; }
+  .team-invite-side { display: none; }
+}

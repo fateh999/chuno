@@ -175,6 +175,10 @@ export function TeamPage({ onLogout }: { onLogout: () => void }) {
       </div>
       <div className="split">
         <div className="split-main team-main">
+          {/* Phones only (CSS): there the invite form is its own page. */}
+          <Button icon="plus" href="/team/invite" className="team-invite-button">
+            Invite someone
+          </Button>
           {error && (
             <p role="alert" className="form-error">
               {error}
@@ -200,6 +204,7 @@ export function TeamPage({ onLogout }: { onLogout: () => void }) {
             </span>
           </div>
         </div>
+        {/* Wide screens only (CSS). It stays mounted, so a resize never loses a link shown once. */}
         <aside className="split-side team-invite-side">
           <InviteCard onCreated={reload} />
         </aside>
