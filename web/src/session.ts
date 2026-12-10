@@ -112,6 +112,7 @@ export function redirectFor(path: string, session: Session, setupEnabled: boolea
   if (session.user) {
     if (path === '/login' || path === '/setup' || path === '/recover') return '/'
     if ((path === '/team' || path.startsWith('/team/')) && !can(session, 'team.manage')) return '/'
+    if (path === '/galleries/new' && !can(session, 'galleries.manage')) return '/'
     if (path === '/settings' || path.startsWith('/settings/')) {
       const tab = path.split('/')[2]
       // Storage is for the owner only, and only when it can be edited in the app.
