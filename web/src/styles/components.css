@@ -408,6 +408,9 @@ a.auth-link { text-decoration: none; }
   color: var(--md-on-surface);
   cursor: pointer;
 }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* A member's reset link, shown once under their row. */
+.reset-link-box { flex: 1 1 100%; }
 .role-legend { display: flex; flex-wrap: wrap; gap: 8px; }
 .role-legend > span { background: var(--md-surface-high); color: var(--md-on-surface); padding: 8px 12px; border-radius: 12px; font-size: 13px; }
 .role-legend > .role-legend-owner { background: var(--md-primary-container); color: var(--md-on-primary-container); }
@@ -521,6 +524,10 @@ a.auth-link { text-decoration: none; }
 @media (max-width: 671px) {
   .auth-page:has(.join-card) { align-items: stretch; padding: 28px 20px 20px; }
   .join-card { background: none; padding: 0; border-radius: 0; }
+  /* The reset page's button sits at the bottom of the screen. */
+  .reset-card { min-height: calc(100vh - 48px); }
+  .reset-form { flex-grow: 1; gap: 16px; }
+  .reset-form > .auth-submit { margin-top: auto; height: 60px; font-size: 17px; }
 }
 
 /* Invite link no longer works */

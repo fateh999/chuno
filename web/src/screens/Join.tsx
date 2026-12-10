@@ -21,8 +21,11 @@ const ROLE_INTRO: Record<Role, string> = {
   uploader: 'you can upload photos to the studio’s galleries.',
 }
 
-/** For links that are used, expired, revoked or made up: they all look the same. */
-export function InviteInvalid() {
+/**
+ * For invite and reset links that are used, expired, revoked or made up: they
+ * all look the same.
+ */
+export function InviteInvalid({ reset }: { reset?: boolean }) {
   return (
     <main className="invalid-page">
       <span className="invalid-art" aria-hidden="true">
@@ -34,9 +37,12 @@ export function InviteInvalid() {
         </span>
       </span>
       <h1>This link isn't valid anymore</h1>
-      <p>Ask the studio to send you a new invite. Links work once and expire after 48 hours.</p>
+      <p>
+        {reset ? 'Ask your studio owner to send you a new reset link.' : 'Ask the studio to send you a new invite.'} Links work once
+        and expire after 48 hours.
+      </p>
       <a className="btn btn-text invalid-login" href="/login">
-        Already joined? Log in
+        {reset ? 'Back to log in' : 'Already joined? Log in'}
       </a>
     </main>
   )

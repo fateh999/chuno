@@ -8,6 +8,7 @@ import { InviteFlow } from './screens/InviteFlow'
 import { Join } from './screens/Join'
 import { Login } from './screens/Login'
 import { Recover } from './screens/Recover'
+import { Reset } from './screens/Reset'
 import { Settings } from './screens/Settings'
 import { Setup } from './screens/Setup'
 import { TeamPage } from './screens/Team'
@@ -22,6 +23,7 @@ async function logout() {
 
 function Page({ path, session }: { path: string; session: Session }) {
   if (path.startsWith('/join/')) return <Join token={path.slice('/join/'.length)} />
+  if (path.startsWith('/reset/')) return <Reset token={path.slice('/reset/'.length)} />
   if (path === '/setup') return <Setup />
   if (path === '/recover') return <Recover />
   if (path === '/login' || !session.user) return <Login />
@@ -36,7 +38,7 @@ function Page({ path, session }: { path: string; session: Session }) {
     <Dashboard
       checklist={session.checklist ?? { studioCreated: true, brandingAdded: false, storageReady: false, teamInvited: false }}
       onLogout={logout}
-      welcome={path === '/welcome'}
+      welcome={path === '/welcome' ? 'joined' : path === '/password-saved' ? 'password' : undefined}
     />
   )
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useConfig } from '../config'
 import { requestJSON, type ApiError, type ApiResult } from '../session'
-import { inviteMessage, whatsAppURL, type CreatedInvite, type Invite, type InviteRole, type Member, type Team } from '../team'
+import { inviteMessage, whatsAppURL, type CreatedInvite, type CreatedReset, type Invite, type InviteRole, type Member, type Team } from '../team'
 
 const loadTeam = () => requestJSON<Team>('/api/team', undefined, 'GET')
 
@@ -39,6 +39,20 @@ export function useTeamActions(reload: () => Promise<void>, setError: (e: string
       if (window.confirm(`Remove ${name}? They'll be logged out on every device.`)) void act(`/api/team/${m.id}/remove`)
     },
   }
+}
+
+/**
+ * Reset links from the Team page. Only the newest is kept: making one for a
+ * member cancels their older link on the server.
+ */
+export function useResetLink(setError: (e: string | null) => void) {
+  const [reset, setReset] = useState<{ memberId: string; created: CreatedReset } | null>(null)
+  const send = async (m: Member) => {
+    const res = await requestJSON<CreatedReset>(`/api/team/${m.id}/reset-link`)
+    setError(res.error ? res.error.error : null)
+    setReset(res.data ? { memberId: m.id, created: res.data } : null)
+  }
+  return { reset, send }
 }
 
 /** The invite form's state: name, email, role, and the link once made. */
