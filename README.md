@@ -118,8 +118,8 @@ Every setting is an environment variable. A bad or missing required value stops 
 ## Owner forgot the password
 
 1. On the login page, choose **Owner? Recover with your setup code**.
-2. Choose **Print a new setup code**. A new code appears in the server logs as a `WARN` line with `setup_code`. It works once, for 15 minutes, and asking again replaces it.
-3. Enter the code and a new password. Every device signed in as the owner is logged out.
+2. Choose **Print a new setup code**. A new code appears in the server logs as a `WARN` line with `setup_code`. It works once, for 15 minutes. Asking again prints another code without cancelling earlier ones, so someone else pressing the button can't lock you out; use any code from the last 15 minutes. At most 20 codes wait at once.
+3. Enter the code and a new password. Every device signed in as the owner is logged out, and every other waiting code stops working.
 
 The recovery link only shows when `SETUP_CODE_ENABLED` is `true`. If you set it to `false`, recover like this: set `SETUP_CODE_ENABLED=true`, restart, follow the steps above, then set it back to `false` and restart. Once an owner exists, turning it on only opens recovery; it never allows a second setup.
 

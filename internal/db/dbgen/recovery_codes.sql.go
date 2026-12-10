@@ -11,6 +11,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countLiveRecoveryCodes = `-- name: CountLiveRecoveryCodes :one
+SELECT count(*) FROM recovery_codes WHERE used_at IS NULL AND expires_at > now()
+`
+
+// Unused codes that haven't expired yet.
+func (q *Queries) CountLiveRecoveryCodes(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countLiveRecoveryCodes)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createRecoveryCode = `-- name: CreateRecoveryCode :exec
 INSERT INTO recovery_codes (code_hash, expires_at) VALUES ($1, $2)
 `
@@ -25,29 +37,43 @@ func (q *Queries) CreateRecoveryCode(ctx context.Context, arg CreateRecoveryCode
 	return err
 }
 
-const getRecoveryCode = `-- name: GetRecoveryCode :one
-SELECT id, code_hash, created_at, expires_at, used_at FROM recovery_codes WHERE used_at IS NULL ORDER BY created_at DESC LIMIT 1
+const listLiveRecoveryCodes = `-- name: ListLiveRecoveryCodes :many
+SELECT id, code_hash, created_at, expires_at, used_at FROM recovery_codes WHERE used_at IS NULL AND expires_at > now() ORDER BY created_at DESC
 `
 
-// The newest unused code. The app checks it and its expiry.
-func (q *Queries) GetRecoveryCode(ctx context.Context) (RecoveryCode, error) {
-	row := q.db.QueryRow(ctx, getRecoveryCode)
-	var i RecoveryCode
-	err := row.Scan(
-		&i.ID,
-		&i.CodeHash,
-		&i.CreatedAt,
-		&i.ExpiresAt,
-		&i.UsedAt,
-	)
-	return i, err
+// Every unused, unexpired code. Asking for a new code never ends the
+// others, so someone else asking can't cancel the owner's code.
+func (q *Queries) ListLiveRecoveryCodes(ctx context.Context) ([]RecoveryCode, error) {
+	rows, err := q.db.Query(ctx, listLiveRecoveryCodes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecoveryCode
+	for rows.Next() {
+		var i RecoveryCode
+		if err := rows.Scan(
+			&i.ID,
+			&i.CodeHash,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.UsedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const retireRecoveryCodes = `-- name: RetireRecoveryCodes :exec
 UPDATE recovery_codes SET used_at = now() WHERE used_at IS NULL
 `
 
-// Ends every unused code, before a new one is made.
+// Ends every unused code, once a recovery has worked.
 func (q *Queries) RetireRecoveryCodes(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, retireRecoveryCodes)
 	return err

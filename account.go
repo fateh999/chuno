@@ -3,6 +3,7 @@ package chuno
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -39,6 +40,9 @@ const (
 // send visitors' IPs to an outside service, so without it the city is left
 // out.
 const cityHeader = "CF-IPCity"
+
+// maxLiveRecoveryCodes caps how many unexpired recovery codes can wait at once.
+const maxLiveRecoveryCodes = 20
 
 func (a *authAPI) cityOf(r *http.Request) string {
 	if !a.cfg.TrustedProxy {
@@ -262,15 +266,23 @@ func (a *authAPI) requestRecovery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code, hash := auth.NewRecoveryCode()
-	made := false
+	made, capped := false, false
 	err := a.db.Tx(r, func(q *dbgen.Queries) error {
 		if _, err := q.GetOwner(r.Context()); errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		} else if err != nil {
 			return err
 		}
-		if err := q.RetireRecoveryCodes(r.Context()); err != nil {
+		// Earlier codes stay valid until they expire: if a new request ended
+		// them, anyone could keep cancelling the owner's code. The cap stops
+		// requests from many addresses filling the table and the logs.
+		live, err := q.CountLiveRecoveryCodes(r.Context())
+		if err != nil {
 			return err
+		}
+		if live >= maxLiveRecoveryCodes {
+			capped = true
+			return nil
 		}
 		made = true
 		return q.CreateRecoveryCode(r.Context(), dbgen.CreateRecoveryCodeParams{
@@ -285,6 +297,8 @@ func (a *authAPI) requestRecovery(w http.ResponseWriter, r *http.Request) {
 	if made {
 		a.logger.WarnContext(r.Context(), "owner recovery: open "+a.cfg.BaseURL.String()+"/recover and enter this setup code. It works once, within 15 minutes",
 			"setup_code", code, "ip", clientIPOf(r))
+	} else if capped {
+		a.logger.WarnContext(r.Context(), "owner recovery asked for, but "+strconv.Itoa(maxLiveRecoveryCodes)+" codes are already waiting; no new code made. Use one printed in the last 15 minutes", "ip", clientIPOf(r))
 	} else {
 		a.logger.InfoContext(r.Context(), "owner recovery asked for, but there is no owner yet", "ip", clientIPOf(r))
 	}
@@ -298,18 +312,19 @@ type recoverRequest struct {
 
 // checkRecoveryCode returns the newest unused code's id if input matches it.
 func checkRecoveryCode(r *http.Request, q *dbgen.Queries, input string) (pgtype.UUID, error) {
-	c, err := q.GetRecoveryCode(r.Context())
-	if errors.Is(err, pgx.ErrNoRows) {
-		return c.ID, reply(http.StatusForbidden, msgWrongRecovery, "code")
-	}
+	var none pgtype.UUID
+	codes, err := q.ListLiveRecoveryCodes(r.Context())
 	if err != nil {
-		return c.ID, err
+		return none, err
 	}
-	stored := auth.StoredRecoveryCode{Hash: c.CodeHash, ExpiresAt: c.ExpiresAt.Time, Used: c.UsedAt.Valid}
-	if !stored.Matches(input, time.Now()) {
-		return c.ID, reply(http.StatusForbidden, msgWrongRecovery, "code")
+	now := time.Now()
+	for _, c := range codes {
+		stored := auth.StoredRecoveryCode{Hash: c.CodeHash, ExpiresAt: c.ExpiresAt.Time, Used: c.UsedAt.Valid}
+		if stored.Matches(input, now) {
+			return c.ID, nil
+		}
 	}
-	return c.ID, nil
+	return none, reply(http.StatusForbidden, msgWrongRecovery, "code")
 }
 
 // replyTx runs fn in a transaction and answers a replyError or server error.
@@ -387,6 +402,10 @@ func (a *authAPI) recoverOwner(w http.ResponseWriter, r *http.Request) {
 		}
 		if n == 0 {
 			return reply(http.StatusForbidden, msgWrongRecovery, "code")
+		}
+		// Recovery worked: no other code waiting in the logs may be used now.
+		if err := q.RetireRecoveryCodes(r.Context()); err != nil {
+			return err
 		}
 		owner, err := q.GetOwner(r.Context())
 		if err != nil {

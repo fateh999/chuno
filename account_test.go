@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -218,7 +219,8 @@ func TestOwnerRecovery(t *testing.T) {
 	mac := a.owner()
 	phone := a.login("a long password", uaSafariIPhone)
 
-	// Asking again replaces the code.
+	// Asking again makes a second code; the first one keeps working, so
+	// someone else asking can't cancel the owner's code.
 	for range 2 {
 		if rec := a.post("/api/recover/request", `{}`, nil); rec.Code != http.StatusOK || rec.Body.String() != "{\"ok\":true}\n" {
 			t.Fatalf("request: %d %s", rec.Code, rec.Body.String())
@@ -229,8 +231,8 @@ func TestOwnerRecovery(t *testing.T) {
 		t.Fatalf("codes in the logs = %v", codes)
 	}
 	old, code := codes[0], codes[1]
-	if rec := a.post("/api/recover/check", recoverBody(old, ""), nil); rec.Code != http.StatusForbidden || errorOf(rec) != msgWrongRecovery {
-		t.Errorf("replaced code: %d %s", rec.Code, rec.Body.String())
+	if rec := a.post("/api/recover/check", recoverBody(old, ""), nil); rec.Code != http.StatusOK {
+		t.Errorf("earlier code stopped working: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := a.post("/api/recover/check", recoverBody(strings.ToLower(code), ""), nil); rec.Code != http.StatusOK {
 		t.Errorf("check code: %d %s", rec.Code, rec.Body.String())
@@ -258,9 +260,12 @@ func TestOwnerRecovery(t *testing.T) {
 	}
 	a.login("a new long password", uaSafariIPhone)
 
-	// The code works once.
+	// The code works once, and recovering ends the other waiting code too.
 	if rec := a.post("/api/recover", recoverBody(code, "yet another password"), nil); rec.Code != http.StatusForbidden || errorOf(rec) != msgWrongRecovery {
 		t.Errorf("code used twice: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := a.post("/api/recover/check", recoverBody(old, ""), nil); rec.Code != http.StatusForbidden || errorOf(rec) != msgWrongRecovery {
+		t.Errorf("other code still works after recovery: %d %s", rec.Code, rec.Body.String())
 	}
 
 	// A code expires after 15 minutes.
@@ -280,6 +285,30 @@ func TestOwnerRecovery(t *testing.T) {
 	}
 	if rec := a.post("/api/recover", recoverBody(late, "yet another password"), nil); rec.Code != http.StatusForbidden || errorOf(rec) != msgWrongRecovery {
 		t.Errorf("expired code: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// Requests stop making codes once maxLiveRecoveryCodes are waiting, but
+// the ones already printed keep working.
+func TestRecoveryCodeCap(t *testing.T) {
+	a := newAuthTest(t)
+	a.owner()
+	for i := range maxLiveRecoveryCodes + 3 {
+		a.ip = "10.0." + strconv.Itoa(i) + ".1:4000" // many addresses, past the per-IP limit
+		if rec := a.post("/api/recover/request", `{}`, nil); rec.Code != http.StatusOK {
+			t.Fatalf("request %d: %d %s", i, rec.Code, rec.Body.String())
+		}
+	}
+	codes := a.recoveryCodes()
+	if len(codes) != maxLiveRecoveryCodes {
+		t.Fatalf("printed %d codes, want %d", len(codes), maxLiveRecoveryCodes)
+	}
+	if !strings.Contains(a.logs.String(), "codes are already waiting") {
+		t.Error("cap not logged")
+	}
+	a.ip = "10.1.0.1:4000"
+	if rec := a.post("/api/recover/check", recoverBody(codes[0], ""), nil); rec.Code != http.StatusOK {
+		t.Errorf("first code stopped working: %d %s", rec.Code, rec.Body.String())
 	}
 }
 
