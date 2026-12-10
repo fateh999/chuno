@@ -1,0 +1,85 @@
+import type { ReactNode } from 'react'
+import { useConfig, useFeature } from '../config'
+import { COOKIE_PATH } from './cookie'
+import { Button } from './ui'
+import { Icon, type IconName } from './Icon'
+
+/** The studio logo, or the default mark drawn in the theme colour. */
+export function StudioMark({ size = 48 }: { size?: number }) {
+  const { branding } = useConfig()
+  const label = `${branding.studioName} logo`
+  if (branding.logoUrl) return <img src={branding.logoUrl} alt={label} width={size} height={size} />
+  return (
+    <svg role="img" aria-label={label} width={size} height={size} viewBox="0 0 100 100" style={{ flexShrink: 0 }}>
+      <path d={COOKIE_PATH} fill="var(--md-primary)" />
+      <circle cx="48" cy="53" r="20" fill="none" stroke="var(--md-on-primary)" strokeWidth="8" />
+      <circle cx="48" cy="53" r="6" fill="var(--md-on-primary)" />
+      <circle cx="70" cy="30" r="5.5" fill="var(--md-on-primary)" />
+    </svg>
+  )
+}
+
+export type RailSection = 'galleries' | 'team' | 'settings'
+
+const RAIL: { id: RailSection; label: string; href: string; icon: IconName }[] = [
+  { id: 'galleries', label: 'Galleries', href: '/', icon: 'galleries' },
+  { id: 'team', label: 'Team', href: '/team', icon: 'team' },
+  { id: 'settings', label: 'Settings', href: '/settings', icon: 'settings' },
+]
+
+export function NavRail({ active }: { active?: RailSection }) {
+  const { branding } = useConfig()
+  return (
+    <nav className="rail" aria-label="Main">
+      <span className="rail-brand">
+        <StudioMark />
+        <span>{branding.studioName}</span>
+      </span>
+      <Button variant="fab" icon="plus" href="/galleries/new" aria-label="New gallery" />
+      {RAIL.map((item) => (
+        <a key={item.id} className="rail-item" href={item.href} aria-current={item.id === active ? 'page' : undefined}>
+          <span>
+            <Icon name={item.icon} />
+          </span>
+          {item.label}
+        </a>
+      ))}
+    </nav>
+  )
+}
+
+export type SettingsTab = 'branding' | 'watermark' | 'storage' | 'account'
+
+/** Settings sections. Storage is hidden when STORAGE_SETTINGS_EDITABLE=false. */
+export function SettingsTabs({ active }: { active: SettingsTab }) {
+  const storage = useFeature('storageSettingsEditable')
+  const tabs: [SettingsTab, string][] = [
+    ['branding', 'Branding'],
+    ['watermark', 'Watermark'],
+    ['storage', 'Storage'],
+    ['account', 'Account'],
+  ]
+  return (
+    <nav aria-label="Settings sections" className="segmented">
+      {tabs
+        .filter(([id]) => id !== 'storage' || storage)
+        .map(([id, label]) => (
+          <a key={id} className="segment" href={`/settings/${id}`} aria-current={id === active ? 'page' : undefined}>
+            {label}
+          </a>
+        ))}
+    </nav>
+  )
+}
+
+/** The photographer layout: rail on the left, rounded surface for the page. */
+export function AppShell({ active, children }: { active?: RailSection; children: ReactNode }) {
+  return (
+    <div className="shell">
+      <NavRail active={active} />
+      <main className="shell-main">
+        <div className="shell-content">{children}</div>
+      </main>
+    </div>
+  )
+}
