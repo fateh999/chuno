@@ -124,9 +124,11 @@ type gallery struct {
 	Downloads     string     `json:"downloads"`
 	Status        string     `json:"status"`
 	// State is the dashboard state (galleryState).
-	State     string    `json:"state"`
-	Photos    int64     `json:"photos"`
-	Picks     int64     `json:"picks"`
+	State  string `json:"state"`
+	Photos int64  `json:"photos"`
+	Picks  int64  `json:"picks"`
+	// Uploading is true while photos are being uploaded to the gallery.
+	Uploading bool      `json:"uploading"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
@@ -142,6 +144,7 @@ func toGallery(g dbgen.Gallery, photos, picks int64, now time.Time) gallery {
 		PIN: g.PinEnabled, Watermark: g.Watermark, FullQuality: g.FullQuality, Downloads: g.Downloads,
 		Status: g.Status, State: galleryState(g.Status, shared, days, picks, now),
 		Photos: photos, Picks: picks, CreatedAt: g.CreatedAt.Time,
+		Uploading: g.LastUploadAt.Valid && now.Sub(g.LastUploadAt.Time) < uploadingFor,
 	}
 }
 
