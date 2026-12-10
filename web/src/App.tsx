@@ -4,9 +4,11 @@ import { SiteNotice } from './components/ui'
 import { nav, postJSON, redirectFor, SessionContext, SIGNED_OUT, type Session } from './session'
 import { Dashboard } from './screens/Dashboard'
 import type { SettingsTab } from './components/navigation'
+import { GalleryUpload } from './screens/GalleryUpload'
 import { InviteFlow } from './screens/InviteFlow'
 import { Join } from './screens/Join'
 import { Login } from './screens/Login'
+import { NewGallery } from './screens/NewGallery'
 import { Recover } from './screens/Recover'
 import { Reset } from './screens/Reset'
 import { Settings } from './screens/Settings'
@@ -33,6 +35,10 @@ function Page({ path, session }: { path: string; session: Session }) {
   // redirectFor keeps everyone but the owner out of /team.
   if (path === '/team') return <TeamPage onLogout={logout} />
   if (path === '/team/invite') return <InviteFlow />
+  // redirectFor keeps people who can't make galleries out of /galleries/new.
+  if (path === '/galleries/new') return <NewGallery onLogout={logout} />
+  const upload = /^\/galleries\/([^/]+)\/upload$/.exec(path)
+  if (upload) return <GalleryUpload id={upload[1]} onLogout={logout} />
   // Real screens for the other paths arrive with later issues.
   return (
     <Dashboard

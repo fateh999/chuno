@@ -94,11 +94,14 @@ export function SegmentedGroup<T extends string>({
   options,
   value,
   onChange,
+  hint,
 }: {
   label: string
   options: { value: T; label: string }[]
   value: T
   onChange: (value: T) => void
+  /** A note under the buttons. */
+  hint?: string
 }) {
   return (
     <div className="field">
@@ -117,6 +120,7 @@ export function SegmentedGroup<T extends string>({
           </button>
         ))}
       </div>
+      {hint && <span className="field-hint">{hint}</span>}
     </div>
   )
 }
