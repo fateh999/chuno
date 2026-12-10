@@ -28,7 +28,7 @@ import (
 
 // roleOwner is the studio owner, made by first-run setup. The database
 // allows only one.
-const roleOwner = "owner"
+const roleOwner = auth.RoleOwner
 
 const minPasswordLength = 10
 
@@ -97,6 +97,9 @@ type sessionUser struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
 	Role  string `json:"role"`
+	// Permissions tell the frontend which screens to show. The API checks
+	// them again on every request (requirePermission).
+	Permissions []string `json:"permissions"`
 }
 
 // checklist is the dashboard's "Getting set up" card.
@@ -129,7 +132,7 @@ func (a *authAPI) currentUser(r *http.Request, q *dbgen.Queries) (*sessionUser, 
 	if err != nil {
 		return nil, err
 	}
-	return &sessionUser{ID: row.ID.String(), Name: row.Name, Email: row.Email, Role: row.Role}, nil
+	return &sessionUser{ID: row.ID.String(), Name: row.Name, Email: row.Email, Role: row.Role, Permissions: auth.Permissions(row.Role)}, nil
 }
 
 // GET /api/session: who is signed in, and whether first-run setup is open.

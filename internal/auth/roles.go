@@ -1,0 +1,58 @@
+package auth
+
+import "slices"
+
+// Roles. A studio has exactly one owner (made by first-run setup); everyone
+// else joins with an invite as an editor or an uploader.
+const (
+	RoleOwner    = "owner"
+	RoleEditor   = "editor"
+	RoleUploader = "uploader"
+)
+
+// Permission names one thing a role may do. API routes ask for a permission,
+// never a role, so what a role can do is decided only in rolePermissions.
+type Permission string
+
+// Permissions. Gallery, export and storage routes arrive in later issues and
+// guard themselves with these.
+const (
+	// PermGalleriesManage: create and edit galleries, their settings and
+	// client links.
+	PermGalleriesManage Permission = "galleries.manage"
+	// PermExportsRead: download selections and CSV exports.
+	PermExportsRead Permission = "exports.read"
+	// PermPhotosUpload: upload photos to a gallery.
+	PermPhotosUpload Permission = "photos.upload"
+	// PermTeamManage: invite, change and remove team members.
+	PermTeamManage Permission = "team.manage"
+	// PermStorageManage: change the storage connection.
+	PermStorageManage Permission = "storage.manage"
+)
+
+var rolePermissions = map[string][]Permission{
+	RoleOwner:    {PermGalleriesManage, PermExportsRead, PermPhotosUpload, PermTeamManage, PermStorageManage},
+	RoleEditor:   {PermGalleriesManage, PermExportsRead, PermPhotosUpload},
+	RoleUploader: {PermPhotosUpload},
+}
+
+// Can reports whether role has permission p. Unknown roles have none.
+func Can(role string, p Permission) bool {
+	return slices.Contains(rolePermissions[role], p)
+}
+
+// Permissions lists what role may do, for the frontend to show or hide
+// screens. The API checks again on every request.
+func Permissions(role string) []string {
+	out := []string{}
+	for _, p := range rolePermissions[role] {
+		out = append(out, string(p))
+	}
+	return out
+}
+
+// InvitableRole reports whether an invite can give role. Nobody can be
+// invited as, or changed into, the owner.
+func InvitableRole(role string) bool {
+	return role == RoleEditor || role == RoleUploader
+}
