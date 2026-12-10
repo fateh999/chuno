@@ -72,7 +72,14 @@ export function SettingsTabs({ active }: { active: SettingsTab }) {
       {tabs
         .filter(([id]) => id !== 'storage' || storage)
         .map(([id, label]) => (
-          <a key={id} className="segment" href={`/settings/${id}`} aria-current={id === active ? 'page' : undefined}>
+          <a
+            key={id}
+            className="segment"
+            href={`/settings/${id}`}
+            aria-current={id === active ? 'page' : undefined}
+            // On phones the tabs scroll sideways: keep the open one in view.
+            ref={id === active ? (el) => el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) : undefined}
+          >
             {label}
           </a>
         ))}

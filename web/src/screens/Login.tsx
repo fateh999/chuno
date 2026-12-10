@@ -1,10 +1,12 @@
-import { useConfig } from '../config'
+import { useConfig, useFeature } from '../config'
 import { StudioMark } from '../components/navigation'
 import { Button, Field } from '../components/ui'
 import { useAuthForm } from './AuthForm'
 
 export function Login() {
   const { branding } = useConfig()
+  // Owner recovery uses a setup code, so it follows SETUP_CODE_ENABLED.
+  const recovery = useFeature('setupCode')
   const { submit, field, formError, busy } = useAuthForm('/api/login', { email: '', password: '' })
 
   return (
@@ -27,10 +29,15 @@ export function Login() {
             Log in
           </Button>
         </form>
-        <div className="auth-note">
+        <div className="auth-note auth-note-compact">
           <span>
             <b>Forgot your password?</b> Ask your studio owner to send you a reset link.
           </span>
+          {recovery && (
+            <a className="auth-note-link" href="/recover">
+              Owner? Recover with your setup code
+            </a>
+          )}
         </div>
       </div>
     </main>

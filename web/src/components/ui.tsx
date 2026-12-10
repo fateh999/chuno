@@ -36,7 +36,7 @@ export function Button({ variant = 'filled', small, icon, href, className, child
   )
 }
 
-type ChipTone = 'primary' | 'strong' | 'tertiary' | 'success' | 'neutral'
+type ChipTone = 'primary' | 'secondary' | 'strong' | 'tertiary' | 'success' | 'neutral'
 
 /** A status label. With onClick it becomes a filter chip that can be selected. */
 export function Chip({
