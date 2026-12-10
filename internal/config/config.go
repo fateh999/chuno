@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/fateh999/chuno/internal/storage"
 )
 
 // Config holds every install-wide setting. See .env.example for each one.
@@ -195,10 +197,14 @@ func (p *parser) s3() S3Config {
 		p.fail("S3 storage needs all four S3_ variables or none; missing %s", strings.Join(missing, ", "))
 	}
 	if vals[0] != "" {
-		u, err := url.Parse(vals[0])
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			p.fail("S3_ENDPOINT must be a full http or https address")
+		endpoint, err := storage.CheckEndpoint(vals[0])
+		if err != nil {
+			p.fail("S3_ENDPOINT must be a full http or https address with no path (the bucket goes in S3_BUCKET)")
 		}
+		vals[0] = endpoint
+	}
+	if vals[1] != "" && storage.CheckBucketName(vals[1]) != nil {
+		p.fail("S3_BUCKET must be 3 to 63 lowercase letters, digits, dots or dashes, got %q", vals[1])
 	}
 	prefix := strings.Trim(p.get("STORAGE_PREFIX"), "/")
 	for _, part := range strings.Split(prefix, "/") {
@@ -208,7 +214,7 @@ func (p *parser) s3() S3Config {
 		}
 	}
 	return S3Config{
-		Endpoint:        strings.TrimRight(vals[0], "/"),
+		Endpoint:        vals[0],
 		Bucket:          vals[1],
 		AccessKeyID:     vals[2],
 		SecretAccessKey: vals[3],
