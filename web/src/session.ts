@@ -1,6 +1,22 @@
+import { createContext, useContext } from 'react'
+
+/** Permission names from the API (internal/auth/roles.go). */
+export type Permission = 'galleries.manage' | 'exports.read' | 'photos.upload' | 'team.manage' | 'storage.manage'
+
+export type Role = 'owner' | 'editor' | 'uploader'
+
+export interface User {
+  id: string
+  name: string
+  email: string
+  role: Role
+  /** What this user's role may do. The API checks again on every request. */
+  permissions: Permission[]
+}
+
 /** What GET /api/session returns. */
 export interface Session {
-  user: { id: string; name: string; email: string; role: string } | null
+  user: User | null
   /** First-run setup can still create the owner. */
   setupOpen: boolean
   checklist?: Checklist
@@ -26,6 +42,16 @@ export async function loadSession(fetchFn: typeof fetch = fetch): Promise<Sessio
   }
 }
 
+/** Whether the signed-in user may do something. */
+export const can = (session: Session, permission: Permission) => !!session.user?.permissions.includes(permission)
+
+export const SessionContext = createContext<Session>(SIGNED_OUT)
+
+export const useSession = () => useContext(SessionContext)
+
+/** Whether the signed-in user may do something, for showing or hiding UI. */
+export const useCan = (permission: Permission) => can(useSession(), permission)
+
 export interface ApiError {
   error: string
   field?: string
@@ -42,15 +68,24 @@ async function errorOf(res: Response): Promise<ApiError> {
 
 /** POSTs JSON. The API only takes JSON: that is part of its CSRF defence. */
 export async function postJSON(path: string, body: unknown = {}): Promise<ApiError | null> {
+  const res = await requestJSON(path, body)
+  return res.error ?? null
+}
+
+export type ApiResult<T> = { data: T; error?: undefined; status: number } | { data?: undefined; error: ApiError; status: number }
+
+/** POSTs JSON (or GETs, without a body) and reads the JSON answer. */
+export async function requestJSON<T = unknown>(path: string, body?: unknown, method: 'GET' | 'POST' = 'POST'): Promise<ApiResult<T>> {
   try {
     const res = await fetch(path, {
-      method: 'POST',
+      method,
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(body),
+      ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}),
     })
-    return res.ok ? null : await errorOf(res)
+    if (!res.ok) return { error: await errorOf(res), status: res.status }
+    return { data: (await res.json().catch(() => ({}))) as T, status: res.status }
   } catch {
-    return OFFLINE
+    return { error: OFFLINE, status: 0 }
   }
 }
 
@@ -70,11 +105,16 @@ const SETTINGS_TABS = ['branding', 'watermark', 'storage', 'account']
 /** Where a path should go for this session, or null to stay. */
 export function redirectFor(path: string, session: Session, setupEnabled: boolean, storageEditable = true): string | null {
   const setupOpen = setupEnabled && session.setupOpen
+  // Invite links work signed in or out.
+  if (path.startsWith('/join/')) return null
   if (session.user) {
     if (path === '/login' || path === '/setup' || path === '/recover') return '/'
+    if ((path === '/team' || path.startsWith('/team/')) && !can(session, 'team.manage')) return '/'
     if (path === '/settings' || path.startsWith('/settings/')) {
       const tab = path.split('/')[2]
-      const ok = SETTINGS_TABS.includes(tab) && (tab !== 'storage' || storageEditable) && path.split('/').length === 3
+      // Storage is for the owner only, and only when it can be edited in the app.
+      const storageOK = storageEditable && can(session, 'storage.manage')
+      const ok = SETTINGS_TABS.includes(tab) && (tab !== 'storage' || storageOK) && path.split('/').length === 3
       return ok ? null : '/settings/branding'
     }
     return null

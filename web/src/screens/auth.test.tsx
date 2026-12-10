@@ -28,7 +28,13 @@ afterEach(() => {
 const fresh: Session = { user: null, setupOpen: true }
 const signedOut: Session = { user: null, setupOpen: false }
 const owner: Session = {
-  user: { id: '1', name: '', email: 'owner@example.com', role: 'owner' },
+  user: {
+    id: '1',
+    name: '',
+    email: 'owner@example.com',
+    role: 'owner',
+    permissions: ['galleries.manage', 'exports.read', 'photos.upload', 'team.manage', 'storage.manage'],
+  },
   setupOpen: false,
   checklist: { studioCreated: true, brandingAdded: false, storageReady: false, teamInvited: false },
 }

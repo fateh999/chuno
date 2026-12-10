@@ -349,3 +349,83 @@
 .auth-note-compact { padding: 14px 16px; gap: 6px; }
 .auth-note-link { font-weight: 600; text-decoration: none; }
 a.auth-link { text-decoration: none; }
+
+/* Team page */
+.page-head-tight { gap: 6px; }
+.page-eyebrow { font-size: 14px; font-weight: 600; color: var(--md-on-surface-variant); }
+.team-main { gap: 12px; }
+.member-list,
+.pending-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.member {
+  background: var(--md-surface-card);
+  padding: 14px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  border-radius: 6px;
+}
+.member:first-child { border-radius: 24px 24px 6px 6px; }
+.member:last-child { border-radius: 6px 6px 24px 24px; }
+.member:only-child { border-radius: 24px; }
+.avatar {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--md-on-surface);
+}
+.avatar-pending { border-radius: 12px; }
+.member-text { flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.member-name { font-size: 16px; font-weight: 750; }
+.member-sub { font-size: 13px; color: var(--md-on-surface-variant); overflow-wrap: anywhere; }
+.member .chip { font-weight: 650; }
+.member .chip-neutral { background-color: var(--md-surface-high); }
+/* A member's role, changed in place. Looks like the design's role chip. */
+.role-select {
+  appearance: none;
+  border: none;
+  font-family: inherit;
+  padding-right: 26px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23524346' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+.row-action {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--md-outline);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--md-on-surface);
+  cursor: pointer;
+}
+.role-legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.role-legend > span { background: var(--md-surface-high); color: var(--md-on-surface); padding: 8px 12px; border-radius: 12px; font-size: 13px; }
+.role-legend > .role-legend-owner { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+
+/* Invite someone (wide screens) */
+.invite-card { gap: 16px; }
+.invite-form { display: flex; flex-direction: column; gap: 16px; }
+.invite-form > .btn { font-weight: 700; }
+.invite-roles .segment { height: 48px; font-size: 15px; }
+.invite-link-box { background: var(--md-surface-low); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.invite-link-text {
+  font-size: 13px;
+  font-family: ui-monospace, monospace;
+  word-break: break-all;
+  background: var(--md-surface-high);
+  padding: 10px;
+  border-radius: 10px;
+}
+.invite-link-actions { display: flex; gap: 8px; }
+.invite-link-actions > .btn { flex: 1 1 0; }
+.invite-warning { font-size: 12px; font-weight: 600; color: var(--md-primary); }
