@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useConfig, useFeature } from '../config'
+import { can, useSession, type Permission } from '../session'
 import { COOKIE_PATH } from './cookie'
 import { Button } from './ui'
 import { Icon, type IconName } from './Icon'
@@ -21,22 +22,24 @@ export function StudioMark({ size = 48 }: { size?: number }) {
 
 export type RailSection = 'galleries' | 'team' | 'settings'
 
-const RAIL: { id: RailSection; label: string; href: string; icon: IconName }[] = [
+const RAIL: { id: RailSection; label: string; href: string; icon: IconName; needs?: Permission }[] = [
   { id: 'galleries', label: 'Galleries', href: '/', icon: 'galleries' },
-  { id: 'team', label: 'Team', href: '/team', icon: 'team' },
+  { id: 'team', label: 'Team', href: '/team', icon: 'team', needs: 'team.manage' },
   { id: 'settings', label: 'Settings', href: '/settings', icon: 'settings' },
 ]
 
+/** The rail. Items the user's role can't use are left out. */
 export function NavRail({ active, onLogout }: { active?: RailSection; onLogout?: () => void }) {
   const { branding } = useConfig()
+  const session = useSession()
   return (
     <nav className="rail" aria-label="Main">
       <span className="rail-brand">
         <StudioMark />
         <span>{branding.studioName}</span>
       </span>
-      <Button variant="fab" icon="plus" href="/galleries/new" aria-label="New gallery" />
-      {RAIL.map((item) => (
+      {can(session, 'galleries.manage') && <Button variant="fab" icon="plus" href="/galleries/new" aria-label="New gallery" />}
+      {RAIL.filter((item) => !item.needs || can(session, item.needs)).map((item) => (
         <a key={item.id} className="rail-item" href={item.href} aria-current={item.id === active ? 'page' : undefined}>
           <span>
             <Icon name={item.icon} />
@@ -58,9 +61,10 @@ export function NavRail({ active, onLogout }: { active?: RailSection; onLogout?:
 
 export type SettingsTab = 'branding' | 'watermark' | 'storage' | 'account'
 
-/** Settings sections. Storage is hidden when STORAGE_SETTINGS_EDITABLE=false. */
+/** Settings sections. Storage is for the owner only, and hidden for everyone when STORAGE_SETTINGS_EDITABLE=false. */
 export function SettingsTabs({ active }: { active: SettingsTab }) {
-  const storage = useFeature('storageSettingsEditable')
+  const session = useSession()
+  const storage = useFeature('storageSettingsEditable') && can(session, 'storage.manage')
   const tabs: [SettingsTab, string][] = [
     ['branding', 'Branding'],
     ['watermark', 'Watermark'],

@@ -5,6 +5,7 @@ import { App } from './App'
 import { ConfigContext, FALLBACK_CONFIG, loadConfig, type AppConfig } from './config'
 import { SettingsTabs } from './components/navigation'
 import { SegmentedGroup, Switch } from './components/ui'
+import { SessionContext, type Permission, type Role, type Session } from './session'
 
 const withConfig = (patch: Partial<AppConfig>): AppConfig => ({ ...FALLBACK_CONFIG, ...patch })
 
@@ -52,9 +53,27 @@ describe('SettingsTabs', () => {
     expect(screen.getByRole('link', { name: 'Branding' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('shows Storage by default', () => {
-    render(<SettingsTabs active="account" />)
+  const as = (role: Role, permissions: Permission[]): Session => ({
+    setupOpen: false,
+    user: { id: '1', name: 'A', email: 'a@example.com', role, permissions },
+  })
+
+  it('shows Storage to the owner by default', () => {
+    render(
+      <SessionContext.Provider value={as('owner', ['storage.manage'])}>
+        <SettingsTabs active="account" />
+      </SessionContext.Provider>,
+    )
     expect(screen.getByRole('link', { name: 'Storage' })).toBeInTheDocument()
+  })
+
+  it('hides Storage from everyone but the owner', () => {
+    render(
+      <SessionContext.Provider value={as('editor', ['galleries.manage', 'exports.read', 'photos.upload'])}>
+        <SettingsTabs active="account" />
+      </SessionContext.Provider>,
+    )
+    expect(screen.queryByRole('link', { name: 'Storage' })).toBeNull()
   })
 })
 

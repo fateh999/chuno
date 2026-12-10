@@ -1,13 +1,14 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { ConfigContext, type AppConfig } from './config'
 import { SiteNotice } from './components/ui'
-import { nav, postJSON, redirectFor, SIGNED_OUT, type Session } from './session'
+import { nav, postJSON, redirectFor, SessionContext, SIGNED_OUT, type Session } from './session'
 import { Dashboard } from './screens/Dashboard'
 import type { SettingsTab } from './components/navigation'
 import { Login } from './screens/Login'
 import { Recover } from './screens/Recover'
 import { Settings } from './screens/Settings'
 import { Setup } from './screens/Setup'
+import { TeamPage } from './screens/Team'
 
 // Only in `vite dev`: production builds drop this import entirely.
 const DevComponents = import.meta.env.DEV ? lazy(() => import('./dev/Components')) : null
@@ -24,6 +25,8 @@ function Page({ path, session }: { path: string; session: Session }) {
   if (path.startsWith('/settings/')) {
     return <Settings tab={path.split('/')[2] as SettingsTab} user={session.user} onLogout={logout} />
   }
+  // redirectFor keeps everyone but the owner out of /team.
+  if (path === '/team') return <TeamPage onLogout={logout} />
   // Real screens for the other paths arrive with later issues.
   return (
     <Dashboard
@@ -55,14 +58,16 @@ export function App({
 
   return (
     <ConfigContext.Provider value={config}>
-      <SiteNotice text={config.siteNotice} />
-      {dev ? (
-        <Suspense>
-          <DevComponents />
-        </Suspense>
-      ) : (
-        <Page path={shown} session={session} />
-      )}
+      <SessionContext.Provider value={session}>
+        <SiteNotice text={config.siteNotice} />
+        {dev ? (
+          <Suspense>
+            <DevComponents />
+          </Suspense>
+        ) : (
+          <Page path={shown} session={session} />
+        )}
+      </SessionContext.Provider>
     </ConfigContext.Provider>
   )
 }
