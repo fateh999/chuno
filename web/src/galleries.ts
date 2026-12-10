@@ -25,6 +25,8 @@ export interface Gallery {
   state: GalleryState
   photos: number
   picks: number
+  /** Photos are being uploaded to it right now. */
+  uploading?: boolean
   createdAt: string
 }
 
@@ -136,10 +138,10 @@ export function expiryText(g: Pick<Gallery, 'state' | 'expiresAt'>, now = Date.n
   return `Expires in ${days} ${days === 1 ? 'day' : 'days'}`
 }
 
-/** "Wedding · 22 Nov · 2,400 photos" */
-export function gallerySub(g: Pick<Gallery, 'eventType' | 'eventDate' | 'photos'>, now = new Date()): string {
+/** "Wedding · 22 Nov · 2,400 photos", plus " · uploading" while it is. */
+export function gallerySub(g: Pick<Gallery, 'eventType' | 'eventDate' | 'photos' | 'uploading'>, now = new Date()): string {
   const photos = g.photos ? `${g.photos.toLocaleString('en')} ${g.photos === 1 ? 'photo' : 'photos'}` : 'No photos yet'
-  return `${eventLabel(g.eventType)} · ${shortDate(g.eventDate, now)} · ${photos}`
+  return `${eventLabel(g.eventType)} · ${shortDate(g.eventDate, now)} · ${photos}${g.uploading ? ' · uploading' : ''}`
 }
 
 /** Where a gallery's row goes: drafts to their upload screen. */

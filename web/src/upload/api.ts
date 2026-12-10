@@ -1,0 +1,46 @@
+// The upload API (uploads.go) for the queue, and what the Uploading page loads.
+import type { Gallery } from '../galleries'
+import { requestJSON } from '../session'
+import { BlockedError, type UploadApi } from './queue'
+
+/** What GET /api/galleries/{id}/upload returns. */
+export interface UploadStatus {
+  gallery: Gallery
+  functions: { name: string; photos: number }[]
+  /** Copies to make, by long edge: 400 and 1600, plus 3000 for full-quality galleries. */
+  sizes: number[]
+  usedBytes: number
+  limitGB: number
+  /** Why photos can't be added now; empty when they can. */
+  blocked: string
+}
+
+// A 403 can't happen (every role uploads), and requirePermission's text is
+// about owners: say something true for everyone instead.
+const GENERIC = 'The upload went wrong. Reload the page and try again.'
+
+async function call<T>(path: string, body: unknown): Promise<T> {
+  const res = await requestJSON<T>(path, body)
+  if (!res.error) return res.data
+  if (res.status === 409) throw new BlockedError(res.error.error)
+  if (res.status === 401) throw new BlockedError('You were logged out. Log in again, then drop the folder again.')
+  throw new Error(res.status === 403 ? GENERIC : res.error.error || GENERIC)
+}
+
+export function uploadApi(galleryId: string, fetchFn: typeof fetch = fetch): UploadApi {
+  const base = `/api/galleries/${encodeURIComponent(galleryId)}`
+  return {
+    async links(photos) {
+      const data = await call<{ photos: { id: string; urls: Record<string, string> }[] }>(`${base}/upload-links`, { photos })
+      return data.photos
+    },
+    async put(url, blob, contentType) {
+      // Straight to the bucket. The link is signed with this content type.
+      const res = await fetchFn(url, { method: 'PUT', body: blob, headers: { 'Content-Type': contentType }, credentials: 'omit' })
+      if (!res.ok) throw new Error(`PUT ${res.status}`)
+    },
+    async register(photos, last) {
+      await call(`${base}/photos`, { photos, last })
+    },
+  }
+}
