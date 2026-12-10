@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 import { AppShell } from '../components/navigation'
 import { Button, Card, Chip } from '../components/ui'
 import { eventLabel } from '../galleries'
-import { getJSON } from '../session'
+import { getJSON, nav, requestJSON, useCan } from '../session'
 import { uploadApi, type UploadStatus } from '../upload/api'
 import { FAIL_TEXT, type FunctionProgress, type Progress, UploadQueue } from '../upload/queue'
 import { canDecode, resizerPool, workerCount } from '../upload/resizer'
@@ -145,6 +145,17 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const running = !!run && !run.progress.finished && !run.progress.blocked
+  const canShare = useCan('galleries.manage')
+  const [sharing, setSharing] = useState(false)
+
+  // "Share links": the photos are in, so the link can go out. Sharing starts the expiry clock; the gallery page has the link.
+  async function share() {
+    setSharing(true)
+    const res = await requestJSON(`/api/galleries/${encodeURIComponent(id)}/share`)
+    setSharing(false)
+    if (res.error) setNotice(res.error.error)
+    else nav.go(`/galleries/${id}`)
+  }
 
   const load = useCallback(
     () =>
@@ -232,12 +243,24 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
     <AppShell active="galleries" onLogout={onLogout}>
       <div className="page-head-row">
         <GalleryHead title={g?.name ?? (error ? 'Gallery not found' : '')} sub={sub} />
-        {p && !running && (
-          <Button variant="tonal" className="btn-medium" icon="upload" disabled={!!status?.blocked} onClick={() => input.current?.click()}>
-            Add another folder
-          </Button>
-        )}
+        <div className="page-head-actions">
+          {p && !running && (
+            <Button variant="tonal" className="btn-medium" icon="upload" disabled={!!status?.blocked} onClick={() => input.current?.click()}>
+              Add another folder
+            </Button>
+          )}
+          {canShare && g && g.status !== 'closed' && (
+            <Button variant="tonal" className="btn-medium" disabled={running || sharing || !g.photos} onClick={() => void share()}>
+              Share links
+            </Button>
+          )}
+        </div>
       </div>
+      {notice && run && (
+        <p role="alert" className="form-notice">
+          {notice}
+        </p>
+      )}
       {picker}
       {status && !run && (
         <div className="split">

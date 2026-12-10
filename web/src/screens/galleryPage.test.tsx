@@ -1,0 +1,228 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { App } from '../App'
+import { FALLBACK_CONFIG } from '../config'
+import { clientLinkMessage, expiryLine, expiryValue, type GalleryPage, type PhotosPage } from '../galleries'
+import { nav, type Session } from '../session'
+import type { UploadStatus } from '../upload/api'
+
+const reply = (status: number, body?: unknown) => Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status }))
+
+let fetchMock: ReturnType<typeof vi.fn>
+let go: ReturnType<typeof vi.spyOn>
+beforeEach(() => {
+  fetchMock = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+  go = vi.spyOn(nav, 'go').mockImplementation(() => {})
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+const editor: Session = {
+  user: { id: '1', name: 'Pooja', email: 'p@example.com', role: 'editor', permissions: ['galleries.manage', 'exports.read', 'photos.upload'] },
+  setupOpen: false,
+}
+const uploader: Session = {
+  user: { id: '2', name: 'Sameer', email: 's@example.com', role: 'uploader', permissions: ['photos.upload'] },
+  setupOpen: false,
+}
+
+const LINK = 'http://localhost:8080/s/r7Kq2mAbCdEfGhIjKlMnOp'
+
+const draft: GalleryPage = {
+  id: 'g1',
+  name: 'Riya & Kabir',
+  eventType: 'wedding',
+  eventDate: '2026-12-05',
+  albumLimit: 300,
+  expiryDays: 15,
+  firstSharedAt: null,
+  expiresAt: null,
+  pin: false,
+  watermark: true,
+  fullQuality: false,
+  downloads: 'off',
+  status: 'draft',
+  state: 'draft',
+  photos: 2400,
+  picks: 0,
+  createdAt: '2026-12-10T10:00:00Z',
+  functions: [
+    { id: 'f1', name: 'Haldi', photos: 420 },
+    { id: 'f2', name: 'Wedding', photos: 1980 },
+  ],
+  link: LINK,
+  devices: 0,
+}
+
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000 - 60_000).toISOString()
+const shared: GalleryPage = { ...draft, status: 'shared', state: 'not_started', firstSharedAt: new Date().toISOString(), expiresAt: inDays(15) }
+
+const thumbs = (prefix: string, count: number, next = 0): PhotosPage => ({
+  photos: Array.from({ length: count }, (_, i) => ({
+    id: `${prefix}${i}`,
+    filename: `${prefix}_${i + 1}.JPG`,
+    url: `https://bucket.example/${prefix}${i}/400.webp?X-Amz-Signature=x`,
+    width: 400,
+    height: 267,
+  })),
+  total: count,
+  next,
+})
+
+/** Answers the gallery page's requests; returns the POSTs it saw. */
+function serve(page: GalleryPage, after: Partial<Record<'share' | 'extend', GalleryPage>> = {}) {
+  const posts: string[] = []
+  fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      const action = url.split('/').pop() as 'share' | 'extend'
+      posts.push(action)
+      return reply(200, after[action] ?? page)
+    }
+    if (url === '/api/galleries/g1') return reply(200, page)
+    if (url === '/api/galleries/g1/photos?function=f1&offset=0') return reply(200, thumbs('H', 3, 3))
+    if (url === '/api/galleries/g1/photos?function=f1&offset=3') return reply(200, thumbs('H2', 2))
+    if (url === '/api/galleries/g1/photos?function=f2&offset=0') return reply(200, thumbs('W', 1))
+    throw new Error(`unexpected fetch ${url}`)
+  })
+  return posts
+}
+
+const open = (session: Session) => render(<App config={FALLBACK_CONFIG} session={session} path="/galleries/g1" />)
+
+describe('Gallery page', () => {
+  it('shows the header and each function with its thumbnails', async () => {
+    serve(draft)
+    open(editor)
+    expect(await screen.findByRole('heading', { name: 'Riya & Kabir' })).toBeInTheDocument()
+    expect(screen.getByText('Wedding · 2,400 photos · Album limit 300 · Link expires 15 days after you share it')).toBeInTheDocument()
+    const fns = screen.getByRole('group', { name: 'Functions' })
+    expect(within(fns).getAllByRole('button').map((b) => b.textContent)).toEqual(['Haldi · 420', 'Wedding · 1,980'])
+    expect(within(fns).getByRole('button', { name: 'Haldi · 420' })).toHaveAttribute('aria-pressed', 'true')
+
+    const grid = screen.getByRole('list', { name: 'Photos' })
+    await waitFor(() => expect(within(grid).getAllByRole('img')).toHaveLength(3))
+    expect(within(grid).getByAltText('H_1.JPG')).toHaveAttribute('src', 'https://bucket.example/H0/400.webp?X-Amz-Signature=x')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    await waitFor(() => expect(within(grid).getAllByRole('img')).toHaveLength(5))
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
+
+    fireEvent.click(within(fns).getByRole('button', { name: 'Wedding · 1,980' }))
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Photos' })).getAllByRole('img')).toHaveLength(1))
+    expect(screen.getByAltText('W_1.JPG')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Choose folder' })).toHaveAttribute('href', '/galleries/g1/upload')
+  })
+
+  it('shares the link on Copy, which starts the expiry clock', async () => {
+    const posts = serve(draft, { share: shared })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    open(editor)
+    await screen.findByRole('heading', { name: 'Client link' })
+    expect(screen.getByText('localhost:8080/s/r7Kq2m…')).toBeInTheDocument()
+    expect(screen.getByText('15 days after sharing')).toBeInTheDocument()
+    expect(screen.getByText('Off')).toBeInTheDocument()
+    expect(screen.getByText('Not yet')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(writeText).toHaveBeenCalledWith(LINK)
+    await screen.findByRole('button', { name: 'Copied' })
+    await waitFor(() => expect(posts).toEqual(['share']))
+    expect(await screen.findByText(/· 15 days$/)).toBeInTheDocument()
+    expect(screen.getByText(/Link expires .* \(15 days\)$/)).toBeInTheDocument()
+  })
+
+  it('sends the link on WhatsApp with a ready message', async () => {
+    const posts = serve(draft)
+    open(editor)
+    const send = await screen.findByRole('link', { name: 'Send on WhatsApp' })
+    const href = new URL(send.getAttribute('href')!)
+    expect(href.origin + href.pathname).toBe('https://wa.me/')
+    expect(href.searchParams.get('text')).toBe(clientLinkMessage(draft, FALLBACK_CONFIG.branding.studioName, LINK))
+    expect(href.searchParams.get('text')).toContain(LINK)
+    expect(send).toHaveAttribute('target', '_blank')
+    fireEvent.click(send)
+    await waitFor(() => expect(posts).toEqual(['share']))
+  })
+
+  it('extends the link by 7 days', async () => {
+    const posts = serve(shared, { extend: { ...shared, expiryDays: 22, expiresAt: inDays(22) } })
+    open(editor)
+    fireEvent.click(await screen.findByRole('button', { name: 'Extend 7 days' }))
+    expect(await screen.findByText(/Link expires .* \(22 days\)$/)).toBeInTheDocument()
+    expect(posts).toEqual(['extend'])
+  })
+
+  it('shows uploaders the photos but not the link', async () => {
+    serve({ ...draft, link: '' })
+    open(uploader)
+    await screen.findByRole('heading', { name: 'Riya & Kabir' })
+    expect(screen.queryByRole('heading', { name: 'Client link' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Extend 7 days' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Choose folder' })).toBeInTheDocument()
+  })
+
+  it('says when the gallery is missing', async () => {
+    fetchMock.mockImplementation(() => reply(404, { error: 'Not found.' }))
+    open(editor)
+    expect(await screen.findByRole('heading', { name: 'Gallery not found' })).toBeInTheDocument()
+  })
+})
+
+describe('Expiry wording', () => {
+  const now = Date.parse('2026-12-08T12:00:00Z')
+  it('counts days left, and says when it ran out', () => {
+    const g = { state: 'not_started' as const, expiryDays: 15, expiresAt: '2026-12-14T12:00:00Z' }
+    expect(expiryLine(g, now)).toBe('Link expires 14 Dec (6 days)')
+    expect(expiryValue(g, now)).toBe('14 Dec · 6 days')
+    const old = { ...g, state: 'expired' as const, expiresAt: '2026-12-03T12:00:00Z' }
+    expect(expiryLine(old, now)).toBe('Link expired 3 Dec')
+    expect(expiryValue(old, now)).toBe('Expired 3 Dec')
+    expect(expiryLine({ ...g, expiresAt: null, expiryDays: 1 }, now)).toBe('Link expires 1 day after you share it')
+    expect(expiryValue({ ...g, state: 'closed' }, now)).toBe('Closed')
+  })
+})
+
+describe('Share links on the upload page', () => {
+  const upload = (photos: number): UploadStatus => ({
+    gallery: { ...draft, photos },
+    functions: [],
+    sizes: [400, 1600],
+    usedBytes: 0,
+    limitGB: 0,
+    blocked: '',
+  })
+
+  it('is off until there are photos, then shares and opens the gallery page', async () => {
+    let photos = 0
+    const posts: string[] = []
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        posts.push(url)
+        return reply(200, shared)
+      }
+      return reply(200, upload(photos))
+    })
+    const { unmount } = render(<App config={FALLBACK_CONFIG} session={editor} path="/galleries/g1/upload" />)
+    expect(await screen.findByRole('button', { name: 'Share links' })).toBeDisabled()
+    unmount()
+
+    photos = 2400
+    render(<App config={FALLBACK_CONFIG} session={editor} path="/galleries/g1/upload" />)
+    const share = await screen.findByRole('button', { name: 'Share links' })
+    await waitFor(() => expect(share).toBeEnabled())
+    fireEvent.click(share)
+    await waitFor(() => expect(go).toHaveBeenCalledWith('/galleries/g1'))
+    expect(posts).toEqual(['/api/galleries/g1/share'])
+  })
+
+  it('is hidden from uploaders', async () => {
+    fetchMock.mockImplementation(() => reply(200, upload(10)))
+    render(<App config={FALLBACK_CONFIG} session={uploader} path="/galleries/g1/upload" />)
+    await screen.findByRole('heading', { name: 'Riya & Kabir' })
+    expect(screen.queryByRole('button', { name: 'Share links' })).toBeNull()
+  })
+})

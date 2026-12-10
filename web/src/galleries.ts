@@ -144,9 +144,69 @@ export function gallerySub(g: Pick<Gallery, 'eventType' | 'eventDate' | 'photos'
   return `${eventLabel(g.eventType)} · ${shortDate(g.eventDate, now)} · ${photos}${g.uploading ? ' · uploading' : ''}`
 }
 
-/** Where a gallery's row goes: drafts to their upload screen. */
-export const galleryHref = (g: Pick<Gallery, 'id' | 'state'>) =>
-  g.state === 'draft' ? `/galleries/${g.id}/upload` : `/galleries/${g.id}`
+/** Where a gallery's row goes: the upload screen while there is nothing else to see, else the gallery page. */
+export const galleryHref = (g: Pick<Gallery, 'id' | 'state' | 'photos' | 'uploading'>) =>
+  g.state === 'draft' && (!g.photos || g.uploading) ? `/galleries/${g.id}/upload` : `/galleries/${g.id}`
+
+/** What GET /api/galleries/{id} returns (gallerypage.go). */
+export interface GalleryPage extends Gallery {
+  functions: { id: string; name: string; photos: number }[]
+  /** The client link; empty for people who can't share it. */
+  link: string
+  /** Phones that opened the link. */
+  devices: number
+}
+
+/** A 400 px copy, from GET /api/galleries/{id}/photos. */
+export interface Thumbnail {
+  id: string
+  filename: string
+  url: string
+  width: number
+  height: number
+}
+
+export interface PhotosPage {
+  photos: Thumbnail[]
+  total: number
+  /** Offset of the next page; 0 when this is the last. */
+  next: number
+}
+
+const daysLeft = (expiresAt: string, now: number) => Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / DAY))
+const isoDay = (iso: string) => {
+  const d = new Date(iso)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const dayCount = (days: number) => `${days} ${days === 1 ? 'day' : 'days'}`
+
+/** The header's expiry: "Link expires 14 Dec (6 days)". */
+export function expiryLine(g: Pick<Gallery, 'state' | 'expiresAt' | 'expiryDays'>, now = Date.now()): string {
+  if (g.state === 'closed') return 'Closed'
+  if (!g.expiresAt) return `Link expires ${dayCount(g.expiryDays)} after you share it`
+  const date = shortDate(isoDay(g.expiresAt), new Date(now))
+  if (Date.parse(g.expiresAt) <= now) return `Link expired ${date}`
+  return `Link expires ${date} (${dayCount(daysLeft(g.expiresAt, now))})`
+}
+
+/** The client link card's Expires row: "14 Dec · 6 days". */
+export function expiryValue(g: Pick<Gallery, 'state' | 'expiresAt' | 'expiryDays'>, now = Date.now()): string {
+  if (g.state === 'closed') return 'Closed'
+  if (!g.expiresAt) return `${dayCount(g.expiryDays)} after sharing`
+  const date = shortDate(isoDay(g.expiresAt), new Date(now))
+  if (Date.parse(g.expiresAt) <= now) return `Expired ${date}`
+  return `${date} · ${dayCount(daysLeft(g.expiresAt, now))}`
+}
+
+/** The ready message for "Send on WhatsApp". *…* is bold in WhatsApp. */
+export function clientLinkMessage(g: Pick<Gallery, 'name' | 'albumLimit'>, studio: string, link: string) {
+  return [
+    `Hi! Your photos from *${studio}* are ready: ${g.name}.`,
+    `Swipe through them on your phone and keep your favourites for the album, up to ${g.albumLimit.toLocaleString('en')} photos.`,
+    'Everyone in the family can open the same link and pick together:',
+    link,
+  ].join('\n')
+}
 
 export type GalleryFilter = 'all' | 'waiting' | 'ready'
 
