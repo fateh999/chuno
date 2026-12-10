@@ -1,0 +1,66 @@
+package storage
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
+)
+
+// Signing windows for GET links. Phones cache photos by URL, so a photo's
+// link must not change on every page load. Every GET link is signed as if at
+// the start of the current window, so all links made in one window are
+// byte-for-byte the same. Each stays valid for GetValidity from the window's
+// start: at least GetValidity-GetWindow (4 hours) after it was handed out.
+const (
+	GetWindow   = 4 * time.Hour
+	GetValidity = 8 * time.Hour
+)
+
+// PutValidity is how long an upload link works. Uploads start right away.
+const PutValidity = 15 * time.Minute
+
+// unsignedPayload lets the browser send the body without us hashing it.
+const unsignedPayload = "UNSIGNED-PAYLOAD"
+
+// WindowStart is the start of the signing window that holds t.
+func WindowStart(t time.Time) time.Time { return t.UTC().Truncate(GetWindow) }
+
+// PresignGet returns a link that downloads key. Links made in the same
+// signing window are identical, so phones can cache the photo.
+func (b *Bucket) PresignGet(ctx context.Context, key string, now time.Time) (string, error) {
+	return b.presign(ctx, http.MethodGet, key, "", WindowStart(now), GetValidity)
+}
+
+// PresignPut returns a link the browser uploads key to. The browser must send
+// exactly this Content-Type.
+func (b *Bucket) PresignPut(ctx context.Context, key, contentType string, now time.Time) (string, error) {
+	return b.presign(ctx, http.MethodPut, key, contentType, now, PutValidity)
+}
+
+func (b *Bucket) presign(ctx context.Context, method, key, contentType string, at time.Time, valid time.Duration) (string, error) {
+	u, err := b.objectURL(key)
+	if err != nil {
+		return "", err
+	}
+	q := u.Query()
+	q.Set("X-Amz-Expires", strconv.Itoa(int(valid/time.Second)))
+	u.RawQuery = q.Encode()
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
+	if err != nil {
+		return "", err
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	// A new signer each time: a shared one caches signing keys by access key
+	// ID, so a corrected secret for the same ID would keep failing until
+	// midnight. S3 needs paths signed as sent, not escaped twice.
+	signer := v4.NewSigner(func(o *v4.SignerOptions) { o.DisableURIPathEscaping = true })
+	creds := aws.Credentials{AccessKeyID: b.AccessKeyID, SecretAccessKey: b.SecretAccessKey}
+	signed, _, err := signer.PresignHTTP(ctx, creds, req, unsignedPayload, "s3", b.Region, at)
+	return signed, err
+}

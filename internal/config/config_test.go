@@ -120,6 +120,8 @@ func TestBadValues(t *testing.T) {
 		{"text limit", map[string]string{"MAX_STORAGE_GB": "lots"}, "MAX_STORAGE_GB must be a whole number above 0"},
 		{"partial S3", map[string]string{"S3_ENDPOINT": "https://x.r2.cloudflarestorage.com", "S3_BUCKET": "b"}, "missing S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY"},
 		{"bad S3 endpoint", map[string]string{"S3_ENDPOINT": "x.r2", "S3_BUCKET": "b", "S3_ACCESS_KEY_ID": "k", "S3_SECRET_ACCESS_KEY": "s"}, "S3_ENDPOINT must be a full http or https address"},
+		{"S3 endpoint with bucket", map[string]string{"S3_ENDPOINT": "https://x.r2.cloudflarestorage.com/photos", "S3_BUCKET": "photos", "S3_ACCESS_KEY_ID": "k", "S3_SECRET_ACCESS_KEY": "s"}, "with no path (the bucket goes in S3_BUCKET)"},
+		{"bad S3 bucket", map[string]string{"S3_ENDPOINT": "https://x.r2.cloudflarestorage.com", "S3_BUCKET": "My_Photos", "S3_ACCESS_KEY_ID": "k", "S3_SECRET_ACCESS_KEY": "s"}, `S3_BUCKET must be 3 to 63 lowercase letters, digits, dots or dashes, got "My_Photos"`},
 		{"prefix dots", map[string]string{"STORAGE_PREFIX": "a/../b"}, "STORAGE_PREFIX must not contain"},
 	}
 	for _, tt := range tests {
