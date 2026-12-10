@@ -20,6 +20,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/fateh999/chuno/internal/auth"
 	"github.com/fateh999/chuno/internal/config"
 	"github.com/fateh999/chuno/internal/db"
 	"github.com/fateh999/chuno/internal/version"
@@ -134,9 +135,15 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return 1
 	}
 
+	setup, err := startSetup(ctx, cfg, pool, logger)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, oneLine(err))
+		return 1
+	}
+
 	opts = opts.withDefaults(cfg)
 	database := db.New(pool, db.Resolver(opts.StudioResolver))
-	if err := serve(ctx, cfg, opts, database, logger); err != nil {
+	if err := serve(ctx, cfg, opts, database, logger, setup); err != nil {
 		logger.Error("server stopped", "err", err)
 		return 1
 	}
@@ -171,13 +178,13 @@ func migrate(ctx context.Context, args []string, cfg *config.Config, stdout, std
 // one line, so start-up failures stay one line.
 func oneLine(err error) string { return strings.Join(strings.Fields(err.Error()), " ") }
 
-func serve(ctx context.Context, cfg *config.Config, opts Options, database *db.DB, logger *slog.Logger) error {
+func serve(ctx context.Context, cfg *config.Config, opts Options, database *db.DB, logger *slog.Logger, setup *auth.SetupCode) error {
 	ln, err := net.Listen("tcp", listenAddr) //nolint:gosec // G102: must be reachable from outside the container
 	if err != nil {
 		return err
 	}
 	srv := &http.Server{
-		Handler:           newRouter(cfg, opts, database, logger),
+		Handler:           newRouter(cfg, opts, database, logger, setup),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),

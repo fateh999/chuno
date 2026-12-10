@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/fateh999/chuno/internal/config"
+	"github.com/fateh999/chuno/internal/db"
+	"github.com/fateh999/chuno/internal/db/dbgen"
 	"github.com/fateh999/chuno/internal/version"
 	"github.com/fateh999/chuno/web"
 )
@@ -22,7 +24,8 @@ type clientConfig struct {
 	SiteNotice string         `json:"siteNotice"`
 }
 
-// clientBranding is a placeholder until studio branding is stored (#15).
+// clientBranding holds the studio name from setup. The colour and logo are
+// placeholders until studio branding is stored (#15).
 type clientBranding struct {
 	StudioName   string `json:"studioName"`
 	PrimaryColor string `json:"primaryColor"`
@@ -39,7 +42,7 @@ type clientFeatures struct {
 // defaultPrimaryColor is the design's theme colour.
 const defaultPrimaryColor = "#9C2B5C"
 
-func apiConfig(cfg *config.Config) http.HandlerFunc {
+func apiConfig(cfg *config.Config, database *db.DB) http.HandlerFunc {
 	body := clientConfig{
 		Version:  version.Version,
 		Branding: clientBranding{StudioName: "Chuno", PrimaryColor: defaultPrimaryColor},
@@ -51,9 +54,21 @@ func apiConfig(cfg *config.Config) http.HandlerFunc {
 		},
 		SiteNotice: cfg.SiteNotice,
 	}
-	return func(w http.ResponseWriter, _ *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		resp := body
+		if database != nil {
+			// The studio name from setup. Before setup, or if the database is
+			// down, the default name keeps the app usable.
+			_ = database.Tx(r, func(q *dbgen.Queries) error {
+				s, err := q.GetStudioSettings(r.Context())
+				if err == nil && s.Name != "" {
+					resp.Branding.StudioName = s.Name
+				}
+				return err
+			})
+		}
 		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, http.StatusOK, body)
+		writeJSON(w, http.StatusOK, resp)
 	}
 }
 

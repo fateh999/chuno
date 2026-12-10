@@ -63,7 +63,7 @@ type healthBody struct {
 
 func getHealthz(t *testing.T, database *db.DB) (int, healthBody) {
 	t.Helper()
-	h := newRouter(testConfig(t, nil), Options{}, database, quietLogger)
+	h := newRouter(testConfig(t, nil), Options{}, database, quietLogger, nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
@@ -181,7 +181,7 @@ func TestHooksAreWired(t *testing.T) {
 			r.Get("/blocked", func(http.ResponseWriter, *http.Request) {})
 		},
 	}
-	h := newRouter(testConfig(t, nil), opts, nil, quietLogger)
+	h := newRouter(testConfig(t, nil), opts, nil, quietLogger, nil)
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/extra", nil))

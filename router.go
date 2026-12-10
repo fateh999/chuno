@@ -10,23 +10,31 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/fateh999/chuno/internal/auth"
 	"github.com/fateh999/chuno/internal/config"
 	"github.com/fateh999/chuno/internal/db"
 	"github.com/fateh999/chuno/internal/version"
 )
 
-func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.Logger) http.Handler {
+func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.Logger, setup *auth.SetupCode) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(clientIP(cfg.TrustedProxy))
 	r.Use(requestLogger(logger))
 	r.Use(middleware.Recoverer)
+	r.Use(csrfProtect(cfg.BaseURL.String()))
 	for _, m := range opts.Middleware {
 		r.Use(m)
 	}
 
 	r.Get("/healthz", healthz(database))
-	r.Get("/api/config", apiConfig(cfg))
+	r.Get("/api/config", apiConfig(cfg, database))
+
+	a := newAuthAPI(cfg, database, setup, logger)
+	r.Get("/api/session", a.session)
+	r.Post("/api/setup", a.createOwner)
+	r.Post("/api/login", a.login)
+	r.Post("/api/logout", a.logout)
 	r.NotFound(spa(webApp))
 
 	if opts.ExtraRoutes != nil {
