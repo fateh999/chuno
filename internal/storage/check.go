@@ -93,7 +93,7 @@ func Check(ctx context.Context, client *http.Client, b *Bucket) Result {
 
 // presignDelete is used only by the connection test.
 func (b *Bucket) presignDelete(ctx context.Context, key string, now time.Time) (string, error) {
-	return b.presign(ctx, http.MethodDelete, key, "", now, PutValidity)
+	return b.presign(ctx, http.MethodDelete, key, "", now, PutValidity, nil)
 }
 
 // failMissing is a GET of an object that isn't there. Only used inside Check.
@@ -139,7 +139,7 @@ func (b *Bucket) do(ctx context.Context, client *http.Client, method, key string
 func (b *Bucket) get(ctx context.Context, client *http.Client, key string) ([]byte, Failure, string) {
 	ctx, cancel := context.WithTimeout(ctx, testTimeout)
 	defer cancel()
-	link, err := b.presign(ctx, http.MethodGet, key, "", time.Now(), PutValidity)
+	link, err := b.presign(ctx, http.MethodGet, key, "", time.Now(), PutValidity, nil)
 	if err != nil {
 		return nil, FailOther, err.Error()
 	}
