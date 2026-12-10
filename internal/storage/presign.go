@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -32,22 +33,37 @@ func WindowStart(t time.Time) time.Time { return t.UTC().Truncate(GetWindow) }
 // PresignGet returns a link that downloads key. Links made in the same
 // signing window are identical, so phones can cache the photo.
 func (b *Bucket) PresignGet(ctx context.Context, key string, now time.Time) (string, error) {
-	return b.presign(ctx, http.MethodGet, key, "", WindowStart(now), GetValidity)
+	return b.presign(ctx, http.MethodGet, key, "", WindowStart(now), GetValidity, nil)
+}
+
+// PresignGetFile is PresignGet for a file that must never open as a page,
+// like an SVG logo: the bucket answers with contentType, as a download. An
+// <img> still shows it; opening the link in a tab saves the file instead of
+// rendering it on the bucket's address.
+func (b *Bucket) PresignGetFile(ctx context.Context, key, contentType string, now time.Time) (string, error) {
+	override := url.Values{
+		"response-content-type":        {contentType},
+		"response-content-disposition": {"attachment"},
+	}
+	return b.presign(ctx, http.MethodGet, key, "", WindowStart(now), GetValidity, override)
 }
 
 // PresignPut returns a link the browser uploads key to. The browser must send
 // exactly this Content-Type.
 func (b *Bucket) PresignPut(ctx context.Context, key, contentType string, now time.Time) (string, error) {
-	return b.presign(ctx, http.MethodPut, key, contentType, now, PutValidity)
+	return b.presign(ctx, http.MethodPut, key, contentType, now, PutValidity, nil)
 }
 
-func (b *Bucket) presign(ctx context.Context, method, key, contentType string, at time.Time, valid time.Duration) (string, error) {
+func (b *Bucket) presign(ctx context.Context, method, key, contentType string, at time.Time, valid time.Duration, extra url.Values) (string, error) {
 	u, err := b.objectURL(key)
 	if err != nil {
 		return "", err
 	}
 	q := u.Query()
 	q.Set("X-Amz-Expires", strconv.Itoa(int(valid/time.Second)))
+	for k, v := range extra {
+		q[k] = v
+	}
 	u.RawQuery = q.Encode()
 	req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
 	if err != nil {

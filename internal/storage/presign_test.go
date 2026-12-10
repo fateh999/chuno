@@ -108,7 +108,7 @@ func TestPresignKnownAnswer(t *testing.T) {
 		Provider: ProviderS3, Endpoint: "https://s3.amazonaws.com", Region: "us-east-1", Name: "examplebucket",
 		AccessKeyID: "AKIAIOSFODNN7EXAMPLE", SecretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
 	}
-	link, err := b.presign(context.Background(), http.MethodGet, "test.txt", "", time.Date(2013, 5, 24, 0, 0, 0, 0, time.UTC), 24*time.Hour)
+	link, err := b.presign(context.Background(), http.MethodGet, "test.txt", "", time.Date(2013, 5, 24, 0, 0, 0, 0, time.UTC), 24*time.Hour, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
