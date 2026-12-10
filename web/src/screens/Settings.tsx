@@ -2,6 +2,7 @@ import { AppShell, SettingsTabs, type SettingsTab } from '../components/navigati
 import { EmptyState } from '../components/ui'
 import type { Session } from '../session'
 import { Account } from './Account'
+import { Storage } from './Storage'
 
 const TITLES: Record<SettingsTab, string> = {
   branding: 'Branding',
@@ -28,8 +29,10 @@ export function Settings({
       </div>
       {tab === 'account' ? (
         <Account user={user} />
+      ) : tab === 'storage' ? (
+        <Storage />
       ) : (
-        // Branding (#15), Watermark (#16) and Storage (#9) arrive later.
+        // Branding (#15) and Watermark (#16) arrive later.
         <EmptyState icon="settings" title="Coming soon">
           {TITLES[tab]} settings arrive in a later update.
         </EmptyState>

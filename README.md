@@ -98,6 +98,17 @@ Setup help covers the install only. After that, updates and running the server a
 
 Every setting is an environment variable. A bad or missing required value stops the app with a one-line message. See `.env.example` for a comment on each.
 
+## Storage
+
+Photos live in your own private S3-compatible bucket. They never pass through the Chuno server: browsers upload straight to the bucket and phones load straight from it, with signed links.
+
+- Set the bucket with the `S3_*` variables, or connect it in **Settings → Storage**. The connection test writes, reads and deletes a small file under `STORAGE_PREFIX`, and refuses a bucket anyone can read.
+- `S3_ENDPOINT` is the bucket's S3 API address, with no bucket or path after it. Links are always signed on it.
+- Keep the bucket private. There is no public-link option.
+- Give the access key read, write and delete on that bucket only.
+- Keys entered in the app are encrypted with `SECRET_KEY`. If you change `SECRET_KEY`, enter them again.
+- Changing storage only affects new galleries. Older galleries keep using the bucket they were made with.
+
 | Variable | Default | What it does |
 |---|---|---|
 | `BASE_URL` | required | Public address of the install |
@@ -163,6 +174,10 @@ S3_BUCKET=chuno-dev
 S3_ACCESS_KEY_ID=chuno
 S3_SECRET_ACCESS_KEY=chuno-dev-secret
 TEST_DATABASE_URL=postgres://chuno:chuno@localhost:5432/chuno?sslmode=disable
+TEST_S3_ENDPOINT=http://localhost:9000
+TEST_S3_BUCKET=chuno-dev
+TEST_S3_ACCESS_KEY_ID=chuno
+TEST_S3_SECRET_ACCESS_KEY=chuno-dev-secret
 ```
 
 The MinIO console is at `http://localhost:9001` (user `chuno`, password `chuno-dev-secret`). `docker compose down -v` wipes the local data.

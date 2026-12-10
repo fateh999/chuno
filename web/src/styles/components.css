@@ -49,6 +49,7 @@
 .chip-strong { background: var(--md-primary); color: var(--md-on-primary); }
 .chip-tertiary { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
 .chip-success { background: var(--md-success-container); color: var(--md-on-success-container); }
+.chip-error { background: var(--md-error-container); color: var(--md-on-error-container); }
 .chip-neutral { background: var(--md-surface-highest); color: var(--md-on-surface-variant); }
 .chip-filter {
   height: 40px;
@@ -570,3 +571,43 @@ a.auth-link { text-decoration: none; }
   .team-invite-button { display: inline-flex; }
   .team-invite-side { display: none; }
 }
+
+/* Storage */
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.card-head > h2 { margin: 0; font-size: 20px; font-weight: 750; }
+.storage-where { font-size: 15px; overflow-wrap: anywhere; }
+.muted-inline { color: var(--md-on-surface-variant); }
+.storage-usage { display: flex; flex-wrap: wrap; gap: 8px; }
+.storage-usage > div {
+  flex: 1 1 140px;
+  background: var(--md-surface-low);
+  border-radius: 20px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.storage-usage b { font-size: 26px; font-weight: 850; letter-spacing: -0.6px; }
+.storage-usage span { font-size: 13px; color: var(--md-on-surface-variant); }
+.storage-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.storage-actions > .storage-steps { margin-left: 4px; }
+.storage-steps { display: flex; gap: 6px; }
+.storage-error {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+  border-radius: 16px;
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.storage-empty { display: flex; align-items: center; gap: 16px; }
+.storage-empty-art { position: relative; width: 64px; height: 64px; flex-shrink: 0; color: var(--md-on-primary-container); }
+.storage-empty-art > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.storage-empty-text { display: flex; flex-direction: column; gap: 4px; }
+.storage-empty-text > b { font-size: 16px; }
+.storage-empty-text > span { font-size: 14px; line-height: 1.45; color: var(--md-on-surface-variant); }
+.storage-intro { font-size: 14px; color: var(--md-on-surface-variant); }
+.storage-providers .segment { height: 48px; }
+.storage-save { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.btn-save { height: 52px; }
+.storage-how { font-size: 14px; line-height: 1.5; color: var(--md-on-surface-variant); }
