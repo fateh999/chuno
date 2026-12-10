@@ -65,12 +65,6 @@ describe('Settings', () => {
     await screen.findByText('Chrome on Mac')
   })
 
-  it('shows coming soon on tabs from later issues', () => {
-    render(<App config={FALLBACK_CONFIG} session={owner} path="/settings/watermark" />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Watermark' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Coming soon' })).toBeInTheDocument()
-  })
-
   it('hides Storage when storage settings are off', () => {
     render(<App config={withFeatures({ storageSettingsEditable: false })} session={owner} path="/settings/branding" />)
     expect(screen.queryByRole('link', { name: 'Storage' })).toBeNull()

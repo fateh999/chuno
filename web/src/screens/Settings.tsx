@@ -1,9 +1,9 @@
 import { AppShell, SettingsTabs, type SettingsTab } from '../components/navigation'
-import { EmptyState } from '../components/ui'
 import type { Session } from '../session'
 import { Account } from './Account'
 import { Branding } from './Branding'
 import { Storage } from './Storage'
+import { Watermark } from './Watermark'
 
 const TITLES: Record<SettingsTab, string> = {
   branding: 'Branding',
@@ -40,10 +40,7 @@ export function Settings({
       ) : tab === 'branding' ? (
         <Branding />
       ) : (
-        // Watermark (#16) arrives later.
-        <EmptyState icon="settings" title="Coming soon">
-          {TITLES[tab]} settings arrive in a later update.
-        </EmptyState>
+        <Watermark />
       )}
     </AppShell>
   )
