@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import { applyTheme, DEFAULT_PRIMARY } from './theme'
+import { DEFAULT_WATERMARK, type WatermarkSettings } from './watermark'
 
 /** The studio's branding (Settings → Branding). Client links always use it. */
 export interface Branding {
@@ -18,6 +19,8 @@ export interface Branding {
 export interface AppConfig {
   version: string
   branding: Branding
+  /** The studio watermark, drawn over client photos of galleries that have it on. */
+  watermark: WatermarkSettings
   features: {
     storageSettingsEditable: boolean
     updateCheck: boolean
@@ -40,6 +43,7 @@ export const FALLBACK_CONFIG: AppConfig = {
     showMadeWith: true,
     dashboardTheme: true,
   },
+  watermark: DEFAULT_WATERMARK,
   features: { storageSettingsEditable: true, updateCheck: true, backups: true, setupCode: true },
   siteNotice: '',
 }

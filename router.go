@@ -52,6 +52,7 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.L
 	galleries.routes(r)
 	galleries.uploadRoutes(r)
 	br.routes(r)
+	br.watermarkRoutes(r)
 
 	app := spa(webApp)
 	// Invite and reset links carry their token in the page path: keep it out

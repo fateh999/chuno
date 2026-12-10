@@ -12,7 +12,7 @@ import (
 )
 
 const getStudioSettings = `-- name: GetStudioSettings :one
-SELECT id, name, created_at, updated_at, primary_color, logo_key, logo_type, logo_storage_id, whatsapp, show_made_with, dashboard_theme, branding_saved_at FROM studio_settings
+SELECT id, name, created_at, updated_at, primary_color, logo_key, logo_type, logo_storage_id, whatsapp, show_made_with, dashboard_theme, branding_saved_at, watermark_content, watermark_text, watermark_position, watermark_repeat, watermark_size, watermark_opacity, watermark_color FROM studio_settings
 `
 
 func (q *Queries) GetStudioSettings(ctx context.Context) (StudioSetting, error) {
@@ -31,6 +31,13 @@ func (q *Queries) GetStudioSettings(ctx context.Context) (StudioSetting, error) 
 		&i.ShowMadeWith,
 		&i.DashboardTheme,
 		&i.BrandingSavedAt,
+		&i.WatermarkContent,
+		&i.WatermarkText,
+		&i.WatermarkPosition,
+		&i.WatermarkRepeat,
+		&i.WatermarkSize,
+		&i.WatermarkOpacity,
+		&i.WatermarkColor,
 	)
 	return i, err
 }
@@ -63,6 +70,35 @@ func (q *Queries) SaveBranding(ctx context.Context, arg SaveBrandingParams) erro
 		arg.LogoKey,
 		arg.LogoType,
 		arg.LogoStorageID,
+	)
+	return err
+}
+
+const saveWatermark = `-- name: SaveWatermark :exec
+UPDATE studio_settings
+SET watermark_content = $1, watermark_text = $2, watermark_position = $3, watermark_repeat = $4,
+    watermark_size = $5, watermark_opacity = $6, watermark_color = $7, updated_at = now()
+`
+
+type SaveWatermarkParams struct {
+	WatermarkContent  string
+	WatermarkText     string
+	WatermarkPosition string
+	WatermarkRepeat   bool
+	WatermarkSize     string
+	WatermarkOpacity  int16
+	WatermarkColor    string
+}
+
+func (q *Queries) SaveWatermark(ctx context.Context, arg SaveWatermarkParams) error {
+	_, err := q.db.Exec(ctx, saveWatermark,
+		arg.WatermarkContent,
+		arg.WatermarkText,
+		arg.WatermarkPosition,
+		arg.WatermarkRepeat,
+		arg.WatermarkSize,
+		arg.WatermarkOpacity,
+		arg.WatermarkColor,
 	)
 	return err
 }

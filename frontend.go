@@ -17,10 +17,12 @@ import (
 // clientConfig is what GET /api/config returns. The frontend reads it at
 // start-up and hides every feature that is switched off.
 type clientConfig struct {
-	Version    string         `json:"version"`
-	Branding   clientBranding `json:"branding"`
-	Features   clientFeatures `json:"features"`
-	SiteNotice string         `json:"siteNotice"`
+	Version  string         `json:"version"`
+	Branding clientBranding `json:"branding"`
+	// Watermark is drawn over client photos of galleries that have it on.
+	Watermark  watermarkSettings `json:"watermark"`
+	Features   clientFeatures    `json:"features"`
+	SiteNotice string            `json:"siteNotice"`
 }
 
 // clientBranding is the studio's branding from the Branding page. It is
@@ -59,6 +61,7 @@ func (b *brandingAPI) config(w http.ResponseWriter, r *http.Request) {
 			SetupCode:               b.cfg.SetupCodeEnabled,
 		},
 		SiteNotice: b.cfg.SiteNotice,
+		Watermark:  defaultWatermark("Chuno"),
 	}
 	if b.db != nil {
 		// Before setup, or if the database is down, the defaults keep the
@@ -76,6 +79,10 @@ func (b *brandingAPI) config(w http.ResponseWriter, r *http.Request) {
 			resp.Branding.WhatsApp = s.Whatsapp
 			resp.Branding.ShowMadeWith = s.ShowMadeWith
 			resp.Branding.DashboardTheme = s.DashboardTheme
+			resp.Watermark = watermarkOf(&s)
+			if resp.Watermark.Text == "" {
+				resp.Watermark.Text = strings.ToUpper(resp.Branding.StudioName)
+			}
 			return nil
 		})
 	}
