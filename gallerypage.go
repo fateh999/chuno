@@ -1,0 +1,302 @@
+package chuno
+
+import (
+	"errors"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/fateh999/chuno/internal/auth"
+	"github.com/fateh999/chuno/internal/db/dbgen"
+)
+
+// Messages on the gallery page.
+const (
+	msgGalleryClosed  = "This gallery is closed."
+	msgShareNoPhotos  = "Add photos before sharing the link."
+	msgPhotosNoBucket = "Photos can't be shown: this gallery's storage isn't working."
+)
+
+// photosPage is how many thumbnails GET /api/galleries/{id}/photos returns
+// at a time.
+const photosPage = 120
+
+// clientLinkPath is where the family opens a gallery: /s/<link token>.
+const clientLinkPath = "/s/"
+
+func (g *galleriesAPI) pageRoutes(r chi.Router) {
+	// Everyone on the team sees a gallery's photos: Uploaders upload to it.
+	r.With(g.requirePermission(auth.PermPhotosUpload)).Get("/api/galleries/{id}/photos", g.photos)
+	r.Group(func(r chi.Router) {
+		r.Use(g.requirePermission(auth.PermGalleriesManage))
+		r.Post("/api/galleries/{id}/share", g.share)
+		r.Post("/api/galleries/{id}/extend", g.extend)
+	})
+}
+
+type galleryFunction struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Photos int64  `json:"photos"`
+}
+
+// galleryPage is GET /api/galleries/{id}: a gallery with its functions and
+// its client link.
+type galleryPage struct {
+	gallery
+	Functions []galleryFunction `json:"functions"`
+	// Link is the client link, "" for people who can't share it.
+	Link string `json:"link"`
+	// Devices is how many phones have opened the link. Phones get device IDs
+	// in #17; until then it is 0.
+	Devices int64 `json:"devices"`
+}
+
+// clientLink is the family's link to a gallery.
+func (g *galleriesAPI) clientLink(token string) string {
+	return g.cfg.BaseURL.String() + clientLinkPath + token
+}
+
+// page loads what the gallery page shows for row.
+func (g *galleriesAPI) page(r *http.Request, q *dbgen.Queries, row dbgen.Gallery) (galleryPage, error) {
+	fns, err := q.GalleryFunctions(r.Context(), row.ID)
+	if err != nil {
+		return galleryPage{}, err
+	}
+	p := galleryPage{Functions: []galleryFunction{}}
+	var photos int64
+	for _, f := range fns {
+		p.Functions = append(p.Functions, galleryFunction{ID: f.ID.String(), Name: f.Name, Photos: f.Photos})
+		photos += f.Photos
+	}
+	p.gallery = toGallery(row, photos, 0, time.Now())
+	if u := userOf(r); u != nil && auth.Can(u.Role, auth.PermGalleriesManage) {
+		p.Link = g.clientLink(row.LinkToken)
+	}
+	return p, nil
+}
+
+// GET /api/galleries/{id}
+func (g *galleriesAPI) get(w http.ResponseWriter, r *http.Request) {
+	id, ok := galleryID(w, r)
+	if !ok {
+		return
+	}
+	var p galleryPage
+	err := g.db.Tx(r, func(q *dbgen.Queries) error {
+		row, err := q.GetGallery(r.Context(), id)
+		if err != nil {
+			return err
+		}
+		p, err = g.page(r, q, row)
+		return err
+	})
+	g.writePage(w, r, p, err)
+}
+
+// errConflict refuses a change for a reason the user can act on.
+type errConflict string
+
+func (e errConflict) Error() string { return string(e) }
+
+// change runs fn on an open gallery and answers with its page.
+func (g *galleriesAPI) change(w http.ResponseWriter, r *http.Request, fn func(q *dbgen.Queries, row dbgen.Gallery) (dbgen.Gallery, error)) {
+	id, ok := galleryID(w, r)
+	if !ok {
+		return
+	}
+	var p galleryPage
+	err := g.db.Tx(r, func(q *dbgen.Queries) error {
+		row, err := q.GetGallery(r.Context(), id)
+		if err != nil {
+			return err
+		}
+		if row.Status == statusClosed {
+			return errConflict(msgGalleryClosed)
+		}
+		if row, err = fn(q, row); err != nil {
+			return err
+		}
+		p, err = g.page(r, q, row)
+		return err
+	})
+	g.writePage(w, r, p, err)
+}
+
+func (g *galleriesAPI) writePage(w http.ResponseWriter, r *http.Request, p galleryPage, err error) {
+	var conflict errConflict
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		writeJSON(w, http.StatusNotFound, apiError{Error: msgNotFound})
+	case errors.As(err, &conflict):
+		writeJSON(w, http.StatusConflict, apiError{Error: string(conflict)})
+	case err != nil:
+		g.serverError(w, r, err)
+	default:
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, p)
+	}
+}
+
+// POST /api/galleries/{id}/share: the link was copied or sent. The first
+// share starts the expiry clock and moves the gallery out of Draft.
+func (g *galleriesAPI) share(w http.ResponseWriter, r *http.Request) {
+	g.change(w, r, func(q *dbgen.Queries, row dbgen.Gallery) (dbgen.Gallery, error) {
+		n, err := q.CountGalleryPhotos(r.Context(), row.ID)
+		if err != nil {
+			return row, err
+		}
+		if n == 0 {
+			return row, errConflict(msgShareNoPhotos)
+		}
+		shared, err := q.ShareGallery(r.Context(), row.ID)
+		if err == nil && !row.FirstSharedAt.Valid {
+			g.logger.InfoContext(r.Context(), "gallery shared", "gallery_id", row.ID.String(), "user_id", userOf(r).ID)
+		}
+		return shared, err
+	})
+}
+
+// POST /api/galleries/{id}/extend: 7 more days on the link.
+func (g *galleriesAPI) extend(w http.ResponseWriter, r *http.Request) {
+	g.change(w, r, func(q *dbgen.Queries, row dbgen.Gallery) (dbgen.Gallery, error) {
+		return q.ExtendGallery(r.Context(), row.ID)
+	})
+}
+
+type thumbnail struct {
+	ID       string `json:"id"`
+	Filename string `json:"filename"`
+	// URL is a signed link to the 400 px copy, Width and Height its size.
+	URL    string `json:"url"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+}
+
+type photosResponse struct {
+	Photos []thumbnail `json:"photos"`
+	Total  int         `json:"total"`
+	// Next is the offset of the next page, 0 when this is the last.
+	Next int `json:"next"`
+}
+
+// GET /api/galleries/{id}/photos?function=<id>&offset=<n>: a page of one
+// function's thumbnails, in natural filename order.
+func (g *galleriesAPI) photos(w http.ResponseWriter, r *http.Request) {
+	id, ok := galleryID(w, r)
+	if !ok {
+		return
+	}
+	fn, err := uuidOf(r.URL.Query().Get("function"))
+	if err != nil {
+		writeJSON(w, http.StatusNotFound, apiError{Error: msgNotFound})
+		return
+	}
+	offset, err := strconv.Atoi(r.URL.Query().Get("offset"))
+	if err != nil || offset < 0 {
+		offset = 0
+	}
+	var rows []dbgen.FunctionPhotosRow
+	var sc dbgen.StorageConfig
+	err = g.db.Tx(r, func(q *dbgen.Queries) error {
+		row, err := q.GetGallery(r.Context(), id)
+		if err != nil {
+			return err
+		}
+		if sc, err = q.GetStorageConfig(r.Context(), row.StorageConfigID); err != nil {
+			return err
+		}
+		rows, err = q.FunctionPhotos(r.Context(), dbgen.FunctionPhotosParams{GalleryID: id, FunctionID: fn})
+		return err
+	})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		writeJSON(w, http.StatusNotFound, apiError{Error: msgNotFound})
+		return
+	case err != nil:
+		g.serverError(w, r, err)
+		return
+	}
+	bucket, err := g.bucketFor(&sc)
+	if err != nil {
+		g.logger.WarnContext(r.Context(), "gallery storage unusable", "gallery_id", id.String(), "err", err)
+		writeJSON(w, http.StatusServiceUnavailable, apiError{Error: msgPhotosNoBucket})
+		return
+	}
+
+	slices.SortFunc(rows, func(a, b dbgen.FunctionPhotosRow) int { return naturalCompare(a.Filename, b.Filename) })
+	resp := photosResponse{Photos: []thumbnail{}, Total: len(rows)}
+	end := min(offset+photosPage, len(rows))
+	if end < len(rows) {
+		resp.Next = end
+	}
+	now := time.Now()
+	for _, p := range rows[min(offset, end):end] {
+		u, err := bucket.PresignGet(r.Context(), p.Key400, now)
+		if err != nil {
+			g.serverError(w, r, err)
+			return
+		}
+		tw, th := copySize(int(p.Width), int(p.Height), sizeGrid)
+		resp.Photos = append(resp.Photos, thumbnail{ID: p.ID.String(), Filename: p.Filename, URL: u, Width: tw, Height: th})
+	}
+	// The links change every signing window; don't let the browser keep the
+	// list longer than one.
+	w.Header().Set("Cache-Control", "private, max-age=600")
+	writeJSON(w, http.StatusOK, resp)
+}
+
+// copySize is the size of a photo's copy with its long edge at
+// min(size, the original's long edge).
+func copySize(width, height, size int) (int, int) {
+	long := max(width, height)
+	if long <= size {
+		return width, height
+	}
+	return max(1, (width*size+long/2)/long), max(1, (height*size+long/2)/long)
+}
+
+// naturalCompare orders filenames the way people read them: case doesn't
+// matter and runs of digits compare as numbers, so DSC_2 comes before
+// DSC_10. Ties fall back to the plain bytes, so the order is total.
+func naturalCompare(a, b string) int {
+	ar, br := []rune(a), []rune(b)
+	i, j := 0, 0
+	for i < len(ar) && j < len(br) {
+		if unicode.IsDigit(ar[i]) && unicode.IsDigit(br[j]) {
+			si, sj := i, j
+			for i < len(ar) && unicode.IsDigit(ar[i]) {
+				i++
+			}
+			for j < len(br) && unicode.IsDigit(br[j]) {
+				j++
+			}
+			// Compare the numbers without leading zeros: longer is bigger.
+			na := strings.TrimLeft(string(ar[si:i]), "0")
+			nb := strings.TrimLeft(string(br[sj:j]), "0")
+			if c := len(na) - len(nb); c != 0 {
+				return c
+			}
+			if c := strings.Compare(na, nb); c != 0 {
+				return c
+			}
+			continue
+		}
+		ca, cb := unicode.ToLower(ar[i]), unicode.ToLower(br[j])
+		if ca != cb {
+			return int(ca) - int(cb)
+		}
+		i++
+		j++
+	}
+	if c := (len(ar) - i) - (len(br) - j); c != 0 {
+		return c
+	}
+	return strings.Compare(a, b)
+}

@@ -22,6 +22,53 @@ func (q *Queries) CountGalleryPhotos(ctx context.Context, galleryID pgtype.UUID)
 	return count, err
 }
 
+const functionPhotos = `-- name: FunctionPhotos :many
+SELECT id, filename, width, height, key_400
+FROM photos
+WHERE gallery_id = $1 AND function_id = $2
+`
+
+type FunctionPhotosParams struct {
+	GalleryID  pgtype.UUID
+	FunctionID pgtype.UUID
+}
+
+type FunctionPhotosRow struct {
+	ID       pgtype.UUID
+	Filename string
+	Width    int32
+	Height   int32
+	Key400   string
+}
+
+// A function's photos for the gallery page. The caller sorts them by
+// filename in natural order (DSC_2 before DSC_10).
+func (q *Queries) FunctionPhotos(ctx context.Context, arg FunctionPhotosParams) ([]FunctionPhotosRow, error) {
+	rows, err := q.db.Query(ctx, functionPhotos, arg.GalleryID, arg.FunctionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FunctionPhotosRow
+	for rows.Next() {
+		var i FunctionPhotosRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Filename,
+			&i.Width,
+			&i.Height,
+			&i.Key400,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const galleryFunctions = `-- name: GalleryFunctions :many
 SELECT f.id, f.name, f.position, count(p.id)::bigint AS photos
 FROM gallery_functions f

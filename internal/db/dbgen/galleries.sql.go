@@ -28,7 +28,7 @@ INSERT INTO galleries (
     name, event_type, event_date, album_limit, expiry_days,
     pin_enabled, watermark, full_quality, downloads, storage_config_id, created_by
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at
+RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token
 `
 
 type CreateGalleryParams struct {
@@ -79,12 +79,55 @@ func (q *Queries) CreateGallery(ctx context.Context, arg CreateGalleryParams) (G
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LastUploadAt,
+		&i.LinkToken,
+	)
+	return i, err
+}
+
+const extendGallery = `-- name: ExtendGallery :one
+UPDATE galleries
+SET expiry_days = CASE
+        WHEN first_shared_at IS NULL THEN expiry_days + 7
+        ELSE greatest(expiry_days, ceil(extract(epoch FROM now() - first_shared_at) / 86400)::integer) + 7
+    END,
+    updated_at = now()
+WHERE id = $1 AND status <> 'closed'
+RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token
+`
+
+// Gives the link 7 more days. Before the first share the clock hasn't
+// started, so the link just gets 7 more days once shared. After it, the 7
+// days count from the later of now and the current expiry, so extending an
+// expired link opens it for 7 days from today.
+func (q *Queries) ExtendGallery(ctx context.Context, id pgtype.UUID) (Gallery, error) {
+	row := q.db.QueryRow(ctx, extendGallery, id)
+	var i Gallery
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.EventType,
+		&i.EventDate,
+		&i.AlbumLimit,
+		&i.ExpiryDays,
+		&i.FirstSharedAt,
+		&i.PinEnabled,
+		&i.Watermark,
+		&i.FullQuality,
+		&i.Downloads,
+		&i.Status,
+		&i.SubmittedAt,
+		&i.StorageConfigID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LastUploadAt,
+		&i.LinkToken,
 	)
 	return i, err
 }
 
 const getGallery = `-- name: GetGallery :one
-SELECT id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at FROM galleries WHERE id = $1
+SELECT id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token FROM galleries WHERE id = $1
 `
 
 func (q *Queries) GetGallery(ctx context.Context, id pgtype.UUID) (Gallery, error) {
@@ -109,12 +152,13 @@ func (q *Queries) GetGallery(ctx context.Context, id pgtype.UUID) (Gallery, erro
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LastUploadAt,
+		&i.LinkToken,
 	)
 	return i, err
 }
 
 const listGalleries = `-- name: ListGalleries :many
-SELECT g.id, g.name, g.event_type, g.event_date, g.album_limit, g.expiry_days, g.first_shared_at, g.pin_enabled, g.watermark, g.full_quality, g.downloads, g.status, g.submitted_at, g.storage_config_id, g.created_by, g.created_at, g.updated_at, g.last_upload_at,
+SELECT g.id, g.name, g.event_type, g.event_date, g.album_limit, g.expiry_days, g.first_shared_at, g.pin_enabled, g.watermark, g.full_quality, g.downloads, g.status, g.submitted_at, g.storage_config_id, g.created_by, g.created_at, g.updated_at, g.last_upload_at, g.link_token,
     (SELECT count(*) FROM photos p WHERE p.gallery_id = g.id)::bigint AS photos,
     0::bigint AS picks
 FROM galleries g
@@ -157,6 +201,7 @@ func (q *Queries) ListGalleries(ctx context.Context) ([]ListGalleriesRow, error)
 			&i.Gallery.CreatedAt,
 			&i.Gallery.UpdatedAt,
 			&i.Gallery.LastUploadAt,
+			&i.Gallery.LinkToken,
 			&i.Photos,
 			&i.Picks,
 		); err != nil {
@@ -179,4 +224,42 @@ LOCK TABLE galleries IN SHARE ROW EXCLUSIVE MODE
 func (q *Queries) LockGalleries(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockGalleries)
 	return err
+}
+
+const shareGallery = `-- name: ShareGallery :one
+UPDATE galleries
+SET status = CASE WHEN status = 'draft' THEN 'shared' ELSE status END,
+    first_shared_at = coalesce(first_shared_at, now()),
+    updated_at = now()
+WHERE id = $1 AND status <> 'closed'
+RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token
+`
+
+// The first share starts the link's expiry clock and moves a draft to
+// shared. Sharing again changes nothing. Closed galleries can't be shared.
+func (q *Queries) ShareGallery(ctx context.Context, id pgtype.UUID) (Gallery, error) {
+	row := q.db.QueryRow(ctx, shareGallery, id)
+	var i Gallery
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.EventType,
+		&i.EventDate,
+		&i.AlbumLimit,
+		&i.ExpiryDays,
+		&i.FirstSharedAt,
+		&i.PinEnabled,
+		&i.Watermark,
+		&i.FullQuality,
+		&i.Downloads,
+		&i.Status,
+		&i.SubmittedAt,
+		&i.StorageConfigID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LastUploadAt,
+		&i.LinkToken,
+	)
+	return i, err
 }

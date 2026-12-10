@@ -29,6 +29,7 @@ type Gallery struct {
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
 	LastUploadAt    pgtype.Timestamptz
+	LinkToken       string
 }
 
 type GalleryFunction struct {

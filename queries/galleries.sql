@@ -25,3 +25,27 @@ LOCK TABLE galleries IN SHARE ROW EXCLUSIVE MODE;
 -- name: CountActiveGalleries :one
 -- Galleries that count towards MAX_ACTIVE_GALLERIES: all but closed ones.
 SELECT count(*) FROM galleries WHERE status <> 'closed';
+
+-- name: ShareGallery :one
+-- The first share starts the link's expiry clock and moves a draft to
+-- shared. Sharing again changes nothing. Closed galleries can't be shared.
+UPDATE galleries
+SET status = CASE WHEN status = 'draft' THEN 'shared' ELSE status END,
+    first_shared_at = coalesce(first_shared_at, now()),
+    updated_at = now()
+WHERE id = $1 AND status <> 'closed'
+RETURNING *;
+
+-- name: ExtendGallery :one
+-- Gives the link 7 more days. Before the first share the clock hasn't
+-- started, so the link just gets 7 more days once shared. After it, the 7
+-- days count from the later of now and the current expiry, so extending an
+-- expired link opens it for 7 days from today.
+UPDATE galleries
+SET expiry_days = CASE
+        WHEN first_shared_at IS NULL THEN expiry_days + 7
+        ELSE greatest(expiry_days, ceil(extract(epoch FROM now() - first_shared_at) / 86400)::integer) + 7
+    END,
+    updated_at = now()
+WHERE id = $1 AND status <> 'closed'
+RETURNING *;
