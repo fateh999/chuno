@@ -130,28 +130,40 @@ describe('Login', () => {
   })
 })
 
+const noGalleries = {
+  galleries: [],
+  counts: { active: 0, waiting: 0, ready: 0 },
+  usage: { bytes: 0, photos: 0, galleries: 0 },
+  limitGB: 0,
+  blocked: '',
+  storageConnected: false,
+}
+
 describe('Dashboard', () => {
-  it('shows the getting set up checklist from the session', () => {
+  beforeEach(() => fetchMock.mockImplementation(() => reply(200, noGalleries)))
+
+  it('shows the getting set up checklist from the session', async () => {
     render(<App config={FALLBACK_CONFIG} session={owner} path="/" />)
     expect(screen.getByRole('heading', { name: 'Galleries' })).toBeInTheDocument()
-    expect(screen.getByText('1 of 4 done')).toBeInTheDocument()
+    expect(await screen.findByText('1 of 4 done')).toBeInTheDocument()
     expect(screen.getByText('Studio created').tagName).toBe('S')
     expect(screen.getByRole('link', { name: 'Add branding' })).toHaveAttribute('href', '/settings/branding')
     expect(screen.getByRole('link', { name: 'Check storage' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Invite your team' })).toBeInTheDocument()
   })
 
-  it('leaves storage out when storage settings are off', () => {
+  it('leaves storage out when storage settings are off', async () => {
     render(<App config={withFeatures({ storageSettingsEditable: false })} session={owner} path="/" />)
-    expect(screen.getByText('1 of 3 done')).toBeInTheDocument()
+    expect(await screen.findByText('1 of 3 done')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Check storage' })).toBeNull()
   })
 
   it('logs out', async () => {
-    fetchMock.mockReturnValue(reply(204))
     render(<App config={FALLBACK_CONFIG} session={owner} path="/" />)
+    await screen.findByText('No galleries yet')
+    fetchMock.mockReturnValue(reply(204))
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/logout')
+    expect(fetchMock.mock.calls.at(-1)![0]).toBe('/api/logout')
     expect(go).toHaveBeenCalledWith('/login')
   })
 })

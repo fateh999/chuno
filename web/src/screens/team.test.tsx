@@ -237,26 +237,31 @@ describe('Join', () => {
 })
 
 describe('Roles in the app', () => {
-  it('welcomes a new Editor to galleries without Team or Storage', () => {
+  const noGalleries = { galleries: [], counts: { active: 0, waiting: 0, ready: 0 }, usage: { bytes: 0, photos: 0, galleries: 0 }, limitGB: 0, blocked: '', storageConnected: true }
+  beforeEach(() => serve({ '/api/galleries': () => json(200, noGalleries) }))
+
+  it('welcomes a new Editor to galleries without Team or Storage', async () => {
     render(<App config={config} session={as('editor')} path="/welcome" />)
     expect(screen.getByRole('status')).toHaveTextContent("Welcome, PoojaYou're an Editor at Friend Studios.")
     expect(screen.getByRole('heading', { name: 'Galleries' })).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Create your first gallery' })
     expect(screen.getAllByRole('link', { name: 'New gallery' })).toHaveLength(2)
     expect(screen.queryByRole('link', { name: 'Team' })).toBeNull()
     expect(screen.queryByText('Getting set up')).toBeNull()
     expect(screen.queryByText(/storage/i)).toBeNull()
   })
 
-  it('gives an Uploader no gallery creation', () => {
+  it('gives an Uploader no gallery creation', async () => {
     render(<App config={config} session={as('uploader')} path="/" />)
-    expect(screen.getByRole('heading', { name: 'Nothing to upload to yet' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Nothing to upload to yet' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /New gallery/ })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Team' })).toBeNull()
   })
 
-  it('shows Team to the owner', () => {
+  it('shows Team to the owner', async () => {
     render(<App config={config} session={as('owner')} path="/" />)
     expect(screen.getByRole('link', { name: 'Team' })).toHaveAttribute('href', '/team')
+    await screen.findByText('No galleries yet')
   })
 })
 
