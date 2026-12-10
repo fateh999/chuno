@@ -60,7 +60,7 @@ export function SettingsTabs({ active }: { active: SettingsTab }) {
     ['account', 'Account'],
   ]
   return (
-    <nav aria-label="Settings sections" className="segmented">
+    <nav aria-label="Settings sections" className="segmented segmented-scroll">
       {tabs
         .filter(([id]) => id !== 'storage' || storage)
         .map(([id, label]) => (

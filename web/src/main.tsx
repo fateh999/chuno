@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fontsource-variable/roboto-flex'
+// Weight + optical size axes: large headings use the tighter display cut, as in the design.
+import '@fontsource-variable/roboto-flex/opsz.css'
 import './styles/tokens.css'
 import './styles/components.css'
 import { App } from './App'
