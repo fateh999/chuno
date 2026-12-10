@@ -94,3 +94,63 @@ export function checkGallery(f: GalleryForm): FormErrors {
   if (f.custom && !wholeIn(f.customDays, 1, 365)) errors.expiryDays = MSG.expiryDays
   return errors
 }
+
+type ChipTone = 'primary' | 'success' | 'neutral'
+
+/** The status chip on the dashboard, for each state. */
+export function chipFor(g: Pick<Gallery, 'state' | 'picks'>): { label: string; tone: ChipTone } {
+  const picks = g.picks.toLocaleString('en')
+  switch (g.state) {
+    case 'draft':
+      return { label: 'Draft', tone: 'neutral' }
+    case 'not_started':
+      return { label: 'Not started', tone: 'neutral' }
+    case 'in_progress':
+      return { label: `In progress · ${picks} picked`, tone: 'primary' }
+    case 'submitted':
+      return { label: `Submitted · ${picks} ${g.picks === 1 ? 'pick' : 'picks'}`, tone: 'success' }
+    case 'expired':
+      return { label: 'Expired', tone: 'neutral' }
+    case 'closed':
+      return { label: 'Closed', tone: 'neutral' }
+  }
+}
+
+const DAY = 86_400_000
+
+/** "22 Nov", with the year when it isn't this year. */
+export function shortDate(ymd: string, now = new Date()): string {
+  const [y, m, d] = ymd.split('-').map(Number)
+  const date = new Date(y, m - 1, d)
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(y !== now.getFullYear() ? { year: 'numeric' } : {}) })
+}
+
+/** The expiry column: "Not shared yet", "Expires in 6 days", "Link expired". */
+export function expiryText(g: Pick<Gallery, 'state' | 'expiresAt'>, now = Date.now()): string {
+  if (g.state === 'closed') return 'Closed'
+  if (!g.expiresAt) return 'Not shared yet'
+  const left = Date.parse(g.expiresAt) - now
+  if (left <= 0) return 'Link expired'
+  if (left < DAY) return 'Expires today'
+  const days = Math.ceil(left / DAY)
+  return `Expires in ${days} ${days === 1 ? 'day' : 'days'}`
+}
+
+/** "Wedding · 22 Nov · 2,400 photos" */
+export function gallerySub(g: Pick<Gallery, 'eventType' | 'eventDate' | 'photos'>, now = new Date()): string {
+  const photos = g.photos ? `${g.photos.toLocaleString('en')} ${g.photos === 1 ? 'photo' : 'photos'}` : 'No photos yet'
+  return `${eventLabel(g.eventType)} · ${shortDate(g.eventDate, now)} · ${photos}`
+}
+
+/** Where a gallery's row goes: drafts to their upload screen. */
+export const galleryHref = (g: Pick<Gallery, 'id' | 'state'>) =>
+  g.state === 'draft' ? `/galleries/${g.id}/upload` : `/galleries/${g.id}`
+
+export type GalleryFilter = 'all' | 'waiting' | 'ready'
+
+/** The galleries a dashboard filter shows. */
+export function filterGalleries(list: Gallery[], filter: GalleryFilter): Gallery[] {
+  if (filter === 'waiting') return list.filter((g) => g.state === 'not_started' || g.state === 'in_progress')
+  if (filter === 'ready') return list.filter((g) => g.state === 'submitted')
+  return list
+}
