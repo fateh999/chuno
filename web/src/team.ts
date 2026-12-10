@@ -29,6 +29,13 @@ export interface CreatedInvite {
   link: string
 }
 
+/** What POST /api/team/{id}/reset-link returns. Shown once, like an invite link. */
+export interface CreatedReset {
+  name: string
+  link: string
+  expiresAt: string
+}
+
 export type InviteRole = Exclude<Role, 'owner'>
 
 export const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', editor: 'Editor', uploader: 'Uploader' }
@@ -58,7 +65,7 @@ export function lastActive(iso: string | null, now = new Date()) {
 /** The link as the design shows it: no scheme, the token cut short. */
 export function shortLink(link: string, tokenChars: number) {
   const bare = link.replace(/^https?:\/\//, '')
-  const i = bare.indexOf('/join/') + '/join/'.length
+  const i = bare.lastIndexOf('/') + 1
   return bare.slice(0, i + tokenChars) + '…'
 }
 
@@ -67,6 +74,15 @@ export function inviteMessage(name: string, studio: string, role: InviteRole, li
   return [
     `Hi ${name}! You're invited to join *${studio}* on Chuno as ${withArticle(ROLE_LABEL[role])}.`,
     'Set up your account here (works once, valid 48 hrs):',
+    link,
+  ].join('\n')
+}
+
+/** The WhatsApp message for a password reset link. */
+export function resetMessage(name: string, studio: string, link: string) {
+  return [
+    `Hi ${name}! Here's a link to set a new password for *${studio}* on Chuno.`,
+    'It works once and is valid for 48 hrs:',
     link,
   ].join('\n')
 }

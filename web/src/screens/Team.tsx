@@ -1,34 +1,72 @@
 import { useConfig, useFeature } from '../config'
 import { AppShell } from '../components/navigation'
 import { Button, Field, SegmentedGroup } from '../components/ui'
-import { hoursLeft, lastActive, ROLE_LABEL, shortLink, type CreatedInvite, type Invite, type InviteRole, type Member } from '../team'
-import { useCopy, useInviteForm, useTeam, useTeamActions, useWhatsApp } from './teamHooks'
+import {
+  hoursLeft,
+  lastActive,
+  resetMessage,
+  ROLE_LABEL,
+  shortLink,
+  whatsAppURL,
+  type CreatedInvite,
+  type CreatedReset,
+  type Invite,
+  type InviteRole,
+  type Member,
+} from '../team'
+import { useCopy, useInviteForm, useResetLink, useTeam, useTeamActions, useWhatsApp } from './teamHooks'
 
 const ROLE_OPTIONS: { value: InviteRole; label: string }[] = [
   { value: 'editor', label: 'Editor' },
   { value: 'uploader', label: 'Uploader' },
 ]
 
-/** The link box under the desktop invite form. */
-function InviteLinkBox({ created }: { created: CreatedInvite }) {
+/** A one-time link, shown once, with Copy and WhatsApp. */
+function LinkBox({ link, whatsApp, note, warning, className }: { link: string; whatsApp: string; note: string; warning: string; className?: string }) {
   const { copied, copy } = useCopy()
-  const whatsApp = useWhatsApp(created)
   return (
-    <div className="invite-link-box" aria-live="polite">
-      <span className="muted">Works once · expires in 48 hours</span>
+    <div className={className ? `invite-link-box ${className}` : 'invite-link-box'} aria-live="polite">
+      <span className="muted">{note}</span>
       <span className="invite-link-text" title="The full link is copied">
-        {shortLink(created.link, 6)}
+        {shortLink(link, 6)}
       </span>
       <div className="invite-link-actions">
-        <Button variant="outlined" small onClick={() => copy(created.link)}>
+        <Button variant="outlined" small onClick={() => copy(link)}>
           {copied ? 'Copied' : 'Copy link'}
         </Button>
         <a className="btn btn-tonal btn-small" href={whatsApp} target="_blank" rel="noopener noreferrer">
           WhatsApp
         </a>
       </div>
-      <span className="invite-warning">Send it privately: anyone with this link can join.</span>
+      <span className="invite-warning">{warning}</span>
     </div>
+  )
+}
+
+/** The link box under the desktop invite form. */
+function InviteLinkBox({ created }: { created: CreatedInvite }) {
+  const whatsApp = useWhatsApp(created)
+  return (
+    <LinkBox
+      link={created.link}
+      whatsApp={whatsApp}
+      note="Works once · expires in 48 hours"
+      warning="Send it privately: anyone with this link can join."
+    />
+  )
+}
+
+/** A member's reset link, under their row. */
+function ResetLinkBox({ created }: { created: CreatedReset }) {
+  const { branding } = useConfig()
+  return (
+    <LinkBox
+      className="reset-link-box"
+      link={created.link}
+      whatsApp={whatsAppURL(resetMessage(created.name, branding.studioName, created.link))}
+      note={`Reset link for ${created.name} · works once · expires in 48 hours`}
+      warning={`Send it privately: anyone with this link can set ${created.name}'s password.`}
+    />
   )
 }
 
@@ -73,11 +111,16 @@ function MemberRow({
   index,
   onRole,
   onRemove,
+  onReset,
+  reset,
 }: {
   member: Member
   index: number
   onRole: (role: InviteRole) => void
   onRemove: () => void
+  onReset: () => void
+  /** The reset link just made for this member, shown once. */
+  reset?: CreatedReset
 }) {
   const name = member.you ? 'You' : member.name || member.email
   const sub = member.you ? member.email : `${member.email} · last active ${lastActive(member.lastActiveAt)}`
@@ -105,10 +148,16 @@ function MemberRow({
         </select>
       )}
       {member.role !== 'owner' && (
-        <button type="button" className="row-action" onClick={onRemove} aria-label={`Remove ${name}`}>
-          Remove
-        </button>
+        <span className="row-actions">
+          <button type="button" className="row-action" onClick={onReset} aria-label={`Send reset link to ${name}`}>
+            Send reset link
+          </button>
+          <button type="button" className="row-action" onClick={onRemove} aria-label={`Remove ${name}`}>
+            Remove
+          </button>
+        </span>
       )}
+      {reset && <ResetLinkBox created={reset} />}
     </li>
   )
 }
@@ -163,6 +212,7 @@ export function TeamPage({ onLogout }: { onLogout: () => void }) {
   const storage = useFeature('storageSettingsEditable')
   const { team, error, setError, reload } = useTeam()
   const actions = useTeamActions(reload, setError)
+  const resets = useResetLink(setError)
   const members = team?.members ?? []
   const invites = team?.invites ?? []
 
@@ -186,7 +236,15 @@ export function TeamPage({ onLogout }: { onLogout: () => void }) {
           )}
           <ul className="member-list" aria-label="Team members" aria-busy={!team}>
             {members.map((m, i) => (
-              <MemberRow key={m.id} member={m} index={i} onRole={(role) => actions.setRole(m, role)} onRemove={() => actions.remove(m)} />
+              <MemberRow
+                key={m.id}
+                member={m}
+                index={i}
+                onRole={(role) => actions.setRole(m, role)}
+                onRemove={() => actions.remove(m)}
+                onReset={() => void resets.send(m)}
+                reset={resets.reset?.memberId === m.id ? resets.reset.created : undefined}
+              />
             ))}
             {invites.map((inv, i) => (
               <PendingRow key={inv.id} invite={inv} index={members.length + i} onRevoke={() => actions.revoke(inv)} />

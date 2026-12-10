@@ -105,8 +105,8 @@ const SETTINGS_TABS = ['branding', 'watermark', 'storage', 'account']
 /** Where a path should go for this session, or null to stay. */
 export function redirectFor(path: string, session: Session, setupEnabled: boolean, storageEditable = true): string | null {
   const setupOpen = setupEnabled && session.setupOpen
-  // Invite links work signed in or out.
-  if (path.startsWith('/join/')) return null
+  // Invite and reset links work signed in or out.
+  if (path.startsWith('/join/') || path.startsWith('/reset/')) return null
   if (session.user) {
     if (path === '/login' || path === '/setup' || path === '/recover') return '/'
     if ((path === '/team' || path.startsWith('/team/')) && !can(session, 'team.manage')) return '/'

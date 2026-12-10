@@ -72,8 +72,8 @@ export function GettingSetUp({ checklist }: { checklist: Checklist }) {
 }
 
 
-/** Shown once, right after someone joins with an invite. */
-function Welcome() {
+/** Shown once, right after someone joins with an invite or sets a new password with a reset link. */
+function Welcome({ kind }: { kind: 'joined' | 'password' }) {
   const { branding } = useConfig()
   const { user } = useSession()
   if (!user) return null
@@ -84,10 +84,19 @@ function Welcome() {
         <path d="M33 51l11 11 23-24" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       <span className="welcome-text">
-        <b>Welcome, {user.name}</b>
-        <span>
-          You're {withArticle(ROLE_LABEL[user.role])} at {branding.studioName}.
-        </span>
+        {kind === 'password' ? (
+          <>
+            <b>Password saved</b>
+            <span>You're logged in. Your other devices were logged out.</span>
+          </>
+        ) : (
+          <>
+            <b>Welcome, {user.name}</b>
+            <span>
+              You're {withArticle(ROLE_LABEL[user.role])} at {branding.studioName}.
+            </span>
+          </>
+        )}
       </span>
     </div>
   )
@@ -105,8 +114,8 @@ export function Dashboard({
 }: {
   checklist: Checklist
   onLogout: () => void
-  /** Right after joining with an invite. */
-  welcome?: boolean
+  /** Right after joining with an invite, or after a reset link. */
+  welcome?: 'joined' | 'password'
 }) {
   const session = useSession()
   // Show the welcome once: a reload lands on the plain galleries page.
@@ -117,7 +126,7 @@ export function Dashboard({
   const owner = session.user?.role === 'owner'
   return (
     <AppShell active="galleries" onLogout={onLogout}>
-      {welcome && <Welcome />}
+      {welcome && <Welcome kind={welcome} />}
       <div className="page-head">
         <h1 className="page-title">Galleries</h1>
         <span className="page-sub">No galleries yet</span>
