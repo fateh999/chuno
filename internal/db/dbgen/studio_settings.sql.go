@@ -24,3 +24,12 @@ func (q *Queries) GetStudioSettings(ctx context.Context) (StudioSetting, error) 
 	)
 	return i, err
 }
+
+const setStudioName = `-- name: SetStudioName :exec
+UPDATE studio_settings SET name = $1, updated_at = now()
+`
+
+func (q *Queries) SetStudioName(ctx context.Context, name string) error {
+	_, err := q.db.Exec(ctx, setStudioName, name)
+	return err
+}
