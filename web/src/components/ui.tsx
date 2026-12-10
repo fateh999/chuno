@@ -121,9 +121,20 @@ export function SegmentedGroup<T extends string>({
   )
 }
 
-export function Card({ title, danger, children }: { title?: string; danger?: boolean; children: ReactNode }) {
+export function Card({
+  title,
+  danger,
+  tight,
+  children,
+}: {
+  title?: string
+  danger?: boolean
+  /** 14 px between items instead of 18, as in the design's "Getting set up" card. */
+  tight?: boolean
+  children: ReactNode
+}) {
   return (
-    <section className={cx('card', danger && 'card-danger')}>
+    <section className={cx('card', danger && 'card-danger', tight && 'card-tight')}>
       {title && <h2>{title}</h2>}
       {children}
     </section>

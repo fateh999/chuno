@@ -27,7 +27,7 @@ const RAIL: { id: RailSection; label: string; href: string; icon: IconName }[] =
   { id: 'settings', label: 'Settings', href: '/settings', icon: 'settings' },
 ]
 
-export function NavRail({ active }: { active?: RailSection }) {
+export function NavRail({ active, onLogout }: { active?: RailSection; onLogout?: () => void }) {
   const { branding } = useConfig()
   return (
     <nav className="rail" aria-label="Main">
@@ -44,6 +44,14 @@ export function NavRail({ active }: { active?: RailSection }) {
           {item.label}
         </a>
       ))}
+      {onLogout && (
+        <button type="button" className="rail-item rail-logout" onClick={onLogout}>
+          <span>
+            <Icon name="logout" />
+          </span>
+          Log out
+        </button>
+      )}
     </nav>
   )
 }
@@ -73,10 +81,18 @@ export function SettingsTabs({ active }: { active: SettingsTab }) {
 }
 
 /** The photographer layout: rail on the left, rounded surface for the page. */
-export function AppShell({ active, children }: { active?: RailSection; children: ReactNode }) {
+export function AppShell({
+  active,
+  onLogout,
+  children,
+}: {
+  active?: RailSection
+  onLogout?: () => void
+  children: ReactNode
+}) {
   return (
     <div className="shell">
-      <NavRail active={active} />
+      <NavRail active={active} onLogout={onLogout} />
       <main className="shell-main">
         <div className="shell-content">{children}</div>
       </main>
