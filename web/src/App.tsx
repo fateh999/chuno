@@ -1,32 +1,59 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { ConfigContext, type AppConfig } from './config'
-import { AppShell } from './components/navigation'
 import { SiteNotice } from './components/ui'
+import { nav, postJSON, redirectFor, SIGNED_OUT, type Session } from './session'
+import { Dashboard } from './screens/Dashboard'
+import { Login } from './screens/Login'
+import { Setup } from './screens/Setup'
 
 // Only in `vite dev`: production builds drop this import entirely.
 const DevComponents = import.meta.env.DEV ? lazy(() => import('./dev/Components')) : null
 
-function Page({ path }: { path: string }) {
-  if (DevComponents && path === '/dev/components') {
-    return (
-      <Suspense>
-        <DevComponents />
-      </Suspense>
-    )
-  }
-  // Real screens arrive with later issues.
+async function logout() {
+  await postJSON('/api/logout')
+  nav.go('/login')
+}
+
+function Page({ path, session }: { path: string; session: Session }) {
+  if (path === '/setup') return <Setup />
+  if (path === '/login' || !session.user) return <Login />
+  // Real screens for the other paths arrive with later issues.
   return (
-    <AppShell active="galleries">
-      <h1 className="page-title">Chuno</h1>
-    </AppShell>
+    <Dashboard
+      checklist={session.checklist ?? { studioCreated: true, brandingAdded: false, storageReady: false, teamInvited: false }}
+      onLogout={logout}
+    />
   )
 }
 
-export function App({ config, path = window.location.pathname }: { config: AppConfig; path?: string }) {
+export function App({
+  config,
+  session = SIGNED_OUT,
+  path = window.location.pathname,
+}: {
+  config: AppConfig
+  session?: Session
+  path?: string
+}) {
+  const dev = DevComponents && path === '/dev/components'
+  // Send signed-out visitors to Login (or Setup on a fresh install), and
+  // signed-in ones away from those screens.
+  const redirect = dev ? null : redirectFor(path, session, config.features.setupCode)
+  const shown = redirect ?? path
+  useEffect(() => {
+    if (redirect) window.history.replaceState(null, '', redirect)
+  }, [redirect])
+
   return (
     <ConfigContext.Provider value={config}>
       <SiteNotice text={config.siteNotice} />
-      <Page path={path} />
+      {dev ? (
+        <Suspense>
+          <DevComponents />
+        </Suspense>
+      ) : (
+        <Page path={shown} session={session} />
+      )}
     </ConfigContext.Provider>
   )
 }

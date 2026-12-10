@@ -6,14 +6,15 @@ import './styles/tokens.css'
 import './styles/components.css'
 import { App } from './App'
 import { loadConfig } from './config'
+import { loadSession } from './session'
 import { applyTheme } from './theme'
 
-const config = await loadConfig()
+const [config, session] = await Promise.all([loadConfig(), loadSession()])
 applyTheme(config.branding.primaryColor)
 document.title = config.branding.studioName
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App config={config} />
+    <App config={config} session={session} />
   </StrictMode>,
 )

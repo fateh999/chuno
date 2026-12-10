@@ -17,7 +17,7 @@ Self-hosted photo selection for wedding photographers. Go + Postgres + S3-compat
 
 ## M1 · Accounts and team
 
-- [ ] **#5 First-run setup and login.** Setup code, owner account, sessions, login, empty dashboard. _(after #2, #3)_
+- [x] **#5 First-run setup and login.** Setup code, owner account, sessions, login, empty dashboard. _(after #2, #3)_
 - [ ] **#6 Account settings and owner recovery.** Account page, devices, owner recovery. _(after #5)_
 - [ ] **#7 Team invites and roles.** Roles, invite links, WhatsApp share, join flow. _(after #5)_
 - [ ] **#8 Password reset links for team members.** Owner-sent reset links for members. _(after #7)_
