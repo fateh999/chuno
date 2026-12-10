@@ -1,6 +1,7 @@
 package chuno
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -10,10 +11,11 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/fateh999/chuno/internal/config"
+	"github.com/fateh999/chuno/internal/db"
 	"github.com/fateh999/chuno/internal/version"
 )
 
-func newRouter(cfg *config.Config, opts Options, logger *slog.Logger) http.Handler {
+func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.Logger) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(clientIP(cfg.TrustedProxy))
@@ -23,7 +25,7 @@ func newRouter(cfg *config.Config, opts Options, logger *slog.Logger) http.Handl
 		r.Use(m)
 	}
 
-	r.Get("/healthz", healthz)
+	r.Get("/healthz", healthz(database))
 
 	if opts.ExtraRoutes != nil {
 		opts.ExtraRoutes(r)
@@ -42,8 +44,18 @@ func clientIP(trustedProxy bool) func(http.Handler) http.Handler {
 	return middleware.ClientIPFromRemoteAddr
 }
 
-func healthz(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "version": version.Version})
+// healthz reports whether the app and its database are up. It answers 503
+// when the database is down.
+func healthz(database *db.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		status, dbState := http.StatusOK, "ok"
+		if err := database.Ping(ctx); err != nil {
+			status, dbState = http.StatusServiceUnavailable, "down"
+		}
+		writeJSON(w, status, map[string]any{"ok": status == http.StatusOK, "version": version.Version, "db": dbState})
+	}
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
