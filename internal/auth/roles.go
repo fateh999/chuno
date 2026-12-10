@@ -28,10 +28,14 @@ const (
 	PermTeamManage Permission = "team.manage"
 	// PermStorageManage: change the storage connection.
 	PermStorageManage Permission = "storage.manage"
+	// PermBrandingManage: change the studio's name, logo, theme colour and
+	// client-link settings. They speak for the studio on every client link,
+	// so only the owner may.
+	PermBrandingManage Permission = "branding.manage"
 )
 
 var rolePermissions = map[string][]Permission{
-	RoleOwner:    {PermGalleriesManage, PermExportsRead, PermPhotosUpload, PermTeamManage, PermStorageManage},
+	RoleOwner:    {PermGalleriesManage, PermExportsRead, PermPhotosUpload, PermTeamManage, PermStorageManage, PermBrandingManage},
 	RoleEditor:   {PermGalleriesManage, PermExportsRead, PermPhotosUpload},
 	RoleUploader: {PermPhotosUpload},
 }

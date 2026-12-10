@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/fateh999/chuno/internal/branding"
 )
 
 func TestAPIConfig(t *testing.T) {
@@ -29,7 +31,7 @@ func TestAPIConfig(t *testing.T) {
 	if got.SiteNotice != "Demo install" {
 		t.Errorf("siteNotice = %q", got.SiteNotice)
 	}
-	if got.Branding.PrimaryColor != defaultPrimaryColor || got.Branding.StudioName == "" {
+	if got.Branding != (clientBranding{StudioName: "Chuno", PrimaryColor: branding.DefaultColor, ShowMadeWith: true, DashboardTheme: true}) {
 		t.Errorf("branding = %+v", got.Branding)
 	}
 }

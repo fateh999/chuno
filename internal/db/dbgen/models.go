@@ -98,10 +98,18 @@ type StorageConfig struct {
 }
 
 type StudioSetting struct {
-	ID        bool
-	Name      string
-	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
+	ID              bool
+	Name            string
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	PrimaryColor    string
+	LogoKey         string
+	LogoType        string
+	LogoStorageID   pgtype.UUID
+	Whatsapp        string
+	ShowMadeWith    bool
+	DashboardTheme  bool
+	BrandingSavedAt pgtype.Timestamptz
 }
 
 type User struct {
