@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/fateh999/chuno/internal/auth"
+	"github.com/fateh999/chuno/internal/config"
 	"github.com/fateh999/chuno/internal/db"
 	"github.com/fateh999/chuno/internal/db/dbgen"
 )
@@ -76,6 +77,8 @@ func TestSetupHiddenWhenDisabled(t *testing.T) {
 type authTest struct {
 	t      *testing.T
 	pool   *pgxpool.Pool
+	db     *db.DB
+	cfg    *config.Config
 	h      http.Handler
 	setup  *auth.SetupCode
 	ctx    context.Context
@@ -102,7 +105,8 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-func newAuthTest(t *testing.T) *authTest {
+// newAuthTest makes the router with the test settings, plus env if given.
+func newAuthTest(t *testing.T, env ...map[string]string) *authTest {
 	t.Helper()
 	url := testDatabaseURL(t)
 	ctx := context.Background()
@@ -110,7 +114,13 @@ func newAuthTest(t *testing.T) *authTest {
 	_, _ = rand.Read(b)
 	schema := "auth_test_" + hex.EncodeToString(b)
 	dropSchema(t, url, schema)
-	cfg := testConfig(t, map[string]string{"DATABASE_URL": url, "DB_SCHEMA": schema})
+	overrides := map[string]string{"DATABASE_URL": url, "DB_SCHEMA": schema}
+	for _, e := range env {
+		for k, v := range e {
+			overrides[k] = v
+		}
+	}
+	cfg := testConfig(t, overrides)
 	if err := db.Migrate(ctx, url, schema, quietLogger); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +136,7 @@ func newAuthTest(t *testing.T) *authTest {
 	database := db.New(pool, func(*http.Request) (string, error) { return schema, nil })
 	logs := &syncBuffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
-	return &authTest{t: t, pool: pool, h: newRouter(cfg, Options{}, database, logger, setup), setup: setup, ctx: ctx, ip: "192.0.2.1:1234", schema: schema, logs: logs}
+	return &authTest{t: t, pool: pool, db: database, cfg: cfg, h: newRouter(cfg, Options{}, database, logger, setup), setup: setup, ctx: ctx, ip: "192.0.2.1:1234", schema: schema, logs: logs}
 }
 
 func postJSON(h http.Handler, path, body string, ck *http.Cookie) *httptest.ResponseRecorder {
