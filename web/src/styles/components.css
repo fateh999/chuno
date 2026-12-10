@@ -994,7 +994,7 @@ a.auth-link { text-decoration: none; }
 .thumb-grid {
   margin: 0; padding: 0; list-style: none;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
   gap: 6px;
 }
 .thumb-grid > li { aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--md-surface-high); }
