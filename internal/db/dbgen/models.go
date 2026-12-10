@@ -55,6 +55,28 @@ type Session struct {
 	City        string
 }
 
+type StorageConfig struct {
+	ID            pgtype.UUID
+	Source        string
+	Provider      string
+	Endpoint      string
+	Region        string
+	Bucket        string
+	Prefix        string
+	AccessKeyID   string
+	SecretKeyEnc  []byte
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+	RetiredAt     pgtype.Timestamptz
+	TestedAt      pgtype.Timestamptz
+	TestWrite     *bool
+	TestRead      *bool
+	TestDelete    *bool
+	Failure       string
+	FailureDetail string
+	FailingSince  pgtype.Timestamptz
+}
+
 type StudioSetting struct {
 	ID        bool
 	Name      string
