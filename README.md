@@ -134,13 +134,30 @@ Every setting is an environment variable. A bad or missing required value stops 
 **You need:** Go, Node, Docker.
 
 ```bash
-cp .env.example .env   # then set SECRET_KEY (openssl rand -hex 32)
-docker compose up -d   # Postgres + MinIO
-make dev               # migrations, then Go + Vite with live reload
+cp .env.example .env   # then set the local values below
+docker compose up -d   # Postgres + MinIO, with the bucket chuno-dev
+make dev               # migrations, then Go (air) + Vite with live reload
 make seed              # a demo gallery with sample photos
 ```
 
-Open `http://localhost:5173`.
+Open `http://localhost:5173`. Vite serves the app there and passes `/api` to Go on `:8080`. Ctrl-C stops both.
+
+Local values for `.env`, matching `docker-compose.yml`:
+
+```bash
+BASE_URL=http://localhost:5173
+DATABASE_URL=postgres://chuno:chuno@localhost:5432/chuno?sslmode=disable
+SECRET_KEY=            # openssl rand -hex 32
+S3_ENDPOINT=http://localhost:9000
+S3_BUCKET=chuno-dev
+S3_ACCESS_KEY_ID=chuno
+S3_SECRET_ACCESS_KEY=chuno-dev-secret
+TEST_DATABASE_URL=postgres://chuno:chuno@localhost:5432/chuno?sslmode=disable
+```
+
+The MinIO console is at `http://localhost:9001` (user `chuno`, password `chuno-dev-secret`). `docker compose down -v` wipes the local data.
+
+To build the image yourself: `docker build -t chuno .` A pushed `v*` tag publishes `ghcr.io/<owner>/chuno` and a GitHub Release (`.github/workflows/release.yml`).
 
 Other commands: `make run`, `make test`, `make lint`, `make build`.
 

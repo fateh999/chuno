@@ -5,10 +5,25 @@ LDFLAGS := -s -w -X github.com/fateh999/chuno/internal/version.Version=$(VERSION
 -include .env
 export
 
-.PHONY: run test lint build clean sqlc web
+.PHONY: run dev test lint build clean sqlc web
+
+AIR_VERSION := v1.67.4
 
 run:
 	go run -ldflags "$(LDFLAGS)" ./cmd/chuno serve
+
+# Local development: start Postgres and MinIO with `docker compose up -d` first.
+# Updates the database, then runs Go (rebuilt by air on change) on :8080 and
+# Vite on :5173, which proxies /api to Go. Ctrl-C stops both.
+dev: web/node_modules bin/air
+	go run ./cmd/chuno migrate
+	@trap 'trap - INT TERM EXIT; kill $$air $$vite 2>/dev/null; wait' INT TERM EXIT; \
+	bin/air & air=$$!; \
+	npm --prefix web run dev & vite=$$!; \
+	wait
+
+bin/air: Makefile
+	GOBIN=$(CURDIR)/bin go install github.com/air-verse/air@$(AIR_VERSION)
 
 test: web/node_modules
 	go test -race ./...

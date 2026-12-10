@@ -1,0 +1,10 @@
+.git
+.github
+.claude
+.env
+bin
+tmp
+web/node_modules
+web/dist/app
+docker-compose.yml
+*.md
