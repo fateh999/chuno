@@ -59,6 +59,11 @@ func (b *Bucket) presign(ctx context.Context, method, key, contentType string, a
 	if err != nil {
 		return "", err
 	}
+	return b.presignURL(ctx, method, u, contentType, at, valid, extra)
+}
+
+// presignURL signs a request to u, an object or the bucket itself.
+func (b *Bucket) presignURL(ctx context.Context, method string, u *url.URL, contentType string, at time.Time, valid time.Duration, extra url.Values) (string, error) {
 	q := u.Query()
 	q.Set("X-Amz-Expires", strconv.Itoa(int(valid/time.Second)))
 	for k, v := range extra {

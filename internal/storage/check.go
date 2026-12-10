@@ -175,6 +175,12 @@ func (b *Bucket) publiclyReadable(ctx context.Context, client *http.Client, key 
 const maxBody = 1 << 16
 
 func send(client *http.Client, req *http.Request) ([]byte, Failure, string) {
+	return sendLimit(client, req, maxBody)
+}
+
+// sendLimit is send with its own cap on the body, for answers that can be
+// long, like a page of 1000 listed keys.
+func sendLimit(client *http.Client, req *http.Request, limit int64) ([]byte, Failure, string) {
 	resp, err := client.Do(req)
 	if err != nil {
 		var ue interface{ Timeout() bool }
@@ -184,7 +190,7 @@ func send(client *http.Client, req *http.Request) ([]byte, Failure, string) {
 		return nil, FailUnreachable, scrub(err.Error())
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, limit))
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return body, FailNone, ""
 	}
