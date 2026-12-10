@@ -122,6 +122,10 @@
 .segment:first-child { border-radius: 999px 8px 8px 999px; }
 .segment:last-child { border-radius: 8px 999px 999px 8px; }
 .segmented-fill { flex-wrap: nowrap; }
+/* Settings tabs stay on one line and scroll sideways on narrow screens. */
+.segmented-scroll { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+.segmented-scroll::-webkit-scrollbar { display: none; }
+.segmented-scroll .segment { flex: none; }
 .segmented-fill .segment { flex: 1 1 0; padding: 0 12px; color: var(--md-on-surface-variant); }
 .segmented-fill .segment[aria-checked='true'] {
   background: var(--md-secondary-container);
