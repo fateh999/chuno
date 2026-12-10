@@ -128,7 +128,12 @@ Photographers upload a wedding. Families get one WhatsApp link. They swipe to pi
 - Every PR ends with something you can try. Follow the issue's **Demo** line and say in the PR how you checked it.
 - Keep PRs reviewable: if one grows past ~800 changed lines (excluding generated code), stop and ask to split it.
 - Branch: `<issue-number>-short-name`
-- PR title: `#<n> <title>`
+- PR title and commits follow [Conventional Commits](https://www.conventionalcommits.org): `<type>(<scope>): <summary>`, e.g. `feat(db): add Postgres connection and migrations`. release-please reads them to pick the next version and write release notes.
+  - Types: `feat` (new feature → minor), `fix` (bug fix → patch), `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`.
+  - Breaking change: add `!` (`feat!: …`) and a `BREAKING CHANGE:` footer saying what to do.
+  - Scopes (optional): `db`, `api`, `web`, `auth`, `storage`, `jobs`, `docker`, `ci`.
+  - Don't put the issue number in the title; GitHub adds the PR number when squashing.
+- PRs are squash-merged, so the PR title becomes the commit on `main`.
 - PR body: `Closes #n`, the screens built, how to test.
 - One issue per PR. No refactors mixed in.
 - Tests: unit tests for logic, a real-Postgres test for queries and migrations.
