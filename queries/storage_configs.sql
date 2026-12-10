@@ -34,7 +34,8 @@ WHERE id = $1
 RETURNING *;
 
 -- name: StorageUsage :one
--- Usage on the Storage card, from our own records. There is no photos table
--- yet: #11 replaces the zeros with sums over it.
-SELECT 0::bigint AS bytes, 0::bigint AS photos,
+-- Usage on the Storage card, from our own records: every copy of every photo.
+SELECT
+    (SELECT coalesce(sum(bytes_400 + bytes_1600 + coalesce(bytes_3000, 0)), 0) FROM photos)::bigint AS bytes,
+    (SELECT count(*) FROM photos)::bigint AS photos,
     (SELECT count(*) FROM galleries WHERE status <> 'closed')::bigint AS galleries;

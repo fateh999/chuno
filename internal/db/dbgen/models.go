@@ -28,6 +28,15 @@ type Gallery struct {
 	CreatedBy       pgtype.UUID
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
+	LastUploadAt    pgtype.Timestamptz
+}
+
+type GalleryFunction struct {
+	ID        pgtype.UUID
+	GalleryID pgtype.UUID
+	Name      string
+	Position  int32
+	CreatedAt pgtype.Timestamptz
 }
 
 type Invite struct {
@@ -42,6 +51,24 @@ type Invite struct {
 	UsedAt    pgtype.Timestamptz
 	RevokedAt pgtype.Timestamptz
 	UserID    pgtype.UUID
+}
+
+type Photo struct {
+	ID         pgtype.UUID
+	GalleryID  pgtype.UUID
+	FunctionID pgtype.UUID
+	Filename   string
+	Width      int32
+	Height     int32
+	Format     string
+	Key400     string
+	Bytes400   int64
+	Key1600    string
+	Bytes1600  int64
+	Key3000    *string
+	Bytes3000  *int64
+	CreatedBy  pgtype.UUID
+	CreatedAt  pgtype.Timestamptz
 }
 
 type RecoveryCode struct {

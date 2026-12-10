@@ -9,9 +9,11 @@ RETURNING *;
 SELECT * FROM galleries WHERE id = $1;
 
 -- name: ListGalleries :many
--- Newest first. There are no photo or pick tables yet: #11 and #18 replace
--- these zeros with counts over them.
-SELECT sqlc.embed(g), 0::bigint AS photos, 0::bigint AS picks
+-- Newest first. There is no picks table yet: #18 replaces that zero with a
+-- count over it.
+SELECT sqlc.embed(g),
+    (SELECT count(*) FROM photos p WHERE p.gallery_id = g.id)::bigint AS photos,
+    0::bigint AS picks
 FROM galleries g
 ORDER BY g.created_at DESC, g.id;
 
