@@ -29,9 +29,10 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.L
 	}
 
 	r.Get("/healthz", healthz(database))
-	r.Get("/api/config", apiConfig(cfg, database))
-
 	a := newAuthAPI(cfg, database, setup, logger)
+	s := newStorageAPI(a, opts.withDefaults(cfg).Limits)
+	br := &brandingAPI{s}
+	r.Get("/api/config", br.config)
 	r.Get("/api/session", a.session)
 	r.Post("/api/setup", a.createOwner)
 	r.Post("/api/login", a.login)
@@ -46,9 +47,9 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.L
 	r.Post("/api/account/password", a.changePassword)
 	a.teamRoutes(r)
 	a.resetRoutes(r)
-	storageAPI := newStorageAPI(a, opts.withDefaults(cfg).Limits)
-	storageAPI.routes(r)
-	(&galleriesAPI{storageAPI}).routes(r)
+	s.routes(r)
+	(&galleriesAPI{s}).routes(r)
+	br.routes(r)
 
 	app := spa(webApp)
 	// Invite and reset links carry their token in the page path: keep it out

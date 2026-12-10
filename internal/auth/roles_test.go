@@ -5,7 +5,7 @@ import (
 )
 
 func TestPermissions(t *testing.T) {
-	all := []Permission{PermGalleriesManage, PermExportsRead, PermPhotosUpload, PermTeamManage, PermStorageManage}
+	all := []Permission{PermGalleriesManage, PermExportsRead, PermPhotosUpload, PermTeamManage, PermStorageManage, PermBrandingManage}
 	want := map[string][]Permission{
 		RoleOwner:    all,
 		RoleEditor:   {PermGalleriesManage, PermExportsRead, PermPhotosUpload},
