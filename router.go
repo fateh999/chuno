@@ -35,6 +35,14 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.L
 	r.Post("/api/setup", a.createOwner)
 	r.Post("/api/login", a.login)
 	r.Post("/api/logout", a.logout)
+	r.Post("/api/recover/request", a.requestRecovery)
+	r.Post("/api/recover/check", a.checkRecovery)
+	r.Post("/api/recover", a.recoverOwner)
+	r.Get("/api/account/devices", a.devices)
+	r.Post("/api/account/devices/logout-others", a.logoutOtherDevices)
+	r.Post("/api/account/devices/{id}/logout", a.logoutDevice)
+	r.Post("/api/account/profile", a.updateProfile)
+	r.Post("/api/account/password", a.changePassword)
 	r.NotFound(spa(webApp))
 
 	if opts.ExtraRoutes != nil {

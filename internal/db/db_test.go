@@ -60,7 +60,7 @@ var commentLine = regexp.MustCompile(`--.*`)
 // TestNoSchemaNames keeps schema names out of SQL: the schema always comes
 // from search_path.
 func TestNoSchemaNames(t *testing.T) {
-	banned := regexp.MustCompile(`(?i)\bschema\b|search_path|\bpublic\s*\.|\b[a-z_][a-z0-9_]*\s*\.\s*(studio_settings|users|sessions|goose_db_version)\b`)
+	banned := regexp.MustCompile(`(?i)\bschema\b|search_path|\bpublic\s*\.|\b[a-z_][a-z0-9_]*\s*\.\s*(studio_settings|users|sessions|recovery_codes|goose_db_version)\b`)
 	for _, dir := range []string{"../../migrations", "../../queries"} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.sql"))
 		if err != nil || len(files) == 0 {
@@ -154,8 +154,10 @@ func TestMigrationsInTwoSchemas(t *testing.T) {
 	// Each schema has its own tables and its own goose history.
 	for _, s := range []string{a, b} {
 		var n int
-		err := pool.QueryRow(ctx, "SELECT count(*) FROM pg_tables WHERE schemaname = $1", s).Scan(&n)
-		if err != nil || n != 4 { // studio_settings, users, sessions, goose_db_version
+		// Later migrations add tables, so count only the first ones.
+		err := pool.QueryRow(ctx, "SELECT count(*) FROM pg_tables WHERE schemaname = $1 AND tablename = ANY($2)",
+			s, []string{"studio_settings", "users", "sessions", "goose_db_version"}).Scan(&n)
+		if err != nil || n != 4 {
 			t.Errorf("schema %q has %d tables, want 4 (err %v)", s, n, err)
 		}
 	}

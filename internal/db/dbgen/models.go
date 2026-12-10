@@ -10,6 +10,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type RecoveryCode struct {
+	ID        pgtype.UUID
+	CodeHash  []byte
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
+	UsedAt    pgtype.Timestamptz
+}
+
 type Session struct {
 	ID          pgtype.UUID
 	UserID      pgtype.UUID
@@ -18,6 +26,8 @@ type Session struct {
 	CreatedAt   pgtype.Timestamptz
 	LastSeenAt  pgtype.Timestamptz
 	RevokedAt   pgtype.Timestamptz
+	UserAgent   string
+	City        string
 }
 
 type StudioSetting struct {

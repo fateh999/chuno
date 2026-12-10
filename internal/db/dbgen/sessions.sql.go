@@ -13,21 +13,101 @@ import (
 )
 
 const createSession = `-- name: CreateSession :one
-INSERT INTO sessions (user_id, ip)
-VALUES ($1, $2)
+INSERT INTO sessions (user_id, ip, device_label, user_agent, city)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING id
 `
 
 type CreateSessionParams struct {
-	UserID pgtype.UUID
-	IP     *netip.Addr
+	UserID      pgtype.UUID
+	IP          *netip.Addr
+	DeviceLabel string
+	UserAgent   string
+	City        string
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, createSession, arg.UserID, arg.IP)
+	row := q.db.QueryRow(ctx, createSession,
+		arg.UserID,
+		arg.IP,
+		arg.DeviceLabel,
+		arg.UserAgent,
+		arg.City,
+	)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const listUserSessions = `-- name: ListUserSessions :many
+SELECT id, device_label, city, last_seen_at FROM sessions
+WHERE user_id = $1
+  AND revoked_at IS NULL
+  AND last_seen_at > now() - make_interval(secs => $2::float8)
+ORDER BY last_seen_at DESC, created_at DESC
+`
+
+type ListUserSessionsParams struct {
+	UserID          pgtype.UUID
+	LifetimeSeconds float64
+}
+
+type ListUserSessionsRow struct {
+	ID          pgtype.UUID
+	DeviceLabel string
+	City        string
+	LastSeenAt  pgtype.Timestamptz
+}
+
+// A user's live sessions, most recently used first.
+func (q *Queries) ListUserSessions(ctx context.Context, arg ListUserSessionsParams) ([]ListUserSessionsRow, error) {
+	rows, err := q.db.Query(ctx, listUserSessions, arg.UserID, arg.LifetimeSeconds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserSessionsRow
+	for rows.Next() {
+		var i ListUserSessionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DeviceLabel,
+			&i.City,
+			&i.LastSeenAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const revokeAllUserSessions = `-- name: RevokeAllUserSessions :exec
+UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL
+`
+
+func (q *Queries) RevokeAllUserSessions(ctx context.Context, userID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, revokeAllUserSessions, userID)
+	return err
+}
+
+const revokeOtherSessions = `-- name: RevokeOtherSessions :exec
+UPDATE sessions SET revoked_at = now()
+WHERE user_id = $1 AND id <> $2 AND revoked_at IS NULL
+`
+
+type RevokeOtherSessionsParams struct {
+	UserID pgtype.UUID
+	Keep   pgtype.UUID
+}
+
+// Logs a user out everywhere except the session keep.
+func (q *Queries) RevokeOtherSessions(ctx context.Context, arg RevokeOtherSessionsParams) error {
+	_, err := q.db.Exec(ctx, revokeOtherSessions, arg.UserID, arg.Keep)
+	return err
 }
 
 const revokeSession = `-- name: RevokeSession :exec
@@ -37,6 +117,24 @@ UPDATE sessions SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL
 func (q *Queries) RevokeSession(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, revokeSession, id)
 	return err
+}
+
+const revokeUserSession = `-- name: RevokeUserSession :execrows
+UPDATE sessions SET revoked_at = now()
+WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL
+`
+
+type RevokeUserSessionParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+func (q *Queries) RevokeUserSession(ctx context.Context, arg RevokeUserSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeUserSession, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const touchSession = `-- name: TouchSession :one
