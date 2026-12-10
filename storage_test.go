@@ -73,8 +73,8 @@ func TestStorageNotConnected(t *testing.T) {
 			t.Errorf("editor POST %s = %d", path, rec.Code)
 		}
 	}
-	if rec := a.get("/api/storage", editor); rec.Code != http.StatusForbidden {
-		t.Errorf("editor GET = %d", rec.Code)
+	if rec := a.get("/api/storage", editor); rec.Code != http.StatusForbidden || errorOf(rec) != "Only the studio owner can do that." {
+		t.Errorf("editor GET = %d %q", rec.Code, errorOf(rec))
 	}
 	if rec := a.get("/api/storage", nil); rec.Code != http.StatusUnauthorized {
 		t.Errorf("signed out GET = %d", rec.Code)

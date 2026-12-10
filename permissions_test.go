@@ -96,3 +96,21 @@ func TestRequirePermission(t *testing.T) {
 		}
 	}
 }
+
+func TestForbiddenMessage(t *testing.T) {
+	tests := []struct {
+		p    auth.Permission
+		want string
+	}{
+		{auth.PermTeamManage, "Only the studio owner can do that."},
+		{auth.PermStorageManage, "Only the studio owner can do that."},
+		{auth.PermGalleriesManage, "Only the studio owner or an editor can do that."},
+		{auth.PermPhotosUpload, "Only the studio owner, an editor or an uploader can do that."},
+		{auth.Permission("nope"), "Nobody can do that."},
+	}
+	for _, tt := range tests {
+		if got := forbiddenMessage(tt.p); got != tt.want {
+			t.Errorf("forbiddenMessage(%s) = %q, want %q", tt.p, got, tt.want)
+		}
+	}
+}

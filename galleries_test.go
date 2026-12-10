@@ -178,8 +178,9 @@ func TestGalleries(t *testing.T) {
 	}
 
 	// Uploaders see the list but can't create.
-	if rec := a.post("/api/galleries", galleryBody("Nope", nil), uploader); rec.Code != http.StatusForbidden {
-		t.Errorf("uploader create = %d", rec.Code)
+	if rec := a.post("/api/galleries", galleryBody("Nope", nil), uploader); rec.Code != http.StatusForbidden ||
+		errorOf(rec) != "Only the studio owner or an editor can do that." {
+		t.Errorf("uploader create = %d %q", rec.Code, errorOf(rec))
 	}
 	if rec := a.get("/api/galleries", nil); rec.Code != http.StatusUnauthorized {
 		t.Errorf("signed out list = %d", rec.Code)
