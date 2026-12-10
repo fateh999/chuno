@@ -4,6 +4,8 @@ import { SiteNotice } from './components/ui'
 import { nav, postJSON, redirectFor, SessionContext, SIGNED_OUT, type Session } from './session'
 import { Dashboard } from './screens/Dashboard'
 import type { SettingsTab } from './components/navigation'
+import { InviteFlow } from './screens/InviteFlow'
+import { Join } from './screens/Join'
 import { Login } from './screens/Login'
 import { Recover } from './screens/Recover'
 import { Settings } from './screens/Settings'
@@ -19,6 +21,7 @@ async function logout() {
 }
 
 function Page({ path, session }: { path: string; session: Session }) {
+  if (path.startsWith('/join/')) return <Join token={path.slice('/join/'.length)} />
   if (path === '/setup') return <Setup />
   if (path === '/recover') return <Recover />
   if (path === '/login' || !session.user) return <Login />
@@ -27,11 +30,13 @@ function Page({ path, session }: { path: string; session: Session }) {
   }
   // redirectFor keeps everyone but the owner out of /team.
   if (path === '/team') return <TeamPage onLogout={logout} />
+  if (path === '/team/invite') return <InviteFlow />
   // Real screens for the other paths arrive with later issues.
   return (
     <Dashboard
       checklist={session.checklist ?? { studioCreated: true, brandingAdded: false, storageReady: false, teamInvited: false }}
       onLogout={logout}
+      welcome={path === '/welcome'}
     />
   )
 }
