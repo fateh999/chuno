@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applyTheme, buildTheme, DEFAULT_PRIMARY } from './theme'
+import { argbFromHex, Hct } from '@material/material-color-utilities'
+import { applyTheme, buildTheme, contrast, DEFAULT_PRIMARY, MIN_CONTRAST, readablePrimary } from './theme'
 
 describe('buildTheme', () => {
   it('builds tokens close to the hand-tuned design tokens for the default colour', () => {
@@ -19,6 +20,42 @@ describe('buildTheme', () => {
 
   it('darkens a colour too light for white text', () => {
     expect(buildTheme('#FFEB3B')['--md-primary']).not.toBe('#ffeb3b')
+  })
+
+  // Text on its background, for every pair the app draws.
+  const PAIRS: [text: string, background: string][] = [
+    ['#ffffff', '--md-primary'],
+    ['--md-primary', '--md-surface'],
+    ['--md-on-primary-container', '--md-primary-container'],
+    ['--md-on-secondary-container', '--md-secondary-container'],
+    ['--md-on-tertiary-container', '--md-tertiary-container'],
+    ['--md-on-surface', '--md-surface'],
+    ['--md-on-surface', '--md-surface-high'],
+    ['--md-on-surface-variant', '--md-surface'],
+  ]
+  const EXTREMES = { yellow: '#FFFF00', white: '#FFFFFF', black: '#000000', neonGreen: '#39FF14', cyan: '#00FFFF', grey: '#808080' }
+
+  it.each(Object.entries(EXTREMES))('keeps text readable on %s', (_, color) => {
+    const t = buildTheme(color)
+    for (const [fg, bg] of PAIRS) {
+      const ratio = contrast(t[fg] ?? fg, t[bg])
+      expect(ratio, `${fg} on ${bg} for ${color}`).toBeGreaterThanOrEqual(MIN_CONTRAST)
+    }
+  })
+
+  it('darkens only as much as needed, keeping the hue', () => {
+    const yellow = readablePrimary('#FFFF00')
+    expect(contrast(yellow, '#ffffff')).toBeGreaterThanOrEqual(MIN_CONTRAST)
+    expect(contrast(yellow, '#ffffff')).toBeLessThan(MIN_CONTRAST + 0.6)
+    expect(Math.abs(Hct.fromInt(argbFromHex(yellow)).hue - Hct.fromInt(argbFromHex('#FFFF00')).hue)).toBeLessThan(10)
+    expect(readablePrimary('#000000')).toBe('#000000')
+    expect(readablePrimary('#4355B9')).toBe('#4355b9')
+  })
+
+  it('keeps a grey pick grey', () => {
+    const t = buildTheme('#FFFFFF')
+    expect(Hct.fromInt(argbFromHex(t['--md-primary'])).chroma).toBeLessThan(4)
+    expect(Hct.fromInt(argbFromHex(t['--md-primary-container'])).chroma).toBeLessThan(4)
   })
 
   it('rejects a bad colour', () => {

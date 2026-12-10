@@ -9,7 +9,7 @@ import { hoursLeft, inviteMessage, lastActive, shortLink, whatsAppURL, type Team
 const config: AppConfig = { ...FALLBACK_CONFIG, branding: { ...FALLBACK_CONFIG.branding, studioName: 'Friend Studios' } }
 
 const PERMS: Record<Role, Permission[]> = {
-  owner: ['galleries.manage', 'exports.read', 'photos.upload', 'team.manage', 'storage.manage'],
+  owner: ['galleries.manage', 'exports.read', 'photos.upload', 'team.manage', 'storage.manage', 'branding.manage'],
   editor: ['galleries.manage', 'exports.read', 'photos.upload'],
   uploader: ['photos.upload'],
 }

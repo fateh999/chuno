@@ -5,11 +5,17 @@ import { COOKIE_PATH } from './cookie'
 import { Button } from './ui'
 import { Icon, type IconName } from './Icon'
 
-/** The studio logo, or the default mark drawn in the theme colour. */
+/**
+ * The studio logo, or the default mark drawn in the theme colour. With "Use
+ * theme in my dashboard" off, the dashboard shows the default mark. The logo
+ * is only ever an <img>: an SVG can't run scripts there.
+ */
 export function StudioMark({ size = 48 }: { size?: number }) {
   const { branding } = useConfig()
   const label = `${branding.studioName} logo`
-  if (branding.logoUrl) return <img src={branding.logoUrl} alt={label} width={size} height={size} />
+  if (branding.logoUrl && branding.dashboardTheme) {
+    return <img className="studio-logo" src={branding.logoUrl} alt={label} width={size} height={size} />
+  }
   return (
     <svg role="img" aria-label={label} width={size} height={size} viewBox="0 0 100 100" style={{ flexShrink: 0 }}>
       <path d={COOKIE_PATH} fill="var(--md-primary)" />
@@ -61,10 +67,14 @@ export function NavRail({ active, onLogout }: { active?: RailSection; onLogout?:
 
 export type SettingsTab = 'branding' | 'watermark' | 'storage' | 'account'
 
-/** Settings sections. Storage is for the owner only, and hidden for everyone when STORAGE_SETTINGS_EDITABLE=false. */
+/**
+ * Settings sections. Branding and Storage are for the owner only; Storage is
+ * hidden for everyone when STORAGE_SETTINGS_EDITABLE=false.
+ */
 export function SettingsTabs({ active }: { active: SettingsTab }) {
   const session = useSession()
   const storage = useFeature('storageSettingsEditable') && can(session, 'storage.manage')
+  const branding = can(session, 'branding.manage')
   const tabs: [SettingsTab, string][] = [
     ['branding', 'Branding'],
     ['watermark', 'Watermark'],
@@ -74,7 +84,7 @@ export function SettingsTabs({ active }: { active: SettingsTab }) {
   return (
     <nav aria-label="Settings sections" className="segmented segmented-scroll">
       {tabs
-        .filter(([id]) => id !== 'storage' || storage)
+        .filter(([id]) => (id !== 'storage' || storage) && (id !== 'branding' || branding))
         .map(([id, label]) => (
           <a
             key={id}

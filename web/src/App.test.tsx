@@ -2,10 +2,10 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { App } from './App'
-import { ConfigContext, FALLBACK_CONFIG, loadConfig, type AppConfig } from './config'
-import { SettingsTabs } from './components/navigation'
+import { applyDashboardTheme, ConfigContext, FALLBACK_CONFIG, loadConfig, type AppConfig } from './config'
+import { SettingsTabs, StudioMark } from './components/navigation'
 import { SegmentedGroup, Switch } from './components/ui'
-import { SessionContext, type Permission, type Role, type Session } from './session'
+import { redirectFor, SessionContext, type Permission, type Role, type Session } from './session'
 
 const withConfig = (patch: Partial<AppConfig>): AppConfig => ({ ...FALLBACK_CONFIG, ...patch })
 
@@ -41,12 +41,44 @@ describe('loadConfig', () => {
   })
 })
 
+describe('dashboard theme', () => {
+  const branded = (dashboardTheme: boolean) =>
+    withConfig({
+      branding: { ...FALLBACK_CONFIG.branding, studioName: 'Friend Studios', primaryColor: '#4355B9', logoUrl: '/logo.png', dashboardTheme },
+    })
+
+  it('uses the studio colour and logo when "Use theme in my dashboard" is on', () => {
+    applyDashboardTheme(branded(true))
+    expect(document.documentElement.style.getPropertyValue('--md-primary')).toBe('#4355b9')
+    expect(document.title).toBe('Friend Studios')
+    render(
+      <ConfigContext.Provider value={branded(true)}>
+        <StudioMark />
+      </ConfigContext.Provider>,
+    )
+    expect(screen.getByRole('img', { name: 'Friend Studios logo' }).tagName).toBe('IMG')
+  })
+
+  it("keeps Chuno's look when it is off", () => {
+    applyDashboardTheme(branded(false))
+    expect(document.documentElement.style.getPropertyValue('--md-primary')).toBe('')
+    render(
+      <ConfigContext.Provider value={branded(false)}>
+        <StudioMark />
+      </ConfigContext.Provider>,
+    )
+    expect(screen.getByRole('img', { name: 'Friend Studios logo' }).tagName.toLowerCase()).toBe('svg')
+  })
+})
+
 describe('SettingsTabs', () => {
   it('hides Storage when storage settings are switched off', () => {
     const features = { ...FALLBACK_CONFIG.features, storageSettingsEditable: false }
     render(
       <ConfigContext.Provider value={withConfig({ features })}>
-        <SettingsTabs active="branding" />
+        <SessionContext.Provider value={as('owner', ['storage.manage', 'branding.manage'])}>
+          <SettingsTabs active="branding" />
+        </SessionContext.Provider>
       </ConfigContext.Provider>,
     )
     expect(screen.queryByRole('link', { name: 'Storage' })).toBeNull()
@@ -60,7 +92,7 @@ describe('SettingsTabs', () => {
 
   it('shows Storage to the owner by default', () => {
     render(
-      <SessionContext.Provider value={as('owner', ['storage.manage'])}>
+      <SessionContext.Provider value={as('owner', ['storage.manage', 'branding.manage'])}>
         <SettingsTabs active="account" />
       </SessionContext.Provider>,
     )
@@ -74,6 +106,18 @@ describe('SettingsTabs', () => {
       </SessionContext.Provider>,
     )
     expect(screen.queryByRole('link', { name: 'Storage' })).toBeNull()
+  })
+
+  it('hides Branding from everyone but the owner, and sends them to Account', () => {
+    const editor = as('editor', ['galleries.manage', 'exports.read', 'photos.upload'])
+    render(
+      <SessionContext.Provider value={editor}>
+        <SettingsTabs active="account" />
+      </SessionContext.Provider>,
+    )
+    expect(screen.queryByRole('link', { name: 'Branding' })).toBeNull()
+    expect(redirectFor('/settings/branding', editor, true)).toBe('/settings/account')
+    expect(redirectFor('/settings', editor, true)).toBe('/settings/account')
   })
 })
 

@@ -1,10 +1,23 @@
 import { createContext, useContext } from 'react'
-import { DEFAULT_PRIMARY } from './theme'
+import { applyTheme, DEFAULT_PRIMARY } from './theme'
+
+/** The studio's branding (Settings → Branding). Client links always use it. */
+export interface Branding {
+  studioName: string
+  primaryColor: string
+  /** A signed link to the logo, or '' for the default mark. Only ever shown as an <img>. */
+  logoUrl: string
+  /** For "Message studio" buttons: + and digits, or '' for none. */
+  whatsapp: string
+  showMadeWith: boolean
+  /** The photographer's dashboard uses the colour and logo too. */
+  dashboardTheme: boolean
+}
 
 /** What GET /api/config returns. */
 export interface AppConfig {
   version: string
-  branding: { studioName: string; primaryColor: string; logoUrl: string }
+  branding: Branding
   features: {
     storageSettingsEditable: boolean
     updateCheck: boolean
@@ -19,7 +32,14 @@ export type Feature = keyof AppConfig['features']
 /** Used until /api/config answers, and if it can't be reached. */
 export const FALLBACK_CONFIG: AppConfig = {
   version: '',
-  branding: { studioName: 'Chuno', primaryColor: DEFAULT_PRIMARY, logoUrl: '' },
+  branding: {
+    studioName: 'Chuno',
+    primaryColor: DEFAULT_PRIMARY,
+    logoUrl: '',
+    whatsapp: '',
+    showMadeWith: true,
+    dashboardTheme: true,
+  },
   features: { storageSettingsEditable: true, updateCheck: true, backups: true, setupCode: true },
   siteNotice: '',
 }
@@ -35,9 +55,21 @@ export async function loadConfig(fetchFn: typeof fetch = fetch): Promise<AppConf
   }
 }
 
+/** Themes the dashboard: the studio's colour, or Chuno's when "Use theme in my dashboard" is off. */
+export function applyDashboardTheme(config: AppConfig) {
+  const { primaryColor, dashboardTheme } = config.branding
+  applyTheme(dashboardTheme ? primaryColor : DEFAULT_PRIMARY)
+  document.title = config.branding.studioName
+}
+
 export const ConfigContext = createContext<AppConfig>(FALLBACK_CONFIG)
 
 export const useConfig = () => useContext(ConfigContext)
+
+/** Loads /api/config again, after branding is saved. */
+export const ReloadConfigContext = createContext<() => Promise<void>>(async () => {})
+
+export const useReloadConfig = () => useContext(ReloadConfigContext)
 
 /** Whether a feature is switched on for this install. */
 export const useFeature = (name: Feature) => useConfig().features[name]
