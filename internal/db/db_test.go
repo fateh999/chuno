@@ -60,7 +60,7 @@ var commentLine = regexp.MustCompile(`--.*`)
 // TestNoSchemaNames keeps schema names out of SQL: the schema always comes
 // from search_path.
 func TestNoSchemaNames(t *testing.T) {
-	banned := regexp.MustCompile(`(?i)\bschema\b|search_path|\bpublic\s*\.|\b[a-z_][a-z0-9_]*\s*\.\s*(studio_settings|users|sessions|recovery_codes|goose_db_version)\b`)
+	banned := regexp.MustCompile(`(?i)\bschema\b|search_path|\bpublic\s*\.|\b[a-z_][a-z0-9_]*\s*\.\s*(studio_settings|users|sessions|recovery_codes|invites|storage_configs|goose_db_version)\b`)
 	for _, dir := range []string{"../../migrations", "../../queries"} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.sql"))
 		if err != nil || len(files) == 0 {
