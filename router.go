@@ -1,0 +1,79 @@
+package chuno
+
+import (
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/fateh999/chuno/internal/config"
+	"github.com/fateh999/chuno/internal/version"
+)
+
+func newRouter(cfg *config.Config, opts Options, logger *slog.Logger) http.Handler {
+	r := chi.NewRouter()
+	r.Use(middleware.RequestID)
+	r.Use(clientIP(cfg.TrustedProxy))
+	r.Use(requestLogger(logger))
+	r.Use(middleware.Recoverer)
+	for _, m := range opts.Middleware {
+		r.Use(m)
+	}
+
+	r.Get("/healthz", healthz)
+
+	if opts.ExtraRoutes != nil {
+		opts.ExtraRoutes(r)
+	}
+	return r
+}
+
+// clientIP records the visitor's IP; read it with middleware.GetClientIP.
+// Behind a proxy (TRUSTED_PROXY=true) it is the X-Forwarded-For entry added by
+// that one proxy hop, so a visitor can't fake it. Otherwise it is the TCP peer
+// and forwarded headers are ignored.
+func clientIP(trustedProxy bool) func(http.Handler) http.Handler {
+	if trustedProxy {
+		return middleware.ClientIPFromXFFTrustedProxies(1)
+	}
+	return middleware.ClientIPFromRemoteAddr
+}
+
+func healthz(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "version": version.Version})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// requestLogger logs one line per request. Health checks log at debug level
+// so platform probes don't fill the logs.
+func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			start := time.Now()
+			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+			next.ServeHTTP(ww, r)
+
+			level := slog.LevelInfo
+			if r.URL.Path == "/healthz" {
+				level = slog.LevelDebug
+			}
+			logger.LogAttrs(r.Context(), level, "request",
+				slog.String("method", r.Method),
+				slog.String("path", r.URL.Path),
+				slog.Int("status", ww.Status()),
+				slog.Int("bytes", ww.BytesWritten()),
+				slog.Duration("duration", time.Since(start)),
+				slog.String("ip", middleware.GetClientIP(r.Context())),
+				slog.String("request_id", middleware.GetReqID(r.Context())),
+			)
+		})
+	}
+}

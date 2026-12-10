@@ -1,0 +1,217 @@
+// Package config reads every install-wide setting from environment variables
+// and validates them. A bad or missing value is reported as one error that
+// names the variable, so the app can stop with a one-line message.
+package config
+
+import (
+	"fmt"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// Config holds every install-wide setting. See .env.example for each one.
+type Config struct {
+	BaseURL     *url.URL
+	DatabaseURL string
+	DBSchema    string
+	SecretKey   string
+
+	S3 S3Config
+
+	StorageSettingsEditable bool
+	UpdateCheck             bool
+	BackupsEnabled          bool
+	SetupCodeEnabled        bool
+
+	// MaxActiveGalleries and MaxStorageGB are 0 when there is no limit.
+	MaxActiveGalleries int
+	MaxStorageGB       int
+
+	TrustedProxy bool
+	SiteNotice   string
+}
+
+// S3Config is photo storage set at install. It is empty when storage will be
+// set in the app instead.
+type S3Config struct {
+	Endpoint        string
+	Bucket          string
+	AccessKeyID     string
+	SecretAccessKey string
+	Prefix          string
+}
+
+// Configured reports whether storage was set with environment variables.
+func (s S3Config) Configured() bool { return s.Endpoint != "" }
+
+// MinSecretKeyLength is the shortest SECRET_KEY we accept.
+const MinSecretKeyLength = 32
+
+var schemaName = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
+
+// Load reads settings with getenv (os.Getenv in production) and validates
+// them. It returns the first problem found.
+func Load(getenv func(string) string) (*Config, error) {
+	p := parser{getenv: getenv}
+	c := &Config{
+		BaseURL:     p.baseURL("BASE_URL"),
+		DatabaseURL: p.databaseURL("DATABASE_URL"),
+		DBSchema:    p.schema("DB_SCHEMA", "public"),
+		SecretKey:   p.secretKey("SECRET_KEY"),
+		S3:          p.s3(),
+
+		StorageSettingsEditable: p.boolean("STORAGE_SETTINGS_EDITABLE", true),
+		UpdateCheck:             p.boolean("UPDATE_CHECK", true),
+		BackupsEnabled:          p.boolean("BACKUPS_ENABLED", true),
+		SetupCodeEnabled:        p.boolean("SETUP_CODE_ENABLED", true),
+
+		MaxActiveGalleries: p.limit("MAX_ACTIVE_GALLERIES"),
+		MaxStorageGB:       p.limit("MAX_STORAGE_GB"),
+
+		TrustedProxy: p.boolean("TRUSTED_PROXY", false),
+		SiteNotice:   p.get("SITE_NOTICE"),
+	}
+	if p.err != nil {
+		return nil, p.err
+	}
+	return c, nil
+}
+
+// parser keeps only the first error, so the message stays one line.
+type parser struct {
+	getenv func(string) string
+	err    error
+}
+
+func (p *parser) get(name string) string { return strings.TrimSpace(p.getenv(name)) }
+
+func (p *parser) fail(format string, args ...any) {
+	if p.err == nil {
+		p.err = fmt.Errorf(format, args...)
+	}
+}
+
+func (p *parser) required(name string) string {
+	v := p.get(name)
+	if v == "" {
+		p.fail("%s is required", name)
+	}
+	return v
+}
+
+func (p *parser) baseURL(name string) *url.URL {
+	v := p.required(name)
+	if v == "" {
+		return nil
+	}
+	u, err := url.Parse(v)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		p.fail("%s must be a full http or https address, like https://photos.example.com", name)
+		return nil
+	}
+	if (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		p.fail("%s must not have a path, query or fragment", name)
+		return nil
+	}
+	u.Path = ""
+	return u
+}
+
+func (p *parser) databaseURL(name string) string {
+	v := p.required(name)
+	if v == "" {
+		return ""
+	}
+	// pgx accepts a URL or a key=value string.
+	if strings.Contains(v, "://") {
+		u, err := url.Parse(v)
+		if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") {
+			p.fail("%s must start with postgres:// or postgresql://", name)
+		}
+	} else if !strings.Contains(v, "=") {
+		p.fail("%s must be a postgres:// address or key=value settings", name)
+	}
+	return v
+}
+
+func (p *parser) schema(name, def string) string {
+	v := p.get(name)
+	if v == "" {
+		return def
+	}
+	if !schemaName.MatchString(v) {
+		p.fail("%s must be lowercase letters, digits or _ (up to 63), got %q", name, v)
+	}
+	return v
+}
+
+func (p *parser) secretKey(name string) string {
+	v := p.required(name)
+	if v != "" && len(v) < MinSecretKeyLength {
+		p.fail("%s must be at least %d characters (try: openssl rand -hex 32)", name, MinSecretKeyLength)
+	}
+	return v
+}
+
+func (p *parser) boolean(name string, def bool) bool {
+	v := p.get(name)
+	if v == "" {
+		return def
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		p.fail("%s must be true or false, got %q", name, v)
+		return def
+	}
+	return b
+}
+
+func (p *parser) limit(name string) int {
+	v := p.get(name)
+	if v == "" {
+		return 0
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 {
+		p.fail("%s must be a whole number above 0, or empty for no limit, got %q", name, v)
+		return 0
+	}
+	return n
+}
+
+func (p *parser) s3() S3Config {
+	names := []string{"S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"}
+	vals := make([]string, len(names))
+	var missing []string
+	for i, n := range names {
+		vals[i] = p.get(n)
+		if vals[i] == "" {
+			missing = append(missing, n)
+		}
+	}
+	if len(missing) > 0 && len(missing) < len(names) {
+		p.fail("S3 storage needs all four S3_ variables or none; missing %s", strings.Join(missing, ", "))
+	}
+	if vals[0] != "" {
+		u, err := url.Parse(vals[0])
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			p.fail("S3_ENDPOINT must be a full http or https address")
+		}
+	}
+	prefix := strings.Trim(p.get("STORAGE_PREFIX"), "/")
+	for _, part := range strings.Split(prefix, "/") {
+		if part == "." || part == ".." {
+			p.fail("STORAGE_PREFIX must not contain . or .. folders")
+			break
+		}
+	}
+	return S3Config{
+		Endpoint:        strings.TrimRight(vals[0], "/"),
+		Bucket:          vals[1],
+		AccessKeyID:     vals[2],
+		SecretAccessKey: vals[3],
+		Prefix:          prefix,
+	}
+}

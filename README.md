@@ -134,6 +134,7 @@ Every setting is an environment variable. A bad or missing required value stops 
 **You need:** Go, Node, Docker.
 
 ```bash
+cp .env.example .env   # then set SECRET_KEY (openssl rand -hex 32)
 docker compose up -d   # Postgres + MinIO
 make dev               # migrations, then Go + Vite with live reload
 make seed              # a demo gallery with sample photos
