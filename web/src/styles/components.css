@@ -903,3 +903,22 @@ a.auth-link { text-decoration: none; }
 .split-side .card-tight { gap: 12px; }
 .storage-added { font-size: 14px; }
 .storage-added > b { font-size: 22px; font-weight: 850; }
+
+/* WatermarkedPhoto: a canvas in a plain box. No <img> anywhere, so a long-press
+   or right-click finds no image to save; the box blocks the menu, selection and drag. */
+.wm-photo {
+  position: relative;
+  overflow: hidden;
+  background: var(--md-surface-high);
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.wm-photo > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* Presses land on the box, never on the canvas. */
+  pointer-events: none;
+}
