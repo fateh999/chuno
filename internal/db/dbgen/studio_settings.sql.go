@@ -7,10 +7,12 @@ package dbgen
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const getStudioSettings = `-- name: GetStudioSettings :one
-SELECT id, name, created_at, updated_at FROM studio_settings
+SELECT id, name, created_at, updated_at, primary_color, logo_key, logo_type, logo_storage_id, whatsapp, show_made_with, dashboard_theme, branding_saved_at FROM studio_settings
 `
 
 func (q *Queries) GetStudioSettings(ctx context.Context) (StudioSetting, error) {
@@ -21,8 +23,48 @@ func (q *Queries) GetStudioSettings(ctx context.Context) (StudioSetting, error) 
 		&i.Name,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PrimaryColor,
+		&i.LogoKey,
+		&i.LogoType,
+		&i.LogoStorageID,
+		&i.Whatsapp,
+		&i.ShowMadeWith,
+		&i.DashboardTheme,
+		&i.BrandingSavedAt,
 	)
 	return i, err
+}
+
+const saveBranding = `-- name: SaveBranding :exec
+UPDATE studio_settings
+SET name = $1, primary_color = $2, whatsapp = $3, show_made_with = $4, dashboard_theme = $5,
+    logo_key = $6, logo_type = $7, logo_storage_id = $8,
+    branding_saved_at = coalesce(branding_saved_at, now()), updated_at = now()
+`
+
+type SaveBrandingParams struct {
+	Name           string
+	PrimaryColor   string
+	Whatsapp       string
+	ShowMadeWith   bool
+	DashboardTheme bool
+	LogoKey        string
+	LogoType       string
+	LogoStorageID  pgtype.UUID
+}
+
+func (q *Queries) SaveBranding(ctx context.Context, arg SaveBrandingParams) error {
+	_, err := q.db.Exec(ctx, saveBranding,
+		arg.Name,
+		arg.PrimaryColor,
+		arg.Whatsapp,
+		arg.ShowMadeWith,
+		arg.DashboardTheme,
+		arg.LogoKey,
+		arg.LogoType,
+		arg.LogoStorageID,
+	)
+	return err
 }
 
 const setStudioName = `-- name: SetStudioName :exec

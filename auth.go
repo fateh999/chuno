@@ -108,7 +108,7 @@ type sessionUser struct {
 // checklist is the dashboard's "Getting set up" card.
 type checklist struct {
 	StudioCreated bool `json:"studioCreated"`
-	BrandingAdded bool `json:"brandingAdded"` // branding arrives in #15
+	BrandingAdded bool `json:"brandingAdded"` // the Branding page was saved
 	StorageReady  bool `json:"storageReady"`
 	TeamInvited   bool `json:"teamInvited"`
 }
@@ -160,7 +160,10 @@ func (a *authAPI) session(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		storageOK, err := storageReady(r, q, a.cfg.S3.Configured())
-		resp.Checklist = &checklist{StudioCreated: settings.Name != "", StorageReady: storageOK, TeamInvited: invited}
+		resp.Checklist = &checklist{
+			StudioCreated: settings.Name != "", BrandingAdded: settings.BrandingSavedAt.Valid,
+			StorageReady: storageOK, TeamInvited: invited,
+		}
 		return err
 	})
 	if err != nil {

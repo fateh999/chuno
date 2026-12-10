@@ -8,8 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fateh999/chuno/internal/config"
-	"github.com/fateh999/chuno/internal/db"
+	"github.com/fateh999/chuno/internal/branding"
 	"github.com/fateh999/chuno/internal/db/dbgen"
 	"github.com/fateh999/chuno/internal/version"
 	"github.com/fateh999/chuno/web"
@@ -24,12 +23,19 @@ type clientConfig struct {
 	SiteNotice string         `json:"siteNotice"`
 }
 
-// clientBranding holds the studio name from setup. The colour and logo are
-// placeholders until studio branding is stored (#15).
+// clientBranding is the studio's branding from the Branding page. It is
+// public: every client link shows it. The logo is a signed link that stays
+// the same for hours, so browsers cache it.
 type clientBranding struct {
 	StudioName   string `json:"studioName"`
 	PrimaryColor string `json:"primaryColor"`
 	LogoURL      string `json:"logoUrl"`
+	// WhatsApp is the number for "Message studio" buttons, "" for none.
+	WhatsApp     string `json:"whatsapp"`
+	ShowMadeWith bool   `json:"showMadeWith"`
+	// DashboardTheme: the photographer's dashboard uses the colour and logo
+	// too. Client links always do.
+	DashboardTheme bool `json:"dashboardTheme"`
 }
 
 type clientFeatures struct {
@@ -39,37 +45,42 @@ type clientFeatures struct {
 	SetupCode               bool `json:"setupCode"`
 }
 
-// defaultPrimaryColor is the design's theme colour.
-const defaultPrimaryColor = "#9C2B5C"
-
-func apiConfig(cfg *config.Config, database *db.DB) http.HandlerFunc {
-	body := clientConfig{
-		Version:  version.Version,
-		Branding: clientBranding{StudioName: "Chuno", PrimaryColor: defaultPrimaryColor},
-		Features: clientFeatures{
-			StorageSettingsEditable: cfg.StorageSettingsEditable,
-			UpdateCheck:             cfg.UpdateCheck,
-			Backups:                 cfg.BackupsEnabled,
-			SetupCode:               cfg.SetupCodeEnabled,
+// GET /api/config: one small query, plus signing the logo link.
+func (b *brandingAPI) config(w http.ResponseWriter, r *http.Request) {
+	resp := clientConfig{
+		Version: version.Version,
+		Branding: clientBranding{
+			StudioName: "Chuno", PrimaryColor: branding.DefaultColor, ShowMadeWith: true, DashboardTheme: true,
 		},
-		SiteNotice: cfg.SiteNotice,
+		Features: clientFeatures{
+			StorageSettingsEditable: b.cfg.StorageSettingsEditable,
+			UpdateCheck:             b.cfg.UpdateCheck,
+			Backups:                 b.cfg.BackupsEnabled,
+			SetupCode:               b.cfg.SetupCodeEnabled,
+		},
+		SiteNotice: b.cfg.SiteNotice,
 	}
-	return func(w http.ResponseWriter, r *http.Request) {
-		resp := body
-		if database != nil {
-			// The studio name from setup. Before setup, or if the database is
-			// down, the default name keeps the app usable.
-			_ = database.Tx(r, func(q *dbgen.Queries) error {
-				s, err := q.GetStudioSettings(r.Context())
-				if err == nil && s.Name != "" {
-					resp.Branding.StudioName = s.Name
-				}
+	if b.db != nil {
+		// Before setup, or if the database is down, the defaults keep the
+		// app usable.
+		_ = b.db.Tx(r, func(q *dbgen.Queries) error {
+			s, err := q.GetStudioSettings(r.Context())
+			if err != nil {
 				return err
-			})
-		}
-		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, http.StatusOK, resp)
+			}
+			if s.Name != "" {
+				resp.Branding.StudioName = s.Name
+			}
+			resp.Branding.PrimaryColor = s.PrimaryColor
+			resp.Branding.LogoURL = b.logoURL(r, q, &s)
+			resp.Branding.WhatsApp = s.Whatsapp
+			resp.Branding.ShowMadeWith = s.ShowMadeWith
+			resp.Branding.DashboardTheme = s.DashboardTheme
+			return nil
+		})
 	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // webApp is the frontend the router serves. Tests swap it.

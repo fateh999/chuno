@@ -109,6 +109,32 @@ Photos live in your own private S3-compatible bucket. They never pass through th
 - Keys entered in the app are encrypted with `SECRET_KEY`. If you change `SECRET_KEY`, enter them again.
 - Changing storage only affects new galleries. Older galleries keep using the bucket they were made with.
 
+### Bucket CORS
+
+Browsers upload straight to the bucket (the logo now, photos later), so the bucket must allow requests from your Chuno address. Set this CORS rule on the bucket, with your `BASE_URL` as the origin:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://photos.example.com"],
+    "AllowedMethods": ["PUT", "GET", "HEAD"],
+    "AllowedHeaders": ["Content-Type"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+Cloudflare R2 and Amazon S3 take this JSON in the bucket's CORS settings. MinIO has no per-bucket CORS: set `MINIO_API_CORS_ALLOW_ORIGIN` to your `BASE_URL` instead (`docker-compose.yml` does this for local development). Without the rule, uploads fail in the browser with a CORS error.
+
+## Branding
+
+**Settings → Branding** (owner only) sets the studio name, logo, theme colour, WhatsApp number for "Message studio" buttons, and whether the dashboard uses the theme too. The client link address is `BASE_URL`.
+
+- The logo (PNG or SVG, up to 1 MB) is kept in your bucket, so it needs storage. The browser uploads it straight to the bucket; on save the server reads it back once to check it. SVGs with scripts, event handlers, embedded pages or outside links are refused.
+- The app only shows the logo as an image, where an SVG can't run code, and its signed link makes the bucket send it as a download if someone opens it on its own.
+- One colour builds the whole theme. Colours too light for white text (like pure yellow or white) are darkened just enough to stay readable.
+
 | Variable | Default | What it does |
 |---|---|---|
 | `BASE_URL` | required | Public address of the install |
