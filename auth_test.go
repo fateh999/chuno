@@ -1,12 +1,14 @@
 package chuno
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -62,6 +64,12 @@ func TestSetupHiddenWhenDisabled(t *testing.T) {
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", rec.Code)
 	}
+	// Owner recovery uses the setup code too, so it is off as well.
+	for _, path := range []string{"/api/recover/request", "/api/recover/check", "/api/recover"} {
+		if rec := postJSON(h, path, `{}`, nil); rec.Code != http.StatusNotFound {
+			t.Errorf("%s status = %d, want 404", path, rec.Code)
+		}
+	}
 }
 
 // authTest is a router on a fresh, migrated schema.
@@ -73,6 +81,25 @@ type authTest struct {
 	ctx    context.Context
 	ip     string
 	schema string
+	logs   *syncBuffer
+}
+
+// syncBuffer collects the app's logs; requests may log at the same time.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 func newAuthTest(t *testing.T) *authTest {
@@ -97,7 +124,9 @@ func newAuthTest(t *testing.T) *authTest {
 		t.Fatalf("startSetup = %v, %v", setup, err)
 	}
 	database := db.New(pool, func(*http.Request) (string, error) { return schema, nil })
-	return &authTest{t: t, pool: pool, h: newRouter(cfg, Options{}, database, quietLogger, setup), setup: setup, ctx: ctx, ip: "192.0.2.1:1234", schema: schema}
+	logs := &syncBuffer{}
+	logger := slog.New(slog.NewJSONHandler(logs, nil))
+	return &authTest{t: t, pool: pool, h: newRouter(cfg, Options{}, database, logger, setup), setup: setup, ctx: ctx, ip: "192.0.2.1:1234", schema: schema, logs: logs}
 }
 
 func postJSON(h http.Handler, path, body string, ck *http.Cookie) *httptest.ResponseRecorder {

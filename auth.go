@@ -42,6 +42,7 @@ const (
 	msgBadEmail     = "Enter a valid email address."
 	msgNoStudioName = "Enter your studio name."
 	msgNoCode       = "Enter the setup code from the server logs."
+	msgLoggedOut    = "You're logged out. Log in again."
 )
 
 // startSetup makes the first-run setup code when SETUP_CODE_ENABLED is on and
@@ -305,8 +306,17 @@ func (a *authAPI) logout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// newSession starts a session for the user on this device. It records the
+// browser for the Account page's device list, and the city when a trusted
+// proxy sends one (see cityOf).
 func (a *authAPI) newSession(r *http.Request, q *dbgen.Queries, userID pgtype.UUID) ([16]byte, error) {
-	params := dbgen.CreateSessionParams{UserID: userID}
+	ua := cleanHeader(r.Header.Get("User-Agent"), maxUserAgent)
+	params := dbgen.CreateSessionParams{
+		UserID:      userID,
+		DeviceLabel: auth.DeviceLabel(ua),
+		UserAgent:   ua,
+		City:        a.cityOf(r),
+	}
 	if ip, err := netip.ParseAddr(clientIPOf(r)); err == nil {
 		params.IP = &ip
 	}

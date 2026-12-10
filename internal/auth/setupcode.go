@@ -20,12 +20,17 @@ type SetupCode struct {
 
 // NewSetupCode makes a random code like ABCD-EFGH-JKMN (about 59 bits).
 func NewSetupCode() *SetupCode {
+	return &SetupCode{code: newCode()}
+}
+
+// newCode returns 12 random letters from setupAlphabet as ABCD-EFGH-JKMN.
+func newCode() string {
 	b := make([]byte, 12)
 	for i := range b {
 		b[i] = setupAlphabet[randIndex(len(setupAlphabet))]
 	}
 	s := string(b)
-	return &SetupCode{code: s[0:4] + "-" + s[4:8] + "-" + s[8:12]}
+	return s[0:4] + "-" + s[4:8] + "-" + s[8:12]
 }
 
 func randIndex(n int) int {
