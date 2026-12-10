@@ -73,17 +73,20 @@ type authAPI struct {
 	setup   *auth.SetupCode
 	cookies *auth.Cookies
 	limiter *auth.Limiter
-	logger  *slog.Logger
+	// inviteLimiter counts invite-link look-ups and joins.
+	inviteLimiter *auth.Limiter
+	logger        *slog.Logger
 }
 
 func newAuthAPI(cfg *config.Config, database *db.DB, setup *auth.SetupCode, logger *slog.Logger) *authAPI {
 	return &authAPI{
-		cfg:     cfg,
-		db:      database,
-		setup:   setup,
-		cookies: auth.NewCookies(cfg.SecretKey, cfg.TrustedProxy),
-		limiter: auth.NewLimiter(auth.LoginAttempts, auth.LoginWindow),
-		logger:  logger,
+		cfg:           cfg,
+		db:            database,
+		setup:         setup,
+		cookies:       auth.NewCookies(cfg.SecretKey, cfg.TrustedProxy),
+		limiter:       auth.NewLimiter(auth.LoginAttempts, auth.LoginWindow),
+		inviteLimiter: auth.NewLimiter(auth.InviteAttempts, auth.InviteWindow),
+		logger:        logger,
 	}
 }
 
@@ -107,7 +110,7 @@ type checklist struct {
 	StudioCreated bool `json:"studioCreated"`
 	BrandingAdded bool `json:"brandingAdded"` // branding arrives in #15
 	StorageReady  bool `json:"storageReady"`  // storage arrives in #9
-	TeamInvited   bool `json:"teamInvited"`   // invites arrive in #7
+	TeamInvited   bool `json:"teamInvited"`
 }
 
 type sessionResponse struct {
@@ -149,7 +152,11 @@ func (a *authAPI) session(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		settings, err := q.GetStudioSettings(r.Context())
-		resp.Checklist = &checklist{StudioCreated: settings.Name != ""}
+		if err != nil {
+			return err
+		}
+		invited, err := q.AnyInvites(r.Context())
+		resp.Checklist = &checklist{StudioCreated: settings.Name != "", TeamInvited: invited}
 		return err
 	})
 	if err != nil {
@@ -330,7 +337,11 @@ func (a *authAPI) newSession(r *http.Request, q *dbgen.Queries, userID pgtype.UU
 // limit counts a login or setup attempt from the client's IP and answers
 // 429 when it is over the limit.
 func (a *authAPI) limit(w http.ResponseWriter, r *http.Request) bool {
-	ok, wait := a.limiter.Allow(clientIPOf(r))
+	return a.limitWith(a.limiter, w, r)
+}
+
+func (a *authAPI) limitWith(l *auth.Limiter, w http.ResponseWriter, r *http.Request) bool {
+	ok, wait := l.Allow(clientIPOf(r))
 	if !ok {
 		minutes := int(wait.Round(time.Minute) / time.Minute)
 		minutes = max(minutes, 1)

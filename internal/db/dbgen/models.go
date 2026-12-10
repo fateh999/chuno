@@ -10,6 +10,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Invite struct {
+	ID        pgtype.UUID
+	Name      string
+	Email     string
+	Role      string
+	TokenHash []byte
+	CreatedBy pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
+	UsedAt    pgtype.Timestamptz
+	RevokedAt pgtype.Timestamptz
+	UserID    pgtype.UUID
+}
+
 type RecoveryCode struct {
 	ID        pgtype.UUID
 	CodeHash  []byte

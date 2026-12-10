@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -43,7 +44,16 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.L
 	r.Post("/api/account/devices/{id}/logout", a.logoutDevice)
 	r.Post("/api/account/profile", a.updateProfile)
 	r.Post("/api/account/password", a.changePassword)
-	r.NotFound(spa(webApp))
+	a.teamRoutes(r)
+
+	app := spa(webApp)
+	// An invite link's token is in the page path: keep it out of Referer
+	// headers. (requestLogger keeps it out of the logs.)
+	r.Get("/join/*", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		app(w, r)
+	})
+	r.NotFound(app)
 
 	if opts.ExtraRoutes != nil {
 		opts.ExtraRoutes(r)
@@ -97,7 +107,7 @@ func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 			}
 			logger.LogAttrs(r.Context(), level, "request",
 				slog.String("method", r.Method),
-				slog.String("path", r.URL.Path),
+				slog.String("path", logPath(r.URL.Path)),
 				slog.Int("status", ww.Status()),
 				slog.Int("bytes", ww.BytesWritten()),
 				slog.Duration("duration", time.Since(start)),
@@ -106,4 +116,12 @@ func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 			)
 		})
 	}
+}
+
+// logPath hides the token in an invite link's path.
+func logPath(p string) string {
+	if strings.HasPrefix(p, "/join/") {
+		return "/join/***"
+	}
+	return p
 }
