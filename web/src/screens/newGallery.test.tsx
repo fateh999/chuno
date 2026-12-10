@@ -192,13 +192,3 @@ describe('New gallery', () => {
     expect(checkGallery({ ...ok, custom: true, customDays: '0' })).toEqual({ expiryDays: MSG.expiryDays })
   })
 })
-
-describe('Add photos (until the upload screen)', () => {
-  it('shows the new gallery', async () => {
-    routes({ '/api/galleries/g1': [() => reply(200, created)] })
-    render(<App config={FALLBACK_CONFIG} session={as('uploader')} path="/galleries/g1/upload" />)
-    expect(await screen.findByRole('heading', { name: 'Meher & Ishaan' })).toBeInTheDocument()
-    expect(screen.getByText('Wedding · 5 Dec 2026 · Draft')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Add photos' })).toBeInTheDocument()
-  })
-})

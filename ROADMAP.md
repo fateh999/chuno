@@ -29,7 +29,7 @@ Self-hosted photo selection for wedding photographers. Go + Postgres + S3-compat
 ## M3 · Galleries and upload
 
 - [x] **#10 Create galleries and the galleries list.** Gallery model, New gallery form, dashboard list. _(after #9)_
-- [ ] **#11 Upload photos from a folder.** Folder scan, browser resize, direct upload, progress. _(after #10)_
+- [x] **#11 Upload photos from a folder.** Folder scan, browser resize, direct upload, progress. _(after #10)_
 - [ ] **#12 Reliable uploads: pause, resume and retry.** Pause, resume after tab close, retry, add more photos. _(after #11)_
 - [ ] **#13 Gallery page and the client link.** Gallery page, share link, expiry from first share, seed data. _(after #11)_
 - [ ] **#14 Gallery settings and background jobs.** Job queue, gallery settings, close and delete. _(after #13)_

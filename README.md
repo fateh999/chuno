@@ -106,6 +106,7 @@ Photos live in your own private S3-compatible bucket. They never pass through th
 - `S3_ENDPOINT` is the bucket's S3 API address, with no bucket or path after it. Links are always signed on it.
 - Keep the bucket private. There is no public-link option.
 - Give the access key read, write and delete on that bucket only.
+- Browsers upload with `PUT` straight to the bucket, so the bucket must allow your `BASE_URL` origin. See [Bucket CORS](#bucket-cors).
 - Keys entered in the app are encrypted with `SECRET_KEY`. If you change `SECRET_KEY`, enter them again.
 - Changing storage only affects new galleries. Older galleries keep using the bucket they were made with.
 
