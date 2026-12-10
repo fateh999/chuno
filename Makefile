@@ -5,7 +5,7 @@ LDFLAGS := -s -w -X github.com/fateh999/chuno/internal/version.Version=$(VERSION
 -include .env
 export
 
-.PHONY: run dev test lint build clean sqlc web
+.PHONY: run dev test lint build clean sqlc web seed
 
 AIR_VERSION := v1.67.4
 
@@ -37,6 +37,11 @@ lint: web/node_modules
 # The frontend goes into web/dist/app, which the Go binary embeds.
 build: web
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chuno ./cmd/chuno
+
+# A demo gallery with sample photos in the current storage (local MinIO with
+# the README's .env). Development only: not part of the chuno binary.
+seed:
+	go run ./cmd/seed
 
 # Regenerate internal/db/dbgen from migrations/ and queries/.
 sqlc:
