@@ -922,3 +922,38 @@ a.auth-link { text-decoration: none; }
   /* Presses land on the box, never on the canvas. */
   pointer-events: none;
 }
+
+/* Settings → Watermark */
+.wm-editor .split-side { flex-basis: 340px; }
+.wm-shape .segmented-fill .segment { flex: none; padding: 0 10px; }
+.wm-stage { display: flex; justify-content: center; padding: 16px; border-radius: 20px; background: var(--md-surface-high); }
+.wm-sample { border-radius: 12px; background-color: #9a6a72; }
+.wm-sample-landscape { width: 100%; aspect-ratio: 3 / 2; }
+.wm-sample-portrait { height: 460px; max-width: 100%; aspect-ratio: 2 / 3; }
+.wm-position { display: flex; align-items: center; gap: 16px; }
+.wm-position-note { font-size: 14px; line-height: 1.45; color: var(--md-on-surface-variant); }
+.wm-grid {
+  width: 156px;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 6px;
+  border-radius: 20px;
+  background: var(--md-surface-high);
+}
+.wm-grid > button {
+  aspect-ratio: 1;
+  border: none;
+  padding: 0;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--md-surface-card);
+  cursor: pointer;
+}
+.wm-grid > button > span { width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--md-outline-variant); }
+.wm-grid > button[aria-pressed='true'] { background: var(--md-primary); }
+.wm-grid > button[aria-pressed='true'] > span { background: var(--md-on-primary); }
+.wm-grid > button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }

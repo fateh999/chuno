@@ -95,6 +95,7 @@ export function SegmentedGroup<T extends string>({
   value,
   onChange,
   hint,
+  hideLabel,
 }: {
   label: string
   options: { value: T; label: string }[]
@@ -102,10 +103,12 @@ export function SegmentedGroup<T extends string>({
   onChange: (value: T) => void
   /** A note under the buttons. */
   hint?: string
+  /** Only screen readers get the label: the card's heading says it. */
+  hideLabel?: boolean
 }) {
   return (
     <div className="field">
-      <span className="field-label">{label}</span>
+      {!hideLabel && <span className="field-label">{label}</span>}
       <div role="radiogroup" aria-label={label} className="segmented segmented-fill">
         {options.map((o) => (
           <button
