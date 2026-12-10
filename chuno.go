@@ -23,6 +23,7 @@ import (
 	"github.com/fateh999/chuno/internal/auth"
 	"github.com/fateh999/chuno/internal/config"
 	"github.com/fateh999/chuno/internal/db"
+	"github.com/fateh999/chuno/internal/jobs"
 	"github.com/fateh999/chuno/internal/version"
 )
 
@@ -143,7 +144,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 
 	opts = opts.withDefaults(cfg)
 	database := db.New(pool, db.Resolver(opts.StudioResolver))
-	if err := serve(ctx, cfg, opts, database, logger, setup); err != nil {
+	// Background jobs run in DB_SCHEMA, the schema migrations keep up to date.
+	queue := jobs.New(pool, []string{cfg.DBSchema}, logger)
+	if err := serve(ctx, cfg, opts, database, queue, logger, setup); err != nil {
 		logger.Error("server stopped", "err", err)
 		return 1
 	}
@@ -178,7 +181,7 @@ func migrate(ctx context.Context, args []string, cfg *config.Config, stdout, std
 // one line, so start-up failures stay one line.
 func oneLine(err error) string { return strings.Join(strings.Fields(err.Error()), " ") }
 
-func serve(ctx context.Context, cfg *config.Config, opts Options, database *db.DB, logger *slog.Logger, setup *auth.SetupCode) error {
+func serve(ctx context.Context, cfg *config.Config, opts Options, database *db.DB, queue *jobs.Queue, logger *slog.Logger, setup *auth.SetupCode) error {
 	ln, err := net.Listen("tcp", listenAddr) //nolint:gosec // G102: must be reachable from outside the container
 	if err != nil {
 		return err
@@ -192,6 +195,10 @@ func serve(ctx context.Context, cfg *config.Config, opts Options, database *db.D
 
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
+	jobsCtx, stopJobs := context.WithCancel(ctx)
+	defer stopJobs()
+	jobsDone := make(chan error, 1)
+	go func() { jobsDone <- queue.Run(jobsCtx) }()
 	logger.Info("chuno started", "version", version.Version, "addr", ln.Addr().String(), "base_url", cfg.BaseURL.String())
 
 	select {
@@ -208,6 +215,11 @@ func serve(ctx context.Context, cfg *config.Config, opts Options, database *db.D
 	}
 	if err := <-errc; !errors.Is(err, http.ErrServerClosed) {
 		return err
+	}
+	// A job cut short here is retried after the next start.
+	stopJobs()
+	if err := <-jobsDone; err != nil {
+		logger.Error("background jobs stopped", "err", err)
 	}
 	logger.Info("stopped")
 	return nil

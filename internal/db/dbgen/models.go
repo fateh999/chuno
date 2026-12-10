@@ -54,6 +54,21 @@ type Invite struct {
 	UserID    pgtype.UUID
 }
 
+type Job struct {
+	ID           int64
+	Kind         string
+	Payload      []byte
+	UniqueKey    *string
+	EverySeconds *int32
+	RunAt        pgtype.Timestamptz
+	Attempts     int32
+	MaxAttempts  int32
+	LockedUntil  pgtype.Timestamptz
+	LastError    *string
+	FailedAt     pgtype.Timestamptz
+	CreatedAt    pgtype.Timestamptz
+}
+
 type Photo struct {
 	ID            pgtype.UUID
 	GalleryID     pgtype.UUID
