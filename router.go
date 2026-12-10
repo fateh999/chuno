@@ -45,14 +45,17 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.L
 	r.Post("/api/account/profile", a.updateProfile)
 	r.Post("/api/account/password", a.changePassword)
 	a.teamRoutes(r)
+	a.resetRoutes(r)
 
 	app := spa(webApp)
-	// An invite link's token is in the page path: keep it out of Referer
-	// headers. (requestLogger keeps it out of the logs.)
-	r.Get("/join/*", func(w http.ResponseWriter, r *http.Request) {
+	// Invite and reset links carry their token in the page path: keep it out
+	// of Referer headers. (requestLogger keeps it out of the logs.)
+	noReferrer := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		app(w, r)
-	})
+	}
+	r.Get("/join/*", noReferrer)
+	r.Get("/reset/*", noReferrer)
 	r.NotFound(app)
 
 	if opts.ExtraRoutes != nil {
@@ -118,10 +121,15 @@ func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 	}
 }
 
-// logPath hides the token in an invite link's path.
+// tokenPaths are page paths whose last part is a secret link token.
+var tokenPaths = []string{"/join/", "/reset/"}
+
+// logPath hides the token in an invite or reset link's path.
 func logPath(p string) string {
-	if strings.HasPrefix(p, "/join/") {
-		return "/join/***"
+	for _, prefix := range tokenPaths {
+		if strings.HasPrefix(p, prefix) {
+			return prefix + "***"
+		}
 	}
 	return p
 }
