@@ -10,7 +10,7 @@ Self-hosted photo selection for wedding photographers. Go + Postgres + S3-compat
 
 ## M0 · Foundation
 
-- [ ] **#1 App skeleton and settings.** Go app, `chuno.Run(Options)`, env settings, `/healthz`, CI.
+- [x] **#1 App skeleton and settings.** Go app, `chuno.Run(Options)`, env settings, `/healthz`, CI.
 - [ ] **#2 Database and migrations.** pgx, goose, sqlc, per-request schema, first tables. _(after #1)_
 - [ ] **#3 Frontend shell and design system.** Vite + React in the binary, design tokens, base components, `/api/config`. _(after #1)_
 - [ ] **#4 Docker, local dev and releases.** Docker image, compose with Postgres + MinIO, `make dev`, release workflow. _(after #1, #2, #3)_
