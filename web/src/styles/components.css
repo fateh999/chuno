@@ -1,0 +1,232 @@
+/* Components from the design. Every colour is a token, so re-theming works. */
+
+/* Button: pill, 56 px (or 44 px small). */
+.btn {
+  height: 56px;
+  padding: 0 24px;
+  border: none;
+  border-radius: var(--radius-pill);
+  font-size: 16px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-small { height: 44px; font-size: 14px; }
+.btn:disabled { opacity: 0.38; cursor: default; }
+.btn-filled { background: var(--md-primary); color: var(--md-on-primary); }
+.btn-tonal { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.btn-outlined { background: transparent; color: var(--md-on-surface); border: 1px solid var(--md-outline); }
+.btn-text { background: transparent; color: var(--md-primary); }
+.btn-danger { background: var(--md-error); color: var(--md-on-error); padding: 0 20px; }
+.btn-fab {
+  border-radius: 16px;
+  padding: 0 20px;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+.btn-fab.btn-icon { width: 56px; padding: 0; }
+
+/* Chip: 8 px corners for status, pill for filters. */
+.chip {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+}
+.chip-primary { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+.chip-strong { background: var(--md-primary); color: var(--md-on-primary); }
+.chip-tertiary { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
+.chip-success { background: var(--md-success-container); color: var(--md-on-success-container); }
+.chip-neutral { background: var(--md-surface-highest); color: var(--md-on-surface-variant); }
+.chip-filter {
+  height: 40px;
+  padding: 0 14px;
+  gap: 6px;
+  font-size: 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--md-outline-variant);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+}
+.chip-filter[aria-pressed='true'] {
+  border-radius: 12px;
+  border-color: var(--md-secondary-container);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+/* Switch: 52 × 32 track, thumb grows when on. */
+.switch-row { display: flex; align-items: center; gap: 16px; }
+.switch-text { flex-grow: 1; display: flex; flex-direction: column; gap: 2px; }
+.switch-title { font-size: 15px; font-weight: 650; }
+.switch {
+  width: 52px;
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  background: var(--md-surface-highest);
+  border: 2px solid var(--md-outline);
+  cursor: pointer;
+}
+.switch > span {
+  margin: 0 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-pill);
+  background: var(--md-outline);
+  transition: all 0.15s;
+}
+.switch[aria-checked='true'] {
+  justify-content: flex-end;
+  background: var(--md-primary);
+  border-color: var(--md-primary);
+}
+.switch[aria-checked='true'] > span { width: 24px; height: 24px; background: var(--md-on-primary); }
+
+/* SegmentedGroup and SettingsTabs: 2 px gaps, round outer ends. */
+.segmented { display: flex; flex-wrap: wrap; gap: 2px; }
+.segment {
+  height: 44px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+  background: var(--md-surface-high);
+  color: var(--md-on-surface);
+}
+.segment:first-child { border-radius: 999px 8px 8px 999px; }
+.segment:last-child { border-radius: 8px 999px 999px 8px; }
+.segmented-fill { flex-wrap: nowrap; }
+.segmented-fill .segment { flex: 1 1 0; padding: 0 12px; color: var(--md-on-surface-variant); }
+.segmented-fill .segment[aria-checked='true'] {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.segment[aria-current='page'] { background: var(--md-primary); color: var(--md-on-primary); }
+
+/* Card: white, 28 px corners. */
+.card {
+  background: var(--md-surface-card);
+  border-radius: var(--radius-card);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.card > h2 { margin: 0; font-size: 20px; font-weight: 750; }
+.card-danger > h2 { color: var(--md-error); }
+
+/* Field */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > label,
+.field-label { font-size: 13px; font-weight: 600; color: var(--md-on-surface-variant); }
+.field > input {
+  height: 56px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 16px;
+  border: 1px solid var(--md-outline);
+  border-radius: 12px;
+  font-size: 16px;
+  background: transparent;
+  color: var(--md-on-surface);
+}
+.field > input:focus { outline: 2px solid var(--md-primary); outline-offset: -1px; border-color: var(--md-primary); }
+.field-hint { font-size: 13px; color: var(--md-on-surface-variant); }
+.field-error > input { border-color: var(--md-error); }
+.field-error .field-hint { color: var(--md-error); }
+
+.muted { font-size: 13px; line-height: 1.45; color: var(--md-on-surface-variant); }
+
+/* App shell: rail + rounded main surface. */
+.shell { min-height: 100vh; display: flex; flex-wrap: wrap; align-items: stretch; }
+.rail {
+  flex: 1 1 96px;
+  min-width: 96px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 24px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+.rail-brand { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.rail-brand > span { font-size: 11px; font-weight: 700; color: var(--md-on-surface-variant); text-align: center; line-height: 1.2; max-width: 72px; }
+.rail-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--md-on-surface-variant);
+}
+.rail-item > span { width: 56px; height: 32px; border-radius: var(--radius-pill); display: flex; align-items: center; justify-content: center; }
+.rail-item[aria-current='page'] { font-weight: 700; color: var(--md-on-surface); }
+.rail-item[aria-current='page'] > span { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.shell-main {
+  flex: 999 1 560px;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 8px;
+  border-radius: var(--radius-card);
+  background: var(--md-surface-low);
+  padding: 32px;
+}
+.shell-content { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+.page-title { margin: 0; font-size: 48px; font-weight: 850; letter-spacing: -1.2px; line-height: 1; }
+
+/* On phones the rail becomes a row across the top. */
+@media (max-width: 671px) {
+  .rail { flex-direction: row; flex-wrap: wrap; justify-content: space-between; padding: 12px 16px; gap: 8px; }
+  .rail-brand > span { display: none; }
+  .shell-main { padding: 20px 16px; }
+  .page-title { font-size: 40px; }
+}
+
+/* Empty state */
+.empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 18px; padding: 32px 12px; }
+.empty-art { position: relative; width: 140px; height: 140px; color: var(--md-on-primary-container); }
+.empty-art > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.empty > h2 { margin: 0; font-size: 32px; font-weight: 850; letter-spacing: -0.7px; }
+.empty > p { margin: 0; font-size: 16px; color: var(--md-on-surface-variant); max-width: 440px; line-height: 1.5; }
+
+/* Site notice: the design's notice banner, shown above every page. */
+.site-notice {
+  margin: 8px;
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+  border-radius: 20px;
+  padding: 12px 16px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

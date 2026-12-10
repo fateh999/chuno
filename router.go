@@ -26,6 +26,8 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.L
 	}
 
 	r.Get("/healthz", healthz(database))
+	r.Get("/api/config", apiConfig(cfg))
+	r.NotFound(spa(webApp))
 
 	if opts.ExtraRoutes != nil {
 		opts.ExtraRoutes(r)

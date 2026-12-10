@@ -1,0 +1,5 @@
+node_modules
+*.local
+*.log
+# Vite writes the build here; dist/.gitkeep stays so Go can embed dist/.
+/dist/app/

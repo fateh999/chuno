@@ -1,0 +1,54 @@
+/* Material 3 Expressive tokens from the design. theme.ts overrides the
+   primary-derived ones at runtime when the studio picks another colour. */
+:root {
+  --md-primary: #9c2b5c;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #ffd9e2;
+  --md-on-primary-container: #3f0020;
+  --md-secondary-container: #f7dde3;
+  --md-on-secondary-container: #2b151c;
+  --md-tertiary-container: #ffdcc2;
+  --md-on-tertiary-container: #2e1500;
+  --md-surface: #fff8f8;
+  --md-surface-low: #fef0f2;
+  --md-surface-high: #f2e4e7;
+  --md-surface-highest: #ecdfe1;
+  --md-surface-card: #ffffff;
+  --md-on-surface: #22191c;
+  --md-on-surface-variant: #524346;
+  --md-outline: #847376;
+  --md-outline-variant: #d6c2c5;
+  --md-error: #ba1a1a;
+  --md-on-error: #ffffff;
+  --md-success-container: #cdefd4;
+  --md-on-success-container: #0c3a1c;
+
+  --radius-card: 28px;
+  --radius-pill: 999px;
+  --font: 'Roboto Flex Variable', Roboto, system-ui, sans-serif;
+
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+}
+
+a {
+  color: var(--md-primary);
+}
+
+:focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 2px;
+}
