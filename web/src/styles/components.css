@@ -309,3 +309,43 @@
 .check-item > a { font-weight: 650; text-decoration: none; }
 .check-done > s { color: var(--md-on-surface-variant); }
 .check-ring { width: 24px; height: 24px; margin: 2px; box-sizing: border-box; border-radius: var(--radius-pill); border: 2px solid var(--md-outline); }
+
+/* Button sizes the Account page uses: 48 px and 40 px. */
+.btn-medium { height: 48px; font-size: 14px; }
+.btn-compact { height: 40px; font-size: 14px; }
+.btn-start { align-self: flex-start; }
+.chip-secondary { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+
+/* Settings: tabs above the page title. */
+.settings-head { display: flex; flex-direction: column; gap: 8px; }
+.settings-title { margin: 12px 0 0; font-size: 44px; font-weight: 850; letter-spacing: -1.1px; line-height: 1; }
+@media (max-width: 671px) {
+  .settings-title { font-size: 40px; }
+}
+
+/* Forms inside a card: fields side by side, wrapping on narrow screens. */
+.card-form { display: flex; flex-direction: column; gap: 18px; }
+.card-form > .btn { align-self: flex-start; }
+.field-row { display: flex; flex-wrap: wrap; gap: 16px; }
+.field-row > .field { flex: 1 1 220px; min-width: 0; }
+.form-done { margin: 0; font-size: 14px; font-weight: 600; color: var(--md-success); }
+
+/* Devices: connected rows, rounded at the ends of the list. */
+.device-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.device-row {
+  background: var(--md-surface-low);
+  border-radius: 6px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.device-row:first-child { border-top-left-radius: 20px; border-top-right-radius: 20px; }
+.device-row:last-child { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
+.device-text { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.device-text > b { font-size: 15px; }
+
+/* Login's note: tighter, with the owner recovery link. */
+.auth-note-compact { padding: 14px 16px; gap: 6px; }
+.auth-note-link { font-weight: 600; text-decoration: none; }
+a.auth-link { text-decoration: none; }
