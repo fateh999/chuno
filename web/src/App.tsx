@@ -4,6 +4,7 @@ import { SiteNotice } from './components/ui'
 import { nav, postJSON, redirectFor, SessionContext, SIGNED_OUT, type Session } from './session'
 import { Dashboard } from './screens/Dashboard'
 import type { SettingsTab } from './components/navigation'
+import { GalleryPage } from './screens/GalleryPage'
 import { GalleryUpload } from './screens/GalleryUpload'
 import { InviteFlow } from './screens/InviteFlow'
 import { Join } from './screens/Join'
@@ -40,6 +41,8 @@ function Page({ path, session }: { path: string; session: Session }) {
   if (path === '/galleries/new') return <NewGallery onLogout={logout} />
   const upload = /^\/galleries\/([^/]+)\/upload$/.exec(path)
   if (upload) return <GalleryUpload id={upload[1]} onLogout={logout} />
+  const gallery = /^\/galleries\/([^/]+)$/.exec(path)
+  if (gallery) return <GalleryPage id={gallery[1]} onLogout={logout} />
   // Real screens for the other paths arrive with later issues.
   return (
     <Dashboard
