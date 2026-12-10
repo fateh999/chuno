@@ -48,7 +48,9 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.L
 	a.teamRoutes(r)
 	a.resetRoutes(r)
 	s.routes(r)
-	(&galleriesAPI{s}).routes(r)
+	galleries := &galleriesAPI{s}
+	galleries.routes(r)
+	galleries.uploadRoutes(r)
 	br.routes(r)
 
 	app := spa(webApp)
