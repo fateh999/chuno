@@ -31,3 +31,10 @@ UPDATE galleries SET last_upload_at = now() WHERE id = $1;
 
 -- name: MarkUploadDone :exec
 UPDATE galleries SET last_upload_at = NULL WHERE id = $1;
+
+-- name: FunctionPhotos :many
+-- A function's photos for the gallery page. The caller sorts them by
+-- filename in natural order (DSC_2 before DSC_10).
+SELECT id, filename, width, height, key_400
+FROM photos
+WHERE gallery_id = $1 AND function_id = $2;

@@ -51,6 +51,7 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.L
 	galleries := &galleriesAPI{s}
 	galleries.routes(r)
 	galleries.uploadRoutes(r)
+	galleries.pageRoutes(r)
 	br.routes(r)
 	br.watermarkRoutes(r)
 

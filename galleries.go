@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/fateh999/chuno/internal/auth"
@@ -249,33 +248,6 @@ func (g *galleriesAPI) canCreate(r *http.Request, q *dbgen.Queries, limits Limit
 		}
 	}
 	return "", cur, nil
-}
-
-// GET /api/galleries/{id}
-func (g *galleriesAPI) get(w http.ResponseWriter, r *http.Request) {
-	id, err := uuidOf(chi.URLParam(r, "id"))
-	if err != nil {
-		writeJSON(w, http.StatusNotFound, apiError{Error: msgNotFound})
-		return
-	}
-	var row dbgen.Gallery
-	var photos int64
-	err = g.db.Tx(r, func(q *dbgen.Queries) error {
-		if row, err = q.GetGallery(r.Context(), id); err != nil {
-			return err
-		}
-		photos, err = q.CountGalleryPhotos(r.Context(), id)
-		return err
-	})
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		writeJSON(w, http.StatusNotFound, apiError{Error: msgNotFound})
-	case err != nil:
-		g.serverError(w, r, err)
-	default:
-		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, http.StatusOK, toGallery(row, photos, 0, time.Now()))
-	}
 }
 
 type galleryRequest struct {
