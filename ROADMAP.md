@@ -36,7 +36,7 @@ Self-hosted photo selection for wedding photographers. Go + Postgres + S3-compat
 
 ## M4 · Branding and watermark
 
-- [ ] **#15 Branding.** Logo, colour theme, WhatsApp number, live preview. _(after #9)_
+- [x] **#15 Branding.** Logo, colour theme, WhatsApp number, live preview. _(after #9)_
 - [ ] **#16 Watermark editor and WatermarkedPhoto.** Watermark settings, `WatermarkedPhoto` component. _(after #15)_
 
 ## M5 · Client selection
