@@ -28,7 +28,7 @@ INSERT INTO galleries (
     name, event_type, event_date, album_limit, expiry_days,
     pin_enabled, watermark, full_quality, downloads, storage_config_id, created_by
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at
+RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at
 `
 
 type CreateGalleryParams struct {
@@ -78,12 +78,13 @@ func (q *Queries) CreateGallery(ctx context.Context, arg CreateGalleryParams) (G
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LastUploadAt,
 	)
 	return i, err
 }
 
 const getGallery = `-- name: GetGallery :one
-SELECT id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at FROM galleries WHERE id = $1
+SELECT id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at FROM galleries WHERE id = $1
 `
 
 func (q *Queries) GetGallery(ctx context.Context, id pgtype.UUID) (Gallery, error) {
@@ -107,12 +108,15 @@ func (q *Queries) GetGallery(ctx context.Context, id pgtype.UUID) (Gallery, erro
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LastUploadAt,
 	)
 	return i, err
 }
 
 const listGalleries = `-- name: ListGalleries :many
-SELECT g.id, g.name, g.event_type, g.event_date, g.album_limit, g.expiry_days, g.first_shared_at, g.pin_enabled, g.watermark, g.full_quality, g.downloads, g.status, g.submitted_at, g.storage_config_id, g.created_by, g.created_at, g.updated_at, 0::bigint AS photos, 0::bigint AS picks
+SELECT g.id, g.name, g.event_type, g.event_date, g.album_limit, g.expiry_days, g.first_shared_at, g.pin_enabled, g.watermark, g.full_quality, g.downloads, g.status, g.submitted_at, g.storage_config_id, g.created_by, g.created_at, g.updated_at, g.last_upload_at,
+    (SELECT count(*) FROM photos p WHERE p.gallery_id = g.id)::bigint AS photos,
+    0::bigint AS picks
 FROM galleries g
 ORDER BY g.created_at DESC, g.id
 `
@@ -123,8 +127,8 @@ type ListGalleriesRow struct {
 	Picks   int64
 }
 
-// Newest first. There are no photo or pick tables yet: #11 and #18 replace
-// these zeros with counts over them.
+// Newest first. There is no picks table yet: #18 replaces that zero with a
+// count over it.
 func (q *Queries) ListGalleries(ctx context.Context) ([]ListGalleriesRow, error) {
 	rows, err := q.db.Query(ctx, listGalleries)
 	if err != nil {
@@ -152,6 +156,7 @@ func (q *Queries) ListGalleries(ctx context.Context) ([]ListGalleriesRow, error)
 			&i.Gallery.CreatedBy,
 			&i.Gallery.CreatedAt,
 			&i.Gallery.UpdatedAt,
+			&i.Gallery.LastUploadAt,
 			&i.Photos,
 			&i.Picks,
 		); err != nil {

@@ -256,8 +256,12 @@ func (g *galleriesAPI) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var row dbgen.Gallery
+	var photos int64
 	err = g.db.Tx(r, func(q *dbgen.Queries) error {
-		row, err = q.GetGallery(r.Context(), id)
+		if row, err = q.GetGallery(r.Context(), id); err != nil {
+			return err
+		}
+		photos, err = q.CountGalleryPhotos(r.Context(), id)
 		return err
 	})
 	switch {
@@ -267,7 +271,7 @@ func (g *galleriesAPI) get(w http.ResponseWriter, r *http.Request) {
 		g.serverError(w, r, err)
 	default:
 		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, http.StatusOK, toGallery(row, 0, 0, time.Now()))
+		writeJSON(w, http.StatusOK, toGallery(row, photos, 0, time.Now()))
 	}
 }
 
