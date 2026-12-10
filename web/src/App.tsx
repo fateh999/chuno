@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect } from 'react'
-import { ConfigContext, type AppConfig } from './config'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { applyDashboardTheme, ConfigContext, loadConfig, ReloadConfigContext, type AppConfig } from './config'
 import { SiteNotice } from './components/ui'
 import { nav, postJSON, redirectFor, SessionContext, SIGNED_OUT, type Session } from './session'
 import { Dashboard } from './screens/Dashboard'
@@ -50,7 +50,7 @@ function Page({ path, session }: { path: string; session: Session }) {
 }
 
 export function App({
-  config,
+  config: initialConfig,
   session = SIGNED_OUT,
   path = window.location.pathname,
 }: {
@@ -58,6 +58,13 @@ export function App({
   session?: Session
   path?: string
 }) {
+  const [config, setConfig] = useState(initialConfig)
+  // Saving branding loads the config again and re-themes the dashboard in place.
+  const reloadConfig = useCallback(async () => {
+    const next = await loadConfig()
+    applyDashboardTheme(next)
+    setConfig(next)
+  }, [])
   const dev = DevComponents && path === '/dev/components'
   // Send signed-out visitors to Login (or Setup on a fresh install), and
   // signed-in ones away from those screens.
@@ -71,16 +78,18 @@ export function App({
 
   return (
     <ConfigContext.Provider value={config}>
-      <SessionContext.Provider value={session}>
-        <SiteNotice text={config.siteNotice} />
-        {dev ? (
-          <Suspense>
-            <DevComponents />
-          </Suspense>
-        ) : (
-          <Page path={shown} session={session} />
-        )}
-      </SessionContext.Provider>
+      <ReloadConfigContext.Provider value={reloadConfig}>
+        <SessionContext.Provider value={session}>
+          <SiteNotice text={config.siteNotice} />
+          {dev ? (
+            <Suspense>
+              <DevComponents />
+            </Suspense>
+          ) : (
+            <Page path={shown} session={session} />
+          )}
+        </SessionContext.Provider>
+      </ReloadConfigContext.Provider>
     </ConfigContext.Provider>
   )
 }

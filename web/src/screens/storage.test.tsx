@@ -36,7 +36,7 @@ afterEach(() => {
 })
 
 const owner: Session = {
-  user: { id: '1', name: 'Owner', email: 'o@example.com', role: 'owner', permissions: ['galleries.manage', 'exports.read', 'photos.upload', 'team.manage', 'storage.manage'] },
+  user: { id: '1', name: 'Owner', email: 'o@example.com', role: 'owner', permissions: ['galleries.manage', 'exports.read', 'photos.upload', 'team.manage', 'storage.manage', 'branding.manage'] },
   setupOpen: false,
 }
 

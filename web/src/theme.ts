@@ -3,29 +3,77 @@ import { Contrast, Hct, TonalPalette, argbFromHex, hexFromArgb } from '@material
 /** The design's theme colour. Its tokens are written out in tokens.css. */
 export const DEFAULT_PRIMARY = '#9C2B5C'
 
+/** The Branding page's presets, from the design. */
+export const PRESETS = [
+  { name: 'Rose', color: '#9C2B5C' },
+  { name: 'Indigo', color: '#4355B9' },
+  { name: 'Teal', color: '#006A6A' },
+  { name: 'Marigold', color: '#845400' },
+  { name: 'Forest', color: '#2E6B3A' },
+]
+
 export type Theme = Record<string, string>
 
 const HEX = /^#[0-9a-f]{6}$/i
 
+export const isColor = (c: string) => HEX.test(c)
+
+/** WCAG AA for normal text. */
+export const MIN_CONTRAST = 4.5
+
+/** Below this chroma a colour reads as grey (white, black, greys): keep the theme grey too. */
+const GREY_CHROMA = 12
+
+/** The tone of --md-surface. */
+const SURFACE_TONE = 98
+
+const toneOf = (hex: string) => Hct.fromInt(argbFromHex(hex)).tone
+
+/** The contrast ratio of two colours, 1 to 21. */
+export const contrast = (a: string, b: string) => Contrast.ratioOfTones(toneOf(a), toneOf(b))
+
+/**
+ * The primary colour to use for a picked colour. Buttons and chips put white
+ * text on the primary, so a colour too light for that (pure yellow, white,
+ * neon green) is darkened just enough to reach MIN_CONTRAST, keeping its hue.
+ * Other colours are used exactly as picked.
+ */
+export function readablePrimary(color: string): string {
+  if (!isColor(color)) throw new Error(`not a #RRGGBB colour: ${color}`)
+  const seed = Hct.fromInt(argbFromHex(color))
+  // Links are primary text on the surface (tone 98), a little darker than white.
+  const readable = (tone: number) => Contrast.ratioOfTones(tone, SURFACE_TONE) >= MIN_CONTRAST
+  if (readable(seed.tone)) return color.toLowerCase()
+  // The tone that just reaches the ratio; step down if rounding to sRGB misses it.
+  for (let tone = Contrast.darker(SURFACE_TONE, MIN_CONTRAST); tone >= 0; tone -= 0.5) {
+    const hex = hexFromArgb(Hct.from(seed.hue, seed.chroma, tone).toInt())
+    if (readable(toneOf(hex))) return hex
+  }
+  return '#000000'
+}
+
 /**
  * Builds the colour tokens from one primary colour, using Material 3 tonal
  * palettes: containers are tone 90, text on them tone 10, surfaces come from
- * a near-grey palette with the same hue. The primary stays the exact colour
- * picked, unless white text on it would be hard to read.
+ * a near-grey palette with the same hue. Text on every pair stays readable:
+ * the primary goes through readablePrimary, and the tone 10/90 and 10/98
+ * pairs are far apart for any hue.
  */
 export function buildTheme(primary: string): Theme {
-  if (!HEX.test(primary)) throw new Error(`not a #RRGGBB colour: ${primary}`)
+  const main = readablePrimary(primary)
   const seed = Hct.fromInt(argbFromHex(primary))
-  const p = TonalPalette.fromHueAndChroma(seed.hue, Math.max(seed.chroma, 48))
-  const s = TonalPalette.fromHueAndChroma(seed.hue, 16)
-  const t = TonalPalette.fromHueAndChroma(seed.hue + 60, 24)
-  const n = TonalPalette.fromHueAndChroma(seed.hue, 6)
-  const nv = TonalPalette.fromHueAndChroma(seed.hue, 8)
+  // A grey pick (white, black) has no real hue: don't invent colour for it.
+  const grey = seed.chroma < GREY_CHROMA
+  const chroma = (c: number) => (grey ? Math.min(c, seed.chroma) : c)
+  const p = TonalPalette.fromHueAndChroma(seed.hue, grey ? seed.chroma : Math.max(seed.chroma, 48))
+  const s = TonalPalette.fromHueAndChroma(seed.hue, chroma(16))
+  const t = TonalPalette.fromHueAndChroma(seed.hue + 60, chroma(24))
+  const n = TonalPalette.fromHueAndChroma(seed.hue, chroma(6))
+  const nv = TonalPalette.fromHueAndChroma(seed.hue, chroma(8))
   const hex = (pal: TonalPalette, tone: number) => hexFromArgb(pal.tone(tone))
-  const readable = Contrast.ratioOfTones(seed.tone, 100) >= 4.5
 
   return {
-    '--md-primary': readable ? primary.toLowerCase() : hex(p, 40),
+    '--md-primary': main,
     '--md-primary-container': hex(p, 90),
     '--md-on-primary-container': hex(p, 10),
     '--md-secondary-container': hex(s, 90),
@@ -50,6 +98,6 @@ export function buildTheme(primary: string): Theme {
  */
 export function applyTheme(primary: string, root: HTMLElement = document.documentElement): void {
   for (const name of Object.keys(buildTheme(DEFAULT_PRIMARY))) root.style.removeProperty(name)
-  if (!HEX.test(primary) || primary.toLowerCase() === DEFAULT_PRIMARY.toLowerCase()) return
+  if (!isColor(primary) || primary.toLowerCase() === DEFAULT_PRIMARY.toLowerCase()) return
   for (const [name, value] of Object.entries(buildTheme(primary))) root.style.setProperty(name, value)
 }

@@ -1,7 +1,13 @@
 import { createContext, useContext } from 'react'
 
 /** Permission names from the API (internal/auth/roles.go). */
-export type Permission = 'galleries.manage' | 'exports.read' | 'photos.upload' | 'team.manage' | 'storage.manage'
+export type Permission =
+  | 'galleries.manage'
+  | 'exports.read'
+  | 'photos.upload'
+  | 'team.manage'
+  | 'storage.manage'
+  | 'branding.manage'
 
 export type Role = 'owner' | 'editor' | 'uploader'
 
@@ -117,8 +123,14 @@ export function redirectFor(path: string, session: Session, setupEnabled: boolea
       const tab = path.split('/')[2]
       // Storage is for the owner only, and only when it can be edited in the app.
       const storageOK = storageEditable && can(session, 'storage.manage')
-      const ok = SETTINGS_TABS.includes(tab) && (tab !== 'storage' || storageOK) && path.split('/').length === 3
-      return ok ? null : '/settings/branding'
+      // Branding is for the owner only.
+      const brandingOK = can(session, 'branding.manage')
+      const ok =
+        SETTINGS_TABS.includes(tab) &&
+        (tab !== 'storage' || storageOK) &&
+        (tab !== 'branding' || brandingOK) &&
+        path.split('/').length === 3
+      return ok ? null : brandingOK ? '/settings/branding' : '/settings/account'
     }
     return null
   }

@@ -5,13 +5,11 @@ import '@fontsource-variable/roboto-flex/opsz.css'
 import './styles/tokens.css'
 import './styles/components.css'
 import { App } from './App'
-import { loadConfig } from './config'
+import { applyDashboardTheme, loadConfig } from './config'
 import { loadSession } from './session'
-import { applyTheme } from './theme'
 
 const [config, session] = await Promise.all([loadConfig(), loadSession()])
-applyTheme(config.branding.primaryColor)
-document.title = config.branding.studioName
+applyDashboardTheme(config)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -14,7 +14,7 @@ const owner: Session = {
     name: '',
     email: 'owner@friendstudios.in',
     role: 'owner',
-    permissions: ['galleries.manage', 'exports.read', 'photos.upload', 'team.manage', 'storage.manage'],
+    permissions: ['galleries.manage', 'exports.read', 'photos.upload', 'team.manage', 'storage.manage', 'branding.manage'],
   },
   setupOpen: false,
   checklist: { studioCreated: true, brandingAdded: false, storageReady: false, teamInvited: true },
