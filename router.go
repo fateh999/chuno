@@ -46,6 +46,7 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.L
 	r.Post("/api/account/password", a.changePassword)
 	a.teamRoutes(r)
 	a.resetRoutes(r)
+	newStorageAPI(a, opts.withDefaults(cfg).Limits).routes(r)
 
 	app := spa(webApp)
 	// Invite and reset links carry their token in the page path: keep it out
