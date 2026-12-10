@@ -14,12 +14,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/fateh999/chuno/internal/config"
+	"github.com/fateh999/chuno/internal/db"
 	"github.com/fateh999/chuno/internal/version"
 )
 
@@ -84,7 +86,7 @@ const usage = `Usage: chuno [command]
 
 Commands:
   serve     Run the web app (default)
-  migrate   Update the database
+  migrate   Update the database (migrate status: list migrations)
   version   Print the version
 
 Settings come from environment variables. See .env.example.
@@ -117,25 +119,65 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	logger := slog.New(slog.NewJSONHandler(stderr, nil))
 
 	if cmd == "migrate" {
-		// The database arrives in #2.
-		logger.Info("no migrations yet")
-		return 0
+		return migrate(ctx, args[1:], cfg, stdout, stderr, logger)
 	}
 
-	if err := serve(ctx, cfg, opts.withDefaults(cfg), logger); err != nil {
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, oneLine(err))
+		return 1
+	}
+	defer pool.Close()
+	// Update the database before taking requests.
+	if err := db.Migrate(ctx, cfg.DatabaseURL, cfg.DBSchema, logger); err != nil {
+		_, _ = fmt.Fprintln(stderr, oneLine(err))
+		return 1
+	}
+
+	opts = opts.withDefaults(cfg)
+	database := db.New(pool, db.Resolver(opts.StudioResolver))
+	if err := serve(ctx, cfg, opts, database, logger); err != nil {
 		logger.Error("server stopped", "err", err)
 		return 1
 	}
 	return 0
 }
 
-func serve(ctx context.Context, cfg *config.Config, opts Options, logger *slog.Logger) error {
+// migrate runs `chuno migrate` (apply pending) or `chuno migrate status`
+// on DB_SCHEMA.
+func migrate(ctx context.Context, args []string, cfg *config.Config, stdout, stderr io.Writer, logger *slog.Logger) int {
+	sub := "up"
+	if len(args) > 0 {
+		sub = args[0]
+	}
+	var err error
+	switch sub {
+	case "up":
+		err = db.Migrate(ctx, cfg.DatabaseURL, cfg.DBSchema, logger)
+	case "status":
+		err = db.Status(ctx, cfg.DatabaseURL, cfg.DBSchema, stdout)
+	default:
+		_, _ = fmt.Fprintf(stderr, "unknown migrate command %q (use: migrate, migrate status)\n", sub)
+		return 2
+	}
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, oneLine(err))
+		return 1
+	}
+	return 0
+}
+
+// oneLine joins a multi-line error (pgx lists every address it tried) into
+// one line, so start-up failures stay one line.
+func oneLine(err error) string { return strings.Join(strings.Fields(err.Error()), " ") }
+
+func serve(ctx context.Context, cfg *config.Config, opts Options, database *db.DB, logger *slog.Logger) error {
 	ln, err := net.Listen("tcp", listenAddr) //nolint:gosec // G102: must be reachable from outside the container
 	if err != nil {
 		return err
 	}
 	srv := &http.Server{
-		Handler:           newRouter(cfg, opts, logger),
+		Handler:           newRouter(cfg, opts, database, logger),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),

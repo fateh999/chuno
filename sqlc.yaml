@@ -1,0 +1,13 @@
+# Run `make sqlc` after changing migrations/ or queries/. Commit the output.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: migrations
+    queries: queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/db/dbgen
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        initialisms: [id, ip]

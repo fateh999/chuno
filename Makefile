@@ -5,7 +5,7 @@ LDFLAGS := -s -w -X github.com/fateh999/chuno/internal/version.Version=$(VERSION
 -include .env
 export
 
-.PHONY: run test lint build clean
+.PHONY: run test lint build clean sqlc
 
 run:
 	go run -ldflags "$(LDFLAGS)" ./cmd/chuno serve
@@ -19,6 +19,10 @@ lint:
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chuno ./cmd/chuno
+
+# Regenerate internal/db/dbgen from migrations/ and queries/.
+sqlc:
+	go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
 
 clean:
 	rm -rf bin

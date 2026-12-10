@@ -9,14 +9,17 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/fateh999/chuno/internal/config"
+	"github.com/fateh999/chuno/internal/db"
 )
 
 func testEnv(overrides map[string]string) func(string) string {
@@ -42,27 +45,114 @@ func testConfig(t *testing.T, overrides map[string]string) *config.Config {
 
 var quietLogger = slog.New(slog.NewTextHandler(io.Discard, nil))
 
-func TestHealthz(t *testing.T) {
-	h := newRouter(testConfig(t, nil), Options{}, quietLogger)
+// testDatabaseURL returns TEST_DATABASE_URL, or skips the test without it.
+func testDatabaseURL(t *testing.T) string {
+	t.Helper()
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set; skipping Postgres test")
+	}
+	return url
+}
+
+type healthBody struct {
+	OK      bool   `json:"ok"`
+	Version string `json:"version"`
+	DB      string `json:"db"`
+}
+
+func getHealthz(t *testing.T, database *db.DB) (int, healthBody) {
+	t.Helper()
+	h := newRouter(testConfig(t, nil), Options{}, database, quietLogger)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d", rec.Code)
-	}
 	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
 		t.Errorf("Content-Type = %q", ct)
 	}
-	var body struct {
-		OK      bool   `json:"ok"`
-		Version string `json:"version"`
-	}
+	var body healthBody
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if !body.OK || body.Version != "dev" {
-		t.Errorf("body = %+v", body)
+	return rec.Code, body
+}
+
+func TestHealthzDBDown(t *testing.T) {
+	// Nothing listens on port 1, so the database is down.
+	pool, err := pgxpool.New(context.Background(), "postgres://chuno@127.0.0.1:1/chuno?connect_timeout=1")
+	if err != nil {
+		t.Fatal(err)
 	}
+	t.Cleanup(pool.Close)
+	code, body := getHealthz(t, db.New(pool, nil))
+	if code != http.StatusServiceUnavailable || body.OK || body.DB != "down" || body.Version != "dev" {
+		t.Errorf("status = %d, body = %+v", code, body)
+	}
+}
+
+func TestHealthzDBOK(t *testing.T) {
+	pool, err := db.Open(context.Background(), testDatabaseURL(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	code, body := getHealthz(t, db.New(pool, nil))
+	if code != http.StatusOK || !body.OK || body.DB != "ok" || body.Version != "dev" {
+		t.Errorf("status = %d, body = %+v", code, body)
+	}
+}
+
+func TestRunMigrateUnknownSubcommand(t *testing.T) {
+	var out, errOut bytes.Buffer
+	if code := run(context.Background(), []string{"migrate", "down"}, testEnv(nil), &out, &errOut, Options{}); code != 2 {
+		t.Errorf("code = %d, want 2", code)
+	}
+	if !strings.Contains(errOut.String(), `unknown migrate command "down"`) {
+		t.Errorf("stderr = %q", errOut.String())
+	}
+}
+
+func TestRunMigrate(t *testing.T) {
+	env := testEnv(map[string]string{"DATABASE_URL": testDatabaseURL(t), "DB_SCHEMA": "chuno_run_migrate_test"})
+	dropSchema(t, env("DATABASE_URL"), "chuno_run_migrate_test")
+
+	// Fresh database, then up to date, then status.
+	for _, args := range [][]string{{"migrate"}, {"migrate"}, {"migrate", "status"}} {
+		var out, errOut bytes.Buffer
+		if code := run(context.Background(), args, env, &out, &errOut, Options{}); code != 0 {
+			t.Fatalf("%v: code = %d, stderr = %s", args, code, errOut.String())
+		}
+		if args[len(args)-1] == "status" && !strings.Contains(out.String(), "applied") {
+			t.Errorf("status output:\n%s", out.String())
+		}
+	}
+}
+
+func TestRunBadDatabase(t *testing.T) {
+	env := testEnv(map[string]string{"DATABASE_URL": "postgres://chuno@127.0.0.1:1/chuno?connect_timeout=1"})
+	var out, errOut bytes.Buffer
+	if code := run(context.Background(), []string{"serve"}, env, &out, &errOut, Options{}); code != 1 {
+		t.Errorf("code = %d, want 1", code)
+	}
+	if lines := strings.Count(errOut.String(), "\n"); lines != 1 || !strings.HasPrefix(errOut.String(), "can't reach the database") {
+		t.Errorf("stderr = %q, want one line", errOut.String())
+	}
+}
+
+// dropSchema drops schema now and after the test.
+func dropSchema(t *testing.T, url, schema string) {
+	t.Helper()
+	drop := func() {
+		pool, err := pgxpool.New(context.Background(), url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer pool.Close()
+		if _, err := pool.Exec(context.Background(), "DROP SCHEMA IF EXISTS "+schema+" CASCADE"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	drop()
+	t.Cleanup(drop)
 }
 
 func TestHooksAreWired(t *testing.T) {
@@ -91,7 +181,7 @@ func TestHooksAreWired(t *testing.T) {
 			r.Get("/blocked", func(http.ResponseWriter, *http.Request) {})
 		},
 	}
-	h := newRouter(testConfig(t, nil), opts, quietLogger)
+	h := newRouter(testConfig(t, nil), opts, nil, quietLogger)
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/extra", nil))
@@ -197,6 +287,9 @@ func TestRunUnknownCommand(t *testing.T) {
 }
 
 func TestServeAndGracefulShutdown(t *testing.T) {
+	env := testEnv(map[string]string{"DATABASE_URL": testDatabaseURL(t), "DB_SCHEMA": "chuno_serve_test"})
+	dropSchema(t, env("DATABASE_URL"), "chuno_serve_test")
+
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -209,7 +302,7 @@ func TestServeAndGracefulShutdown(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan int, 1)
-	go func() { done <- run(ctx, nil, testEnv(nil), io.Discard, io.Discard, Options{}) }()
+	go func() { done <- run(ctx, nil, env, io.Discard, io.Discard, Options{}) }()
 
 	var resp *http.Response
 	for i := 0; i < 50; i++ {
