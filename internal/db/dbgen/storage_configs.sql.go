@@ -195,7 +195,8 @@ func (q *Queries) RetireStorageConfigs(ctx context.Context) error {
 }
 
 const storageUsage = `-- name: StorageUsage :one
-SELECT 0::bigint AS bytes, 0::bigint AS photos, 0::bigint AS galleries
+SELECT 0::bigint AS bytes, 0::bigint AS photos,
+    (SELECT count(*) FROM galleries WHERE status <> 'closed')::bigint AS galleries
 `
 
 type StorageUsageRow struct {
@@ -204,9 +205,8 @@ type StorageUsageRow struct {
 	Galleries int64
 }
 
-// Usage on the Storage card, from our own records. There are no photo or
-// gallery tables yet: #10 and #11 replace these zeros with sums over them
-// (bytes and photos from the photos table, galleries counted from galleries).
+// Usage on the Storage card, from our own records. There is no photos table
+// yet: #11 replaces the zeros with sums over it.
 func (q *Queries) StorageUsage(ctx context.Context) (StorageUsageRow, error) {
 	row := q.db.QueryRow(ctx, storageUsage)
 	var i StorageUsageRow
