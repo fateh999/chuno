@@ -185,6 +185,37 @@ func (q *Queries) RecordStorageTest(ctx context.Context, arg RecordStorageTestPa
 	return i, err
 }
 
+const rekeyStorageConfigs = `-- name: RekeyStorageConfigs :execrows
+UPDATE storage_configs
+SET access_key_id = $1, secret_key_enc = $2, updated_at = now()
+WHERE source = 'app' AND endpoint = $3 AND bucket = $4 AND prefix = $5
+`
+
+type RekeyStorageConfigsParams struct {
+	AccessKeyID  string
+	SecretKeyEnc []byte
+	Endpoint     string
+	Bucket       string
+	Prefix       string
+}
+
+// After a restore on a new install: the keys just used to reach the bucket
+// replace the stored ones for every app connection to it, so they work
+// under this install's SECRET_KEY.
+func (q *Queries) RekeyStorageConfigs(ctx context.Context, arg RekeyStorageConfigsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, rekeyStorageConfigs,
+		arg.AccessKeyID,
+		arg.SecretKeyEnc,
+		arg.Endpoint,
+		arg.Bucket,
+		arg.Prefix,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const retireStorageConfigs = `-- name: RetireStorageConfigs :exec
 UPDATE storage_configs SET retired_at = now() WHERE retired_at IS NULL
 `

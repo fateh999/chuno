@@ -39,3 +39,11 @@ SELECT
     (SELECT coalesce(sum(bytes_400 + bytes_1600 + coalesce(bytes_3000, 0)), 0) FROM photos)::bigint AS bytes,
     (SELECT count(*) FROM photos)::bigint AS photos,
     (SELECT count(*) FROM galleries WHERE status <> 'closed' AND deleted_at IS NULL)::bigint AS galleries;
+
+-- name: RekeyStorageConfigs :execrows
+-- After a restore on a new install: the keys just used to reach the bucket
+-- replace the stored ones for every app connection to it, so they work
+-- under this install's SECRET_KEY.
+UPDATE storage_configs
+SET access_key_id = @access_key_id, secret_key_enc = @secret_key_enc, updated_at = now()
+WHERE source = 'app' AND endpoint = @endpoint AND bucket = @bucket AND prefix = @prefix;
