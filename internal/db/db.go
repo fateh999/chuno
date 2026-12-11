@@ -78,6 +78,21 @@ func (d *DB) InSchema(ctx context.Context, schema string, fn func(q *dbgen.Queri
 	return InSchema(ctx, d.pool, schema, fn)
 }
 
+// Snapshot runs fn in a read-only transaction in schema that sees every
+// table as of one moment, for exports such as backups.
+func (d *DB) Snapshot(ctx context.Context, schema string, fn func(tx pgx.Tx) error) error {
+	if schema == "" {
+		return errors.New("no schema")
+	}
+	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	return pgx.BeginTxFunc(ctx, d.pool, opts, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, setSearchPath(schema)); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
+}
+
 // InSchema runs fn in one transaction with search_path set to schema only.
 // SET LOCAL ends with the transaction, so the pooled connection goes back
 // clean.

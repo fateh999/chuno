@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -46,6 +47,17 @@ func (b *Bucket) PresignGetFile(ctx context.Context, key, contentType string, no
 		"response-content-disposition": {"attachment"},
 	}
 	return b.presign(ctx, http.MethodGet, key, "", WindowStart(now), GetValidity, override)
+}
+
+// PresignDownload returns a link that saves key as filename, valid for valid
+// from now. Unlike PresignGet it is not shared or cached: it is made for
+// one click.
+func (b *Bucket) PresignDownload(ctx context.Context, key, filename, contentType string, now time.Time, valid time.Duration) (string, error) {
+	override := url.Values{
+		"response-content-type":        {contentType},
+		"response-content-disposition": {`attachment; filename="` + strings.ReplaceAll(filename, `"`, "") + `"`},
+	}
+	return b.presign(ctx, http.MethodGet, key, "", now, valid, override)
 }
 
 // PresignPut returns a link the browser uploads key to. The browser must send
