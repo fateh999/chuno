@@ -14,3 +14,12 @@ SET name = $1, primary_color = $2, whatsapp = $3, show_made_with = $4, dashboard
 UPDATE studio_settings
 SET watermark_content = $1, watermark_text = $2, watermark_position = $3, watermark_repeat = $4,
     watermark_size = $5, watermark_opacity = $6, watermark_color = $7, updated_at = now();
+
+-- name: SetBackupsOn :exec
+UPDATE studio_settings SET backups_on = $1, updated_at = now();
+
+-- name: RecordBackup :exec
+UPDATE studio_settings SET last_backup_at = $1, last_backup_bytes = $2, backup_error = '', backup_failed_at = NULL;
+
+-- name: RecordBackupFailure :exec
+UPDATE studio_settings SET backup_error = $1, backup_failed_at = $2;

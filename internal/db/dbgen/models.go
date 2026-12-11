@@ -189,6 +189,11 @@ type StudioSetting struct {
 	WatermarkSize     string
 	WatermarkOpacity  int16
 	WatermarkColor    string
+	BackupsOn         bool
+	LastBackupAt      pgtype.Timestamptz
+	LastBackupBytes   int64
+	BackupError       string
+	BackupFailedAt    pgtype.Timestamptz
 }
 
 type User struct {

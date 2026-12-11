@@ -34,3 +34,16 @@ SELECT * FROM jobs WHERE id = $1;
 
 -- name: ListJobs :many
 SELECT * FROM jobs ORDER BY id;
+
+-- name: JobsActive :one
+-- Whether a job of these kinds is running now, or queued and not yet tried.
+SELECT EXISTS (
+    SELECT 1 FROM jobs
+    WHERE kind = ANY(@kinds::text[]) AND failed_at IS NULL
+      AND (locked_until > @now OR (unique_key IS NULL AND attempts = 0))
+)::boolean;
+
+-- name: RetryJobsNow :execrows
+-- Moves the waiting one-off jobs of a kind to now, instead of adding another.
+UPDATE jobs SET run_at = least(run_at, @now)
+WHERE kind = @kind AND unique_key IS NULL AND failed_at IS NULL;

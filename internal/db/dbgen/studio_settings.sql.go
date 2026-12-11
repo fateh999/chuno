@@ -12,7 +12,7 @@ import (
 )
 
 const getStudioSettings = `-- name: GetStudioSettings :one
-SELECT id, name, created_at, updated_at, primary_color, logo_key, logo_type, logo_storage_id, whatsapp, show_made_with, dashboard_theme, branding_saved_at, watermark_content, watermark_text, watermark_position, watermark_repeat, watermark_size, watermark_opacity, watermark_color FROM studio_settings
+SELECT id, name, created_at, updated_at, primary_color, logo_key, logo_type, logo_storage_id, whatsapp, show_made_with, dashboard_theme, branding_saved_at, watermark_content, watermark_text, watermark_position, watermark_repeat, watermark_size, watermark_opacity, watermark_color, backups_on, last_backup_at, last_backup_bytes, backup_error, backup_failed_at FROM studio_settings
 `
 
 func (q *Queries) GetStudioSettings(ctx context.Context) (StudioSetting, error) {
@@ -38,8 +38,41 @@ func (q *Queries) GetStudioSettings(ctx context.Context) (StudioSetting, error) 
 		&i.WatermarkSize,
 		&i.WatermarkOpacity,
 		&i.WatermarkColor,
+		&i.BackupsOn,
+		&i.LastBackupAt,
+		&i.LastBackupBytes,
+		&i.BackupError,
+		&i.BackupFailedAt,
 	)
 	return i, err
+}
+
+const recordBackup = `-- name: RecordBackup :exec
+UPDATE studio_settings SET last_backup_at = $1, last_backup_bytes = $2, backup_error = '', backup_failed_at = NULL
+`
+
+type RecordBackupParams struct {
+	LastBackupAt    pgtype.Timestamptz
+	LastBackupBytes int64
+}
+
+func (q *Queries) RecordBackup(ctx context.Context, arg RecordBackupParams) error {
+	_, err := q.db.Exec(ctx, recordBackup, arg.LastBackupAt, arg.LastBackupBytes)
+	return err
+}
+
+const recordBackupFailure = `-- name: RecordBackupFailure :exec
+UPDATE studio_settings SET backup_error = $1, backup_failed_at = $2
+`
+
+type RecordBackupFailureParams struct {
+	BackupError    string
+	BackupFailedAt pgtype.Timestamptz
+}
+
+func (q *Queries) RecordBackupFailure(ctx context.Context, arg RecordBackupFailureParams) error {
+	_, err := q.db.Exec(ctx, recordBackupFailure, arg.BackupError, arg.BackupFailedAt)
+	return err
 }
 
 const saveBranding = `-- name: SaveBranding :exec
@@ -100,6 +133,15 @@ func (q *Queries) SaveWatermark(ctx context.Context, arg SaveWatermarkParams) er
 		arg.WatermarkOpacity,
 		arg.WatermarkColor,
 	)
+	return err
+}
+
+const setBackupsOn = `-- name: SetBackupsOn :exec
+UPDATE studio_settings SET backups_on = $1, updated_at = now()
+`
+
+func (q *Queries) SetBackupsOn(ctx context.Context, backupsOn bool) error {
+	_, err := q.db.Exec(ctx, setBackupsOn, backupsOn)
 	return err
 }
 
