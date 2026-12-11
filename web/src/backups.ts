@@ -20,6 +20,13 @@ export interface BackupDownload {
   bytes: number
 }
 
+/** One backup in the bucket (GET /api/backups/files). */
+export interface BackupFile {
+  key: string
+  createdAt: string
+  bytes: number
+}
+
 const time = (d: Date) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
 /** "Today, 2:00 AM", "Yesterday, 2:00 AM" or "9 Dec, 2:00 AM". */

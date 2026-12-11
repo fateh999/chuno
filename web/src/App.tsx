@@ -15,6 +15,7 @@ import { Login } from './screens/Login'
 import { NewGallery } from './screens/NewGallery'
 import { Recover } from './screens/Recover'
 import { Reset } from './screens/Reset'
+import { Restore } from './screens/Restore'
 import { Settings } from './screens/Settings'
 import { Setup } from './screens/Setup'
 import { TeamPage } from './screens/Team'
@@ -37,6 +38,7 @@ function Page({ path, session }: { path: string; session: Session }) {
   if (path === '/setup') return <Setup />
   if (path === '/recover') return <Recover />
   if (path === '/login' || !session.user) return <Login />
+  if (path === '/settings/storage/restore') return <Restore onLogout={logout} />
   if (path.startsWith('/settings/')) {
     return <Settings tab={path.split('/')[2] as SettingsTab} user={session.user} onLogout={logout} />
   }
