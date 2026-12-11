@@ -3,6 +3,7 @@ import { useConfig, useFeature } from '../config'
 import { COOKIE_PATH } from '../components/cookie'
 import { Icon } from '../components/Icon'
 import { AppShell } from '../components/navigation'
+import { UpdateNotice } from '../components/UpdateNotice'
 import { Button, Card, Chip, EmptyState } from '../components/ui'
 import {
   chipFor,
@@ -287,6 +288,7 @@ export function Dashboard({
   }
   return (
     <AppShell active="galleries" onLogout={onLogout}>
+      <UpdateNotice />
       {welcome && <Welcome kind={welcome} />}
       {content}
     </AppShell>

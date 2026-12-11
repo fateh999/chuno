@@ -78,6 +78,7 @@ export function buildTheme(primary: string): Theme {
     '--md-on-primary-container': hex(p, 10),
     '--md-secondary-container': hex(s, 90),
     '--md-on-secondary-container': hex(s, 10),
+    '--md-tertiary': hex(t, 40),
     '--md-tertiary-container': hex(t, 90),
     '--md-on-tertiary-container': hex(t, 10),
     '--md-surface': hex(n, 98),
