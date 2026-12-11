@@ -1439,3 +1439,36 @@ a.auth-link { text-decoration: none; }
 .swipe-more { align-self: center; display: flex; gap: 4px; background: var(--md-surface-high); border-radius: 999px; padding: 4px; flex-shrink: 0; }
 .swipe-more > button { height: 48px; padding: 0 18px; border: none; border-radius: 999px; background: transparent; color: var(--md-on-surface); font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .swipe-more > button:disabled { opacity: 0.38; cursor: default; }
+.swipe-save > span:first-child { display: flex; align-items: center; gap: 6px; }
+.swipe-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--md-success); }
+.swipe-offline {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #22191c;
+  color: #fff;
+  flex-shrink: 0;
+}
+.swipe-offline > span { display: flex; flex-direction: column; gap: 2px; }
+.swipe-offline b { font-size: 15px; font-weight: 750; }
+.swipe-offline > span > span { font-size: 12px; opacity: 0.85; }
+.swipe-sheet-backdrop { position: fixed; inset: 0; z-index: 20; background: rgba(34, 25, 28, 0.38); display: flex; align-items: flex-end; justify-content: center; }
+.swipe-sheet {
+  width: 100%;
+  max-width: 480px;
+  box-sizing: border-box;
+  background: var(--md-surface-low);
+  border-radius: 32px 32px 0 0;
+  padding: 32px 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: 0.22s ease-out swipe-sheet-in;
+}
+.swipe-sheet > h2 { margin: 0; font-size: 28px; font-weight: 850; letter-spacing: -0.5px; }
+.swipe-sheet > p { margin: 0 0 6px; font-size: 15px; line-height: 1.5; color: var(--md-on-surface-variant); }
+.swipe-sheet > .btn { align-self: center; }
+@keyframes swipe-sheet-in { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .swipe-sheet { animation: none; } }

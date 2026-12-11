@@ -36,6 +36,19 @@ export interface Selection {
   picks: number
   /** Photos swiped per function id. */
   seen: Record<string, number>
+  /** Phones picking now, this one included. */
+  phones: number
+  /** The album limit now: the photographer can change it while the family picks. */
+  albumLimit: number
+  /** Photos not picked because the album was full. */
+  refused?: string[]
+}
+
+/** What GET /api/client/<token>/picks answers: the selection and what other phones changed. */
+export interface SelectionSync extends Selection {
+  changes: { photoId: string; status: PickStatus }[]
+  /** Goes back with the next ask. */
+  cursor: string
 }
 
 const api = (token: string, action: string) => `/api/client/${encodeURIComponent(token)}/${action}`
@@ -45,6 +58,9 @@ export const fetchSwipePhotos = (token: string, functionId: string, offset: numb
 
 export const sendPicks = (token: string, changes: PickChange[], seconds: number): Promise<ApiResult<Selection>> =>
   requestJSON<Selection>(api(token, 'picks'), { deviceId: deviceId(), changes, seconds })
+
+export const fetchSelection = (token: string, since: string) =>
+  requestJSON<SelectionSync>(`${api(token, 'picks')}?device=${deviceId()}&since=${encodeURIComponent(since)}`, undefined, 'GET')
 
 /** The most changes one request carries (maxPickChanges in clientpicks.go). */
 export const MAX_CHANGES = 200
@@ -60,7 +76,7 @@ export const firstUnseen = (photos: SwipePhoto[]) => photos.findIndex((p) => p.s
  * (the server keeps the newest anyway), so a photo picked and then undone
  * before the request went out sends one change.
  */
-export function queueChange(queue: PickChange[], change: PickChange): PickChange[] {
+export function queueChange<C extends PickChange>(queue: C[], change: C): C[] {
   return [...queue.filter((c) => c.photoId !== change.photoId), change]
 }
 

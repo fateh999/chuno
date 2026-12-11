@@ -1,21 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { daysLeftLabel, formatCount, type ClientView } from '../client'
+import { COOKIE_PATH } from '../components/cookie'
 import { Icon } from '../components/Icon'
 import { preloadPhoto } from '../components/photoCache'
 import { WatermarkedPhoto } from '../components/WatermarkedPhoto'
 import { useConfig } from '../config'
-import {
-  fetchSwipePhotos,
-  firstUnseen,
-  MAX_CHANGES,
-  pickDelta,
-  queueChange,
-  sendPicks,
-  stampOf,
-  type PickChange,
-  type PickStatus,
-  type SwipePhoto,
-} from '../picks'
+import { fetchSwipePhotos, firstUnseen, stampOf, type PickStatus, type SwipePhoto } from '../picks'
+import { usePickSync } from '../usePickSync'
 import { ClientMark } from './ClientLink'
 
 const WAVE_WIDTH = 350
@@ -25,14 +16,8 @@ const PRELOAD = 3
 const LOAD_AHEAD = 10
 /** A drag past this share of the card's width decides. */
 const SWIPE_SHARE = 0.28
-/** Failed sends try again after this long. */
-const RETRY_MS = 5000
-/** Time on the page is sent at least this often, with or without swipes. */
-const HEARTBEAT_MS = 30_000
 /** The leaving card's animation (also in components.css). */
 const LEAVE_MS = 200
-
-type Save = 'saved' | 'saving' | 'retrying'
 
 const NO_PHOTOS: SwipePhoto[] = []
 
@@ -47,76 +32,6 @@ function PicksWave({ share }: { share: number }) {
       <path d={points.join(' ')} fill="none" stroke="var(--md-primary)" strokeWidth="4" strokeLinecap="round" />
     </svg>
   )
-}
-
-/**
- * Sends the phone's changes and its time on the page, a batch at a time,
- * trying again after a failure. Picks show at once; the server's count
- * replaces the local one whenever nothing is waiting, which brings in other
- * phones' picks. Offline keeping across reloads is #19.
- */
-function useSender(token: string, startPicks: number) {
-  const queue = useRef<PickChange[]>([])
-  const seconds = useRef(0)
-  const busy = useRef(false)
-  const [picks, setPicks] = useState(startPicks)
-  const [save, setSave] = useState<Save>('saved')
-  // Why the last changes were refused, e.g. selections closed meanwhile.
-  const [refused, setRefused] = useState('')
-  const [retryTick, setRetryTick] = useState(0)
-
-  const flush = useCallback(async () => {
-    if (busy.current) return
-    busy.current = true
-    try {
-      while (queue.current.length || seconds.current >= 1) {
-        const batch = queue.current.slice(0, MAX_CHANGES)
-        const secs = Math.floor(seconds.current)
-        if (batch.length) setSave('saving')
-        const res = await sendPicks(token, batch, secs)
-        if (res.error && (res.status === 0 || res.status === 429 || res.status >= 500)) {
-          // Offline or the server is busy: the same changes go again soon.
-          setSave('retrying')
-          setTimeout(() => setRetryTick((n) => n + 1), RETRY_MS)
-          return
-        }
-        seconds.current -= secs
-        // A newer change to the same photo stays queued: only what was sent goes.
-        queue.current = queue.current.filter((c) => !batch.includes(c))
-        if (res.error) setRefused(res.error.error)
-        else if (!queue.current.length) setPicks(res.data.picks)
-      }
-      setSave('saved')
-    } finally {
-      busy.current = false
-    }
-  }, [token])
-
-  useEffect(() => {
-    if (retryTick) void flush()
-  }, [retryTick, flush])
-
-  // Time on the page, counted only while it is in front.
-  useEffect(() => {
-    const tick = setInterval(() => {
-      if (document.visibilityState === 'visible') seconds.current += 1
-    }, 1000)
-    const beat = setInterval(() => void flush(), HEARTBEAT_MS)
-    return () => {
-      clearInterval(tick)
-      clearInterval(beat)
-    }
-  }, [flush])
-
-  const record = useCallback(
-    (photoId: string, before: PickStatus, after: PickStatus) => {
-      queue.current = queueChange(queue.current, { photoId, status: after, at: new Date().toISOString() })
-      setPicks((n) => n + pickDelta(before, after))
-      void flush()
-    },
-    [flush],
-  )
-  return { picks, save, refused, record }
 }
 
 interface Loaded {
@@ -202,16 +117,39 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
   const [drag, setDrag] = useState(0)
   const [leave, setLeave] = useState<Leave | null>(null)
   const [history, setHistory] = useState<Step[]>([])
+  const [fullSheet, setFullSheet] = useState(false)
   const loading = useRef(false)
-  const { picks, save, refused, record } = useSender(token, view.picks ?? 0)
+  const setStatuses = (statuses: Map<string, PickStatus>) =>
+    setLoaded((had) => (had ? { ...had, photos: had.photos.map((p) => (statuses.has(p.id) ? { ...p, status: statuses.get(p.id)! } : p)) } : had))
+  const sync = usePickSync(token, { picks: view.picks ?? 0, albumLimit: view.albumLimit }, {
+    onRemote: (changes) => setStatuses(new Map(changes.map((c) => [c.photoId, c.status]))),
+    onFull: (changes) => {
+      setStatuses(new Map(changes.map((c) => [c.photoId, c.before])))
+      // Back to the photo that didn't fit, which the sheet talks about.
+      const back = photosRef.current.findIndex((p) => changes.some((c) => c.photoId === p.id))
+      if (back >= 0 && back < indexRef.current) setIndex(back)
+      setLeave(null)
+      setFullSheet(true)
+    },
+  })
+  const { picks, albumLimit, save, refused, record, overlay } = sync
+  const full = picks >= albumLimit
 
   const fn = fns.find((f) => f.id === fnId)
   const photos = loaded?.functionId === fnId ? loaded.photos : NO_PHOTOS
   const photo = photos[index] as SwipePhoto | undefined
+  // For the sync's callbacks, which run outside a render.
+  const photosRef = useRef(photos)
+  const indexRef = useRef(index)
+  useEffect(() => {
+    photosRef.current = photos
+    indexRef.current = index
+  })
 
   // A function's first page, starting at its first photo nobody swiped.
+  // Waits for the changes saved on this phone, which go on top.
   useEffect(() => {
-    if (!fnId) return
+    if (!fnId || !sync.loaded) return
     let live = true
     loading.current = true
     void fetchSwipePhotos(token, fnId, 0).then((res) => {
@@ -219,14 +157,15 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
       loading.current = false
       if ('error' in res) return setError(res.error.error)
       setError('')
-      setLoaded({ functionId: fnId, ...res.data })
-      const at = firstUnseen(res.data.photos)
-      setIndex(at < 0 ? (res.data.next ? res.data.photos.length : 0) : at)
+      const photos = overlay(res.data.photos)
+      setLoaded({ functionId: fnId, ...res.data, photos })
+      const at = firstUnseen(photos)
+      setIndex(at < 0 ? (res.data.next ? photos.length : 0) : at)
     })
     return () => {
       live = false
     }
-  }, [token, fnId])
+  }, [token, fnId, sync.loaded, overlay])
 
   // The next page, before the loaded photos run out.
   useEffect(() => {
@@ -235,9 +174,9 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
     void fetchSwipePhotos(token, fnId, loaded.next).then((res) => {
       loading.current = false
       if ('error' in res) return setError(res.error.error)
-      setLoaded((had) => (had && had.functionId === fnId ? { ...had, photos: [...had.photos, ...res.data.photos], next: res.data.next } : had))
+      setLoaded((had) => (had && had.functionId === fnId ? { ...had, photos: [...had.photos, ...overlay(res.data.photos)], next: res.data.next } : had))
     })
-  }, [token, fnId, loaded, index])
+  }, [token, fnId, loaded, index, overlay])
 
   // The next few photos load while this one is on screen.
   useEffect(() => {
@@ -246,6 +185,12 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
 
   const decide = (status: Exclude<PickStatus, 'unseen'>, from = 0) => {
     if (!photo || !loaded) return
+    // The album is full over every phone: one has to go before this can.
+    if (status === 'picked' && photo.status !== 'picked' && full) {
+      setDrag(0)
+      setFullSheet(true)
+      return
+    }
     record(photo.id, photo.status, status)
     setHistory((h) => [...h.slice(-99), { functionId: fnId, index, before: photo.status, after: status }])
     setLoaded({ ...loaded, photos: photos.map((p, i) => (i === index ? { ...p, status } : p)) })
@@ -278,7 +223,7 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
   // each render, so the keys always act on the photo shown.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return
+      if (e.target instanceof HTMLInputElement || fullSheet) return
       if (e.key === 'ArrowRight') decide('picked')
       else if (e.key === 'ArrowLeft') decide('skipped')
       else if (e.key === 'ArrowUp' && allowMaybe) decide('maybe')
@@ -315,6 +260,20 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
         {view.daysLeft !== null && <span className="client-tag client-tag-tertiary">{daysLeftLabel(view.daysLeft)}</span>}
       </header>
 
+      {sync.offline && (
+        <div className="swipe-offline" role="status">
+          <Icon name="wifiOff" size={22} />
+          <span>
+            <b>No internet. Keep picking.</b>
+            {sync.pending > 0 && (
+              <span>
+                {formatCount(sync.pending)} {sync.pending === 1 ? 'pick' : 'picks'} saved on this phone. They’ll sync when you’re back online.
+              </span>
+            )}
+          </span>
+        </div>
+      )}
+
       <div className="swipe-tabs" role="tablist" aria-label="Functions">
         {fns.map((f) => (
           <button key={f.id} type="button" role="tab" aria-selected={f.id === fnId} className="swipe-tab" onClick={() => switchTo(f.id)}>
@@ -327,16 +286,23 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
       <div className="swipe-progress">
         <div className="swipe-counts">
           <span>
-            <b>{formatCount(picks)}</b> / {formatCount(view.albumLimit)} selected
+            <b>{formatCount(picks)}</b> / {formatCount(albumLimit)} selected
           </span>
           <span className="muted-inline">
             Photo {formatCount(position)} of {formatCount(total)}
           </span>
         </div>
-        <PicksWave share={picks / Math.max(1, view.albumLimit)} />
-        <div className="swipe-save" role="status">
-          <span />
+        <PicksWave share={picks / Math.max(1, albumLimit)} />
+        <div className="swipe-save">
           <span>
+            {sync.phones > 1 && (
+              <>
+                <span className="swipe-dot" />
+                {formatCount(sync.phones)} phones picking together
+              </>
+            )}
+          </span>
+          <span role="status">
             {save === 'saved' ? (
               <>
                 <Icon name="check" size={14} />
@@ -344,6 +310,8 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
               </>
             ) : save === 'saving' ? (
               'Saving…'
+            ) : save === 'offline' ? (
+              'Saved on this phone'
             ) : (
               'Not saved yet. Trying again…'
             )}
@@ -411,6 +379,28 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
           Undo
         </button>
       </div>
+      {fullSheet && (
+        <div className="swipe-sheet-backdrop" onClick={() => setFullSheet(false)}>
+          <div className="swipe-sheet" role="dialog" aria-modal="true" aria-labelledby="album-full" onClick={(e) => e.stopPropagation()}>
+            <svg aria-hidden="true" width="56" height="56" viewBox="0 0 100 100">
+              <path d={COOKIE_PATH} fill="var(--md-primary-container)" />
+              <g transform="translate(29 29) scale(1.75)" fill="none" stroke="var(--md-on-primary-container)" strokeWidth="2">
+                <rect x="4" y="4" width="7" height="7" rx="2" />
+                <rect x="13" y="4" width="7" height="7" rx="2" />
+                <rect x="4" y="13" width="7" height="7" rx="2" />
+                <rect x="13" y="13" width="7" height="7" rx="2" />
+              </g>
+            </svg>
+            <h2 id="album-full">Album is full</h2>
+            <p>
+              Your family has picked {formatCount(albumLimit)} of {formatCount(albumLimit)}, across all phones. To add this photo, remove one you like less.
+            </p>
+            <button type="button" className="btn btn-text" autoFocus onClick={() => setFullSheet(false)}>
+              Keep looking (skip only)
+            </button>
+          </div>
+        </div>
+      )}
     </main>
   )
 }
