@@ -139,7 +139,7 @@ func (q *Queries) FunctionsSeen(ctx context.Context, galleryID pgtype.UUID) ([]F
 }
 
 const galleryByLinkToken = `-- name: GalleryByLinkToken :one
-SELECT id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at FROM galleries WHERE link_token = $1 AND deleted_at IS NULL
+SELECT id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at, photos_removed_at FROM galleries WHERE link_token = $1 AND deleted_at IS NULL
 `
 
 // The gallery a client link opens. A deleted gallery's link is gone at
@@ -172,6 +172,7 @@ func (q *Queries) GalleryByLinkToken(ctx context.Context, linkToken string) (Gal
 		&i.DeletedAt,
 		&i.SubmittedDeviceID,
 		&i.SubmissionSeenAt,
+		&i.PhotosRemovedAt,
 	)
 	return i, err
 }
@@ -483,7 +484,7 @@ const submitGallery = `-- name: SubmitGallery :one
 UPDATE galleries
 SET status = 'submitted', submitted_at = now(), submitted_device_id = $1, updated_at = now()
 WHERE id = $2 AND status = 'shared' AND deleted_at IS NULL
-RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at
+RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at, photos_removed_at
 `
 
 type SubmitGalleryParams struct {
@@ -521,6 +522,7 @@ func (q *Queries) SubmitGallery(ctx context.Context, arg SubmitGalleryParams) (G
 		&i.DeletedAt,
 		&i.SubmittedDeviceID,
 		&i.SubmissionSeenAt,
+		&i.PhotosRemovedAt,
 	)
 	return i, err
 }

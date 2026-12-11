@@ -14,7 +14,7 @@ import (
 const closeGallery = `-- name: CloseGallery :one
 UPDATE galleries SET status = 'closed', updated_at = now()
 WHERE id = $1 AND deleted_at IS NULL
-RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at
+RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at, photos_removed_at
 `
 
 // Closes selections: the link stops working, picks are kept.
@@ -46,6 +46,7 @@ func (q *Queries) CloseGallery(ctx context.Context, id pgtype.UUID) (Gallery, er
 		&i.DeletedAt,
 		&i.SubmittedDeviceID,
 		&i.SubmissionSeenAt,
+		&i.PhotosRemovedAt,
 	)
 	return i, err
 }
@@ -68,7 +69,7 @@ INSERT INTO galleries (
     name, event_type, event_date, album_limit, expiry_days,
     pin_enabled, watermark, full_quality, downloads, storage_config_id, created_by, pin
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at
+RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at, photos_removed_at
 `
 
 type CreateGalleryParams struct {
@@ -127,6 +128,7 @@ func (q *Queries) CreateGallery(ctx context.Context, arg CreateGalleryParams) (G
 		&i.DeletedAt,
 		&i.SubmittedDeviceID,
 		&i.SubmissionSeenAt,
+		&i.PhotosRemovedAt,
 	)
 	return i, err
 }
@@ -139,7 +141,7 @@ SET expiry_days = CASE
     END,
     updated_at = now()
 WHERE id = $1 AND status <> 'closed' AND deleted_at IS NULL
-RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at
+RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at, photos_removed_at
 `
 
 // Gives the link 7 more days. Before the first share the clock hasn't
@@ -174,12 +176,13 @@ func (q *Queries) ExtendGallery(ctx context.Context, id pgtype.UUID) (Gallery, e
 		&i.DeletedAt,
 		&i.SubmittedDeviceID,
 		&i.SubmissionSeenAt,
+		&i.PhotosRemovedAt,
 	)
 	return i, err
 }
 
 const getDeletedGallery = `-- name: GetDeletedGallery :one
-SELECT id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at FROM galleries WHERE id = $1 AND deleted_at IS NOT NULL
+SELECT id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at, photos_removed_at FROM galleries WHERE id = $1 AND deleted_at IS NOT NULL
 `
 
 func (q *Queries) GetDeletedGallery(ctx context.Context, id pgtype.UUID) (Gallery, error) {
@@ -210,12 +213,13 @@ func (q *Queries) GetDeletedGallery(ctx context.Context, id pgtype.UUID) (Galler
 		&i.DeletedAt,
 		&i.SubmittedDeviceID,
 		&i.SubmissionSeenAt,
+		&i.PhotosRemovedAt,
 	)
 	return i, err
 }
 
 const getGallery = `-- name: GetGallery :one
-SELECT id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at FROM galleries WHERE id = $1 AND deleted_at IS NULL
+SELECT id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at, photos_removed_at FROM galleries WHERE id = $1 AND deleted_at IS NULL
 `
 
 // A deleted gallery is gone for everyone, while its files are removed.
@@ -247,12 +251,13 @@ func (q *Queries) GetGallery(ctx context.Context, id pgtype.UUID) (Gallery, erro
 		&i.DeletedAt,
 		&i.SubmittedDeviceID,
 		&i.SubmissionSeenAt,
+		&i.PhotosRemovedAt,
 	)
 	return i, err
 }
 
 const listGalleries = `-- name: ListGalleries :many
-SELECT g.id, g.name, g.event_type, g.event_date, g.album_limit, g.expiry_days, g.first_shared_at, g.pin_enabled, g.watermark, g.full_quality, g.downloads, g.status, g.submitted_at, g.storage_config_id, g.created_by, g.created_at, g.updated_at, g.last_upload_at, g.link_token, g.allow_maybe, g.pin, g.deleted_at, g.submitted_device_id, g.submission_seen_at,
+SELECT g.id, g.name, g.event_type, g.event_date, g.album_limit, g.expiry_days, g.first_shared_at, g.pin_enabled, g.watermark, g.full_quality, g.downloads, g.status, g.submitted_at, g.storage_config_id, g.created_by, g.created_at, g.updated_at, g.last_upload_at, g.link_token, g.allow_maybe, g.pin, g.deleted_at, g.submitted_device_id, g.submission_seen_at, g.photos_removed_at,
     (SELECT count(*) FROM photos p WHERE p.gallery_id = g.id)::bigint AS photos,
     (SELECT count(*) FROM picks k WHERE k.gallery_id = g.id AND k.status = 'picked')::bigint AS picks
 FROM galleries g
@@ -301,6 +306,7 @@ func (q *Queries) ListGalleries(ctx context.Context) ([]ListGalleriesRow, error)
 			&i.Gallery.DeletedAt,
 			&i.Gallery.SubmittedDeviceID,
 			&i.Gallery.SubmissionSeenAt,
+			&i.Gallery.PhotosRemovedAt,
 			&i.Photos,
 			&i.Picks,
 		); err != nil {
@@ -328,7 +334,7 @@ func (q *Queries) LockGalleries(ctx context.Context) error {
 const markGalleryDeleted = `-- name: MarkGalleryDeleted :one
 UPDATE galleries SET deleted_at = now(), updated_at = now()
 WHERE id = $1 AND deleted_at IS NULL
-RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at
+RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at, photos_removed_at
 `
 
 // Hides a gallery until the delete job removes it.
@@ -360,8 +366,73 @@ func (q *Queries) MarkGalleryDeleted(ctx context.Context, id pgtype.UUID) (Galle
 		&i.DeletedAt,
 		&i.SubmittedDeviceID,
 		&i.SubmissionSeenAt,
+		&i.PhotosRemovedAt,
 	)
 	return i, err
+}
+
+const markPhotosRemoved = `-- name: MarkPhotosRemoved :exec
+UPDATE galleries SET photos_removed_at = $1::timestamptz
+WHERE id = $2 AND photos_removed_at IS NULL
+`
+
+type MarkPhotosRemovedParams struct {
+	RemovedAt pgtype.Timestamptz
+	ID        pgtype.UUID
+}
+
+// Last step of a cleanup, once the gallery's files are gone from the bucket.
+func (q *Queries) MarkPhotosRemoved(ctx context.Context, arg MarkPhotosRemovedParams) error {
+	_, err := q.db.Exec(ctx, markPhotosRemoved, arg.RemovedAt, arg.ID)
+	return err
+}
+
+const photosDue = `-- name: PhotosDue :many
+SELECT id, storage_config_id
+FROM galleries
+WHERE photos_removed_at IS NULL AND deleted_at IS NULL
+    AND (
+        submitted_at + interval '7 days' <= $1::timestamptz
+        OR first_shared_at + make_interval(days => expiry_days + 14) <= $1::timestamptz
+    )
+    AND (last_upload_at IS NULL OR last_upload_at <= $2::timestamptz)
+ORDER BY id
+`
+
+type PhotosDueParams struct {
+	Now           pgtype.Timestamptz
+	UploadsBefore pgtype.Timestamptz
+}
+
+type PhotosDueRow struct {
+	ID              pgtype.UUID
+	StorageConfigID pgtype.UUID
+}
+
+// Galleries whose photos are due for removal at @now and not yet removed:
+// 7 days after the family submitted, or 14 days after the link expired,
+// whichever comes first. A reopen clears submitted_at and an extend moves
+// the expiry, so both push removal out. A closed gallery keeps its
+// submitted_at and its expiry, so the same rules apply. Galleries with an
+// upload going on (links signed after @uploads_before) wait a day.
+func (q *Queries) PhotosDue(ctx context.Context, arg PhotosDueParams) ([]PhotosDueRow, error) {
+	rows, err := q.db.Query(ctx, photosDue, arg.Now, arg.UploadsBefore)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PhotosDueRow
+	for rows.Next() {
+		var i PhotosDueRow
+		if err := rows.Scan(&i.ID, &i.StorageConfigID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const removeDeletedGallery = `-- name: RemoveDeletedGallery :exec
@@ -382,7 +453,7 @@ SET status = 'shared',
     expiry_days = greatest(expiry_days, ceil(extract(epoch FROM now() - first_shared_at) / 86400)::integer) + 3,
     updated_at = now()
 WHERE id = $1 AND status = 'submitted' AND deleted_at IS NULL
-RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at
+RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at, photos_removed_at
 `
 
 // The family can change a submitted selection again. Picks are kept, and
@@ -415,6 +486,7 @@ func (q *Queries) ReopenGallery(ctx context.Context, id pgtype.UUID) (Gallery, e
 		&i.DeletedAt,
 		&i.SubmittedDeviceID,
 		&i.SubmissionSeenAt,
+		&i.PhotosRemovedAt,
 	)
 	return i, err
 }
@@ -437,7 +509,7 @@ SET status = CASE WHEN status = 'draft' THEN 'shared' ELSE status END,
     first_shared_at = coalesce(first_shared_at, now()),
     updated_at = now()
 WHERE id = $1 AND status <> 'closed' AND deleted_at IS NULL
-RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at
+RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at, photos_removed_at
 `
 
 // The first share starts the link's expiry clock and moves a draft to
@@ -470,6 +542,7 @@ func (q *Queries) ShareGallery(ctx context.Context, id pgtype.UUID) (Gallery, er
 		&i.DeletedAt,
 		&i.SubmittedDeviceID,
 		&i.SubmissionSeenAt,
+		&i.PhotosRemovedAt,
 	)
 	return i, err
 }
@@ -480,7 +553,7 @@ SET album_limit = $1, allow_maybe = $2, expiry_days = $3,
     pin_enabled = $4, pin = $5, watermark = $6,
     full_quality = $7, downloads = $8, updated_at = now()
 WHERE id = $9 AND status <> 'closed' AND deleted_at IS NULL
-RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at
+RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at, photos_removed_at
 `
 
 type UpdateGallerySettingsParams struct {
@@ -533,6 +606,7 @@ func (q *Queries) UpdateGallerySettings(ctx context.Context, arg UpdateGallerySe
 		&i.DeletedAt,
 		&i.SubmittedDeviceID,
 		&i.SubmissionSeenAt,
+		&i.PhotosRemovedAt,
 	)
 	return i, err
 }

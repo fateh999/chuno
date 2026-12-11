@@ -227,8 +227,11 @@ func (q *Queries) RetireStorageConfigs(ctx context.Context) error {
 
 const storageUsage = `-- name: StorageUsage :one
 SELECT
-    (SELECT coalesce(sum(bytes_400 + bytes_1600 + coalesce(bytes_3000, 0)), 0) FROM photos)::bigint AS bytes,
-    (SELECT count(*) FROM photos)::bigint AS photos,
+    (SELECT coalesce(sum(p.bytes_400 + p.bytes_1600 + coalesce(p.bytes_3000, 0)), 0)
+        FROM photos p JOIN galleries g ON g.id = p.gallery_id
+        WHERE g.photos_removed_at IS NULL)::bigint AS bytes,
+    (SELECT count(*) FROM photos p JOIN galleries g ON g.id = p.gallery_id
+        WHERE g.photos_removed_at IS NULL)::bigint AS photos,
     (SELECT count(*) FROM galleries WHERE status <> 'closed' AND deleted_at IS NULL)::bigint AS galleries
 `
 
@@ -238,7 +241,9 @@ type StorageUsageRow struct {
 	Galleries int64
 }
 
-// Usage on the Storage card, from our own records: every copy of every photo.
+// Usage on the Storage card, from our own records: every copy of every photo
+// still in the bucket. Photos removed by the cleanup (#29) keep their rows
+// for the selection, but no longer count.
 func (q *Queries) StorageUsage(ctx context.Context) (StorageUsageRow, error) {
 	row := q.db.QueryRow(ctx, storageUsage)
 	var i StorageUsageRow

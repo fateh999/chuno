@@ -96,3 +96,25 @@ RETURNING *;
 UPDATE galleries SET submission_seen_at = now()
 WHERE id = $1 AND status = 'submitted'
     AND (submission_seen_at IS NULL OR submission_seen_at < submitted_at);
+
+-- name: PhotosDue :many
+-- Galleries whose photos are due for removal at @now and not yet removed:
+-- 7 days after the family submitted, or 14 days after the link expired,
+-- whichever comes first. A reopen clears submitted_at and an extend moves
+-- the expiry, so both push removal out. A closed gallery keeps its
+-- submitted_at and its expiry, so the same rules apply. Galleries with an
+-- upload going on (links signed after @uploads_before) wait a day.
+SELECT id, storage_config_id
+FROM galleries
+WHERE photos_removed_at IS NULL AND deleted_at IS NULL
+    AND (
+        submitted_at + interval '7 days' <= sqlc.arg(now)::timestamptz
+        OR first_shared_at + make_interval(days => expiry_days + 14) <= sqlc.arg(now)::timestamptz
+    )
+    AND (last_upload_at IS NULL OR last_upload_at <= @uploads_before::timestamptz)
+ORDER BY id;
+
+-- name: MarkPhotosRemoved :exec
+-- Last step of a cleanup, once the gallery's files are gone from the bucket.
+UPDATE galleries SET photos_removed_at = @removed_at::timestamptz
+WHERE id = @id AND photos_removed_at IS NULL;

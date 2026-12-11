@@ -13,6 +13,7 @@ import (
 
 	"github.com/fateh999/chuno/internal/auth"
 	"github.com/fateh999/chuno/internal/jobs"
+	"github.com/fateh999/chuno/internal/storage"
 )
 
 // send is a request with any method.
@@ -190,44 +191,7 @@ func TestDeleteGalleryFromBucket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// upload puts two photos' copies in the bucket and registers them.
-	upload := func(galleryID string) []string {
-		links := a.uploadLinks(owner, galleryID, linkBody(2, []int{400, 1600}, 20))
-		var keys []string
-		var regs []photoRegistration
-		for _, l := range links {
-			for _, size := range []int{400, 1600} {
-				req, _ := http.NewRequestWithContext(a.ctx, http.MethodPut, l.URLs[size], bytes.NewReader([]byte("x")))
-				req.Header.Set("Content-Type", "image/webp")
-				res, err := http.DefaultClient.Do(req)
-				if err != nil || res.StatusCode != http.StatusOK {
-					t.Fatalf("PUT = %v %v", res, err)
-				}
-				_ = res.Body.Close()
-				keys = append(keys, photoKey(galleryID, l.ID, size, "webp"))
-			}
-			regs = append(regs, reg(l.ID, "Haldi", l.ID+".jpg"))
-		}
-		if rec := a.post("/api/galleries/"+galleryID+"/photos", registerBody(true, regs...), owner); rec.Code != http.StatusOK {
-			t.Fatalf("register = %d %s", rec.Code, rec.Body.String())
-		}
-		return keys
-	}
-	status := func(key string) int {
-		link, err := b.PresignGet(a.ctx, key, time.Now())
-		if err != nil {
-			t.Fatal(err)
-		}
-		res, err := http.Get(link) //nolint:gosec,noctx // test link
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, _ = io.Copy(io.Discard, res.Body)
-		_ = res.Body.Close()
-		return res.StatusCode
-	}
-
-	gone, kept := upload(g.ID), upload(other.ID)
+	gone, kept := a.uploadCopies(owner, g.ID), a.uploadCopies(owner, other.ID)
 	if rec := a.send(http.MethodDelete, "/api/galleries/"+g.ID, "", owner); rec.Code != http.StatusNoContent {
 		t.Fatalf("delete = %d", rec.Code)
 	}
@@ -238,12 +202,12 @@ func TestDeleteGalleryFromBucket(t *testing.T) {
 	q.RunDue(a.ctx)
 
 	for _, k := range gone {
-		if code := status(k); code != http.StatusNotFound {
+		if code := a.objectStatus(b, k); code != http.StatusNotFound {
 			t.Errorf("%s after delete = %d", k, code)
 		}
 	}
 	for _, k := range kept {
-		if code := status(k); code != http.StatusOK {
+		if code := a.objectStatus(b, k); code != http.StatusOK {
 			t.Errorf("other gallery's %s = %d", k, code)
 		}
 	}
@@ -264,10 +228,53 @@ func TestDeleteGalleryFromBucket(t *testing.T) {
 		t.Errorf("%d jobs left after the sweep", left)
 	}
 	for _, k := range kept {
-		if code := status(k); code != http.StatusOK {
+		if code := a.objectStatus(b, k); code != http.StatusOK {
 			t.Errorf("other gallery's %s after sweep = %d", k, code)
 		}
 	}
+}
+
+// uploadCopies puts two photos' copies in the gallery's bucket, as the
+// upload page would, registers them in "Haldi" and returns their keys.
+func (a *authTest) uploadCopies(owner *http.Cookie, galleryID string) []string {
+	a.t.Helper()
+	links := a.uploadLinks(owner, galleryID, linkBody(2, []int{400, 1600}, 20))
+	var keys []string
+	var regs []photoRegistration
+	for _, l := range links {
+		for _, size := range []int{400, 1600} {
+			req, _ := http.NewRequestWithContext(a.ctx, http.MethodPut, l.URLs[size], bytes.NewReader([]byte("x")))
+			req.Header.Set("Content-Type", "image/webp")
+			res, err := http.DefaultClient.Do(req)
+			if err != nil || res.StatusCode != http.StatusOK {
+				a.t.Fatalf("PUT = %v %v", res, err)
+			}
+			_ = res.Body.Close()
+			keys = append(keys, photoKey(galleryID, l.ID, size, "webp"))
+		}
+		regs = append(regs, reg(l.ID, "Haldi", l.ID+".jpg"))
+	}
+	if rec := a.post("/api/galleries/"+galleryID+"/photos", registerBody(true, regs...), owner); rec.Code != http.StatusOK {
+		a.t.Fatalf("register = %d %s", rec.Code, rec.Body.String())
+	}
+	return keys
+}
+
+// objectStatus is the HTTP status of a signed GET of key in b: 200 while
+// the file is there, 404 once it is gone.
+func (a *authTest) objectStatus(b *storage.Bucket, key string) int {
+	a.t.Helper()
+	link, err := b.PresignGet(a.ctx, key, time.Now())
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	res, err := http.Get(link) //nolint:gosec,noctx // test link
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, res.Body)
+	_ = res.Body.Close()
+	return res.StatusCode
 }
 
 // a8 is a short random name, so test runs don't share bucket folders.

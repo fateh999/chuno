@@ -44,6 +44,7 @@ type Gallery struct {
 	DeletedAt         pgtype.Timestamptz
 	SubmittedDeviceID pgtype.UUID
 	SubmissionSeenAt  pgtype.Timestamptz
+	PhotosRemovedAt   pgtype.Timestamptz
 }
 
 type GalleryFunction struct {
