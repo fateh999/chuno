@@ -69,6 +69,11 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, queue *jobs.Qu
 	newClientAPI(galleries).routes(r)
 	br.routes(r)
 	br.watermarkRoutes(r)
+	up := newUpdatesAPI(a)
+	if queue != nil {
+		up.jobs(queue)
+	}
+	up.routes(r)
 
 	app := spa(webApp)
 	// Invite, reset and client links carry their token in the page path: keep

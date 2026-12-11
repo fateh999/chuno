@@ -32,10 +32,13 @@ const (
 	// client-link settings. They speak for the studio on every client link,
 	// so only the owner may.
 	PermBrandingManage Permission = "branding.manage"
+	// PermUpdatesView: see the "new version" banner and close it. Only the
+	// owner runs the server, so only the owner is told about updates.
+	PermUpdatesView Permission = "updates.view"
 )
 
 var rolePermissions = map[string][]Permission{
-	RoleOwner:    {PermGalleriesManage, PermExportsRead, PermPhotosUpload, PermTeamManage, PermStorageManage, PermBrandingManage},
+	RoleOwner:    {PermGalleriesManage, PermExportsRead, PermPhotosUpload, PermTeamManage, PermStorageManage, PermBrandingManage, PermUpdatesView},
 	RoleEditor:   {PermGalleriesManage, PermExportsRead, PermPhotosUpload},
 	RoleUploader: {PermPhotosUpload},
 }

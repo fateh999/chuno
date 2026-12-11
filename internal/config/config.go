@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/fateh999/chuno/internal/storage"
+	"github.com/fateh999/chuno/internal/updates"
 )
 
 // Config holds every install-wide setting. See .env.example for each one.
@@ -33,6 +34,11 @@ type Config struct {
 
 	TrustedProxy bool
 	SiteNotice   string
+
+	// ReleasesAPI is where the update check asks for the latest release:
+	// GitHub's API, unless DEV_RELEASES_API points it at a fake one for
+	// development and demos. Not an install setting.
+	ReleasesAPI string
 }
 
 // S3Config is photo storage set at install. It is empty when storage will be
@@ -74,6 +80,8 @@ func Load(getenv func(string) string) (*Config, error) {
 
 		TrustedProxy: p.boolean("TRUSTED_PROXY", false),
 		SiteNotice:   p.get("SITE_NOTICE"),
+
+		ReleasesAPI: p.address("DEV_RELEASES_API", updates.DefaultAPI),
 	}
 	if p.err != nil {
 		return nil, p.err
@@ -119,6 +127,20 @@ func (p *parser) baseURL(name string) *url.URL {
 	}
 	u.Path = ""
 	return u
+}
+
+// address reads an optional http or https address with no query, or def.
+func (p *parser) address(name, def string) string {
+	v := p.get(name)
+	if v == "" {
+		return def
+	}
+	u, err := url.Parse(v)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
+		p.fail("%s must be a full http or https address with no query, got %q", name, v)
+		return def
+	}
+	return strings.TrimRight(v, "/")
 }
 
 func (p *parser) databaseURL(name string) string {
