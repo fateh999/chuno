@@ -71,3 +71,31 @@ SELECT p.function_id, count(*)::bigint AS seen
 FROM picks k JOIN photos p ON p.id = k.photo_id
 WHERE k.gallery_id = $1 AND k.status <> 'unseen'
 GROUP BY p.function_id;
+
+-- name: LockGalleryPicks :exec
+-- Saves to one gallery's selection run one at a time, so two phones can't
+-- both take the album's last place. Not FOR UPDATE: that would also block
+-- adding photos to the gallery.
+SELECT id FROM galleries WHERE id = $1 FOR NO KEY UPDATE;
+
+-- name: PickOf :one
+-- A photo's saved status and when the phone that set it made the change.
+SELECT status, set_at FROM picks WHERE photo_id = @photo_id AND gallery_id = @gallery_id;
+
+-- name: TouchClientDevice :exec
+UPDATE client_devices SET last_seen_at = now() WHERE gallery_id = $1 AND device_id = $2;
+
+-- name: CountPickingPhones :one
+-- Phones picking now: ones that started selecting and were heard from in
+-- the last minute (open phones check in every few seconds).
+SELECT count(*) FROM client_devices
+WHERE gallery_id = $1 AND started_at IS NOT NULL AND last_seen_at > now() - interval '1 minute';
+
+-- name: PicksChangedSince :many
+-- Picks saved after a time. The caller asks with some overlap: a save that
+-- began before the phone last asked can finish after it.
+SELECT photo_id, status FROM picks
+WHERE gallery_id = @gallery_id AND updated_at > @since;
+
+-- name: DatabaseNow :one
+SELECT now()::timestamptz AS now;

@@ -143,7 +143,35 @@ type picksResponse struct {
 	Picks int64 `json:"picks"`
 	// Seen is how many photos of each function were swiped, by function id.
 	Seen map[string]int64 `json:"seen"`
+	// Phones is how many phones are picking now, this one included.
+	Phones int64 `json:"phones"`
+	// AlbumLimit is the gallery's limit now: the photographer can change it
+	// while the family picks.
+	AlbumLimit int32 `json:"albumLimit"`
+	// Refused lists photos not picked because the album was full. Their
+	// saved status is unchanged.
+	Refused []string `json:"refused,omitempty"`
 }
+
+// pickState is one photo's status in the selection.
+type pickState struct {
+	PhotoID string `json:"photoId"`
+	Status  string `json:"status"`
+}
+
+// syncResponse is what changed in the selection since the phone last asked.
+type syncResponse struct {
+	picksResponse
+	// Changes are photos whose status was saved since the cursor asked
+	// with, by any phone. Empty on the first ask.
+	Changes []pickState `json:"changes"`
+	// Cursor goes back with the next ask.
+	Cursor string `json:"cursor"`
+}
+
+// syncOverlap re-sends changes saved just before the cursor: a save that
+// began before the phone asked can finish after it.
+const syncOverlap = 30 * time.Second
 
 // check returns why the changes can't be saved, or "".
 func (req *picksRequest) check(allowMaybe bool) string {
@@ -184,6 +212,16 @@ func (c *clientAPI) savePicks(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, apiError{Error: msg})
 			return nil, errHandled
 		}
+		// One save at a time per gallery, so the album limit holds when two
+		// phones pick its last place at once.
+		if err := q.LockGalleryPicks(r.Context(), row.ID); err != nil {
+			return nil, err
+		}
+		picked, err := q.CountPicks(r.Context(), row.ID)
+		if err != nil {
+			return nil, err
+		}
+		var refused []string
 		for _, ch := range req.Changes {
 			photo, _ := uuidOf(ch.PhotoID)
 			// A phone's clock can run ahead: never date a change later than now.
@@ -191,10 +229,27 @@ func (c *clientAPI) savePicks(w http.ResponseWriter, r *http.Request) {
 			if ch.At != nil && ch.At.Before(now) {
 				at = *ch.At
 			}
-			if _, err := q.SetPick(r.Context(), dbgen.SetPickParams{
-				Status: ch.Status, SetAt: pgtype.Timestamptz{Time: at, Valid: true}, DeviceID: device, PhotoID: photo, GalleryID: row.ID,
-			}); err != nil {
+			saved, err := q.PickOf(r.Context(), dbgen.PickOfParams{PhotoID: photo, GalleryID: row.ID})
+			switch {
+			case errors.Is(err, pgx.ErrNoRows):
+				saved.Status = pickUnseen
+			case err != nil:
 				return nil, err
+			case saved.SetAt.Time.After(at):
+				continue // A newer change is saved: this one loses anyway.
+			}
+			if ch.Status == pickPicked && saved.Status != pickPicked && picked >= int64(row.AlbumLimit) {
+				refused = append(refused, ch.PhotoID)
+				continue
+			}
+			n, err := q.SetPick(r.Context(), dbgen.SetPickParams{
+				Status: ch.Status, SetAt: pgtype.Timestamptz{Time: at, Valid: true}, DeviceID: device, PhotoID: photo, GalleryID: row.ID,
+			})
+			if err != nil {
+				return nil, err
+			}
+			if n > 0 {
+				picked += pickCount(ch.Status) - pickCount(saved.Status)
 			}
 			if ch.Status != pickUnseen {
 				if err := q.AddPhotoView(r.Context(), dbgen.AddPhotoViewParams{DeviceID: device, PhotoID: photo, GalleryID: row.ID}); err != nil {
@@ -202,12 +257,67 @@ func (c *clientAPI) savePicks(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		if s := min(max(req.Seconds, 0), maxActiveSeconds); s > 0 {
-			if err := q.AddActiveSeconds(r.Context(), dbgen.AddActiveSecondsParams{Seconds: int32(s), GalleryID: row.ID, DeviceID: device}); err != nil { //nolint:gosec // G115: capped above
+		// Also marks the phone as picking now, with or without seconds.
+		s := min(max(req.Seconds, 0), maxActiveSeconds)
+		if err := q.AddActiveSeconds(r.Context(), dbgen.AddActiveSecondsParams{Seconds: int32(s), GalleryID: row.ID, DeviceID: device}); err != nil { //nolint:gosec // G115: capped above
+			return nil, err
+		}
+		resp, err := selection(r.Context(), q, row.ID)
+		resp.Refused, resp.AlbumLimit = refused, row.AlbumLimit
+		return resp, err
+	})
+}
+
+// pickCount is how a status counts towards the album.
+func pickCount(status string) int64 {
+	if status == pickPicked {
+		return 1
+	}
+	return 0
+}
+
+// GET /api/client/{token}/picks?device=<id>&since=<cursor>: the selection,
+// and which photos other phones changed since the phone last asked. Open
+// phones ask every few seconds; asking marks the phone as picking now.
+func (c *clientAPI) syncPicks(w http.ResponseWriter, r *http.Request) {
+	device, ok := deviceOf(w, clientRequest{DeviceID: r.URL.Query().Get("device")})
+	if !ok {
+		return
+	}
+	var since time.Time
+	if v := r.URL.Query().Get("since"); v != "" {
+		t, err := time.Parse(time.RFC3339Nano, v)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, apiError{Error: msgBadPick})
+			return
+		}
+		since = t
+	}
+	c.openGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, _ time.Time) (any, error) {
+		if err := q.TouchClientDevice(r.Context(), dbgen.TouchClientDeviceParams{GalleryID: row.ID, DeviceID: device}); err != nil {
+			return nil, err
+		}
+		// The cursor is the database's time, like updated_at: this
+		// machine's clock may differ.
+		cursor, err := q.DatabaseNow(r.Context())
+		if err != nil {
+			return nil, err
+		}
+		resp := syncResponse{Changes: []pickState{}, Cursor: cursor.Time.UTC().Format(time.RFC3339Nano)}
+		if !since.IsZero() {
+			rows, err := q.PicksChangedSince(r.Context(), dbgen.PicksChangedSinceParams{
+				GalleryID: row.ID, Since: pgtype.Timestamptz{Time: since.Add(-syncOverlap), Valid: true},
+			})
+			if err != nil {
 				return nil, err
 			}
+			for _, k := range rows {
+				resp.Changes = append(resp.Changes, pickState{PhotoID: k.PhotoID.String(), Status: k.Status})
+			}
 		}
-		return selection(r.Context(), q, row.ID)
+		resp.picksResponse, err = selection(r.Context(), q, row.ID)
+		resp.AlbumLimit = row.AlbumLimit
+		return resp, err
 	})
 }
 
@@ -216,6 +326,9 @@ func selection(ctx context.Context, q *dbgen.Queries, gallery pgtype.UUID) (pick
 	resp := picksResponse{Seen: map[string]int64{}}
 	var err error
 	if resp.Picks, err = q.CountPicks(ctx, gallery); err != nil {
+		return resp, err
+	}
+	if resp.Phones, err = q.CountPickingPhones(ctx, gallery); err != nil {
 		return resp, err
 	}
 	seen, err := q.FunctionsSeen(ctx, gallery)
