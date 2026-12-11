@@ -273,3 +273,100 @@ func TestRunWakes(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestNextDaily(t *testing.T) {
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip("no time zone data:", err)
+	}
+	at := func(s string) time.Time {
+		v, err := time.ParseInLocation("2006-01-02 15:04", s, ny)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	for _, c := range []struct{ now, want string }{
+		{"2026-12-11 01:59", "2026-12-11 02:00"},
+		{"2026-12-11 02:00", "2026-12-12 02:00"}, // just ran: tomorrow
+		{"2026-12-11 14:30", "2026-12-12 02:00"},
+		{"2026-12-31 23:00", "2027-01-01 02:00"},
+		// 2 AM doesn't exist on 14 March 2027: clocks jump from 2:00 to 3:00.
+		{"2027-03-13 12:00", "2027-03-14 03:00"},
+		// 7 November 2027 has 25 hours; 2 AM comes once.
+		{"2027-11-06 12:00", "2027-11-07 02:00"},
+	} {
+		if got := NextDaily(at(c.now), 2, 0); !got.Equal(at(c.want)) {
+			t.Errorf("NextDaily(%s) = %v, want %s", c.now, got, c.want)
+		}
+	}
+}
+
+func TestDaily(t *testing.T) {
+	f := newFixture(t)
+	f.now = time.Date(2026, 12, 11, 15, 4, 5, 0, time.Local)
+	var runs atomic.Int32
+	var fail atomic.Bool
+	start := func() *Queue {
+		q := f.queue()
+		q.Backoff = func(int) time.Duration { return time.Minute }
+		q.Daily("backup", 2, 0, func(context.Context, Job) error {
+			runs.Add(1)
+			if fail.Load() {
+				return errors.New("bucket unreachable")
+			}
+			return nil
+		})
+		if err := q.schedule(f.ctx); err != nil {
+			t.Fatal(err)
+		}
+		return q
+	}
+	runAt := func() time.Time {
+		t.Helper()
+		rows := f.jobs()
+		if len(rows) != 1 {
+			t.Fatalf("%d rows, want 1", len(rows))
+		}
+		return rows[0].RunAt.Time
+	}
+	tomorrow2AM := time.Date(2026, 12, 12, 2, 0, 0, 0, time.Local)
+
+	// Not right away: at the next 2 AM.
+	q := start()
+	q.RunDue(f.ctx)
+	if runs.Load() != 0 || !runAt().Equal(tomorrow2AM) {
+		t.Fatalf("first run: %d runs, at %v", runs.Load(), runAt())
+	}
+	// A restart keeps the time.
+	f.now = f.now.Add(time.Hour)
+	q = start()
+	if !runAt().Equal(tomorrow2AM) {
+		t.Fatalf("after restart at %v", runAt())
+	}
+
+	// At 2 AM (a little late, as the queue polls) it runs, then waits for the next 2 AM.
+	f.now = tomorrow2AM.Add(3 * time.Second)
+	q.RunDue(f.ctx)
+	if runs.Load() != 1 || !runAt().Equal(tomorrow2AM.AddDate(0, 0, 1)) {
+		t.Fatalf("after 2 AM: %d runs, next at %v", runs.Load(), runAt())
+	}
+
+	// A failure retries after the backoff, not tomorrow.
+	fail.Store(true)
+	f.now = tomorrow2AM.AddDate(0, 0, 1)
+	q.RunDue(f.ctx)
+	if want := f.now.Add(time.Minute); runs.Load() != 2 || !runAt().Equal(want) {
+		t.Fatalf("after a failure: %d runs, retry at %v, want %v", runs.Load(), runAt(), want)
+	}
+	// After its last attempt it waits for the next 2 AM, with attempts reset.
+	for range 20 {
+		f.now = f.now.Add(time.Minute)
+		q.RunDue(f.ctx)
+	}
+	rows := f.jobs()
+	if runs.Load() != 11 || rows[0].Attempts != 0 || rows[0].FailedAt.Valid ||
+		!rows[0].RunAt.Time.Equal(tomorrow2AM.AddDate(0, 0, 2)) {
+		t.Fatalf("after giving up: %d runs, %+v", runs.Load(), rows[0])
+	}
+}
