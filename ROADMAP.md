@@ -59,7 +59,7 @@ Self-hosted photo selection for wedding photographers. Go + Postgres + S3-compat
 
 - [x] **#26 Nightly backups.** JSON backups to the bucket, keep 14. _(after #14)_
 - [ ] **#27 Restore.** In-app restore, restore on fresh install. _(after #26)_
-- [ ] **#28 Update notice.** Daily release check, owner banner, how-to. _(after #14)_
+- [x] **#28 Update notice.** Daily release check, owner banner, how-to. _(after #14)_
 - [ ] **#29 Automatic photo cleanup.** Retention job. _(after #14, #21)_
 
 ## M8 · Launch

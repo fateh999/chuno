@@ -8,6 +8,7 @@ export type Permission =
   | 'team.manage'
   | 'storage.manage'
   | 'branding.manage'
+  | 'updates.view'
 
 export type Role = 'owner' | 'editor' | 'uploader'
 
