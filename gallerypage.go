@@ -72,7 +72,8 @@ type gallerySubmission struct {
 	// Seconds is the time every phone spent picking.
 	Seconds int64 `json:"seconds"`
 	// Latest are the newest picks' thumbnails. Empty when the gallery's
-	// storage can't be used.
+	// storage can't be used. Once the photos are removed they carry the
+	// filenames only, with no URL.
 	Latest []thumbnail `json:"latest"`
 }
 
@@ -145,6 +146,13 @@ func (g *galleriesAPI) submission(r *http.Request, q *dbgen.Queries, row dbgen.G
 		return nil, err
 	}
 	s := &gallerySubmission{Seconds: st.Seconds, Latest: []thumbnail{}}
+	if photosRemoved(row) {
+		rows, err := q.LatestPicks(r.Context(), dbgen.LatestPicksParams{GalleryID: row.ID, Count: latestPicks})
+		for _, p := range rows {
+			s.Latest = append(s.Latest, thumbnail{ID: p.ID.String(), Filename: p.Filename})
+		}
+		return s, err
+	}
 	sc, err := q.GetStorageConfig(r.Context(), row.StorageConfigID)
 	if err != nil {
 		return nil, err
@@ -193,6 +201,11 @@ func (g *galleriesAPI) change(w http.ResponseWriter, r *http.Request, fn func(q 
 		}
 		if row.Status == statusClosed {
 			return errConflict(msgGalleryClosed)
+		}
+		// Sharing, extending or reopening would send the family to a
+		// gallery with nothing to show.
+		if photosRemoved(row) {
+			return errConflict(msgPhotosRemoved)
 		}
 		if row, err = fn(q, row); err != nil {
 			return err
@@ -299,6 +312,9 @@ func (g *galleriesAPI) photos(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		if photosRemoved(row) {
+			return errConflict(msgPhotosRemoved)
+		}
 		if sc, err = q.GetStorageConfig(r.Context(), row.StorageConfigID); err != nil {
 			return err
 		}
@@ -308,6 +324,9 @@ func (g *galleriesAPI) photos(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		writeJSON(w, http.StatusNotFound, apiError{Error: msgNotFound})
+		return
+	case errors.As(err, new(errConflict)):
+		writeJSON(w, http.StatusConflict, apiError{Error: err.Error()})
 		return
 	case err != nil:
 		g.serverError(w, r, err)

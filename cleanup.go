@@ -23,6 +23,18 @@ const (
 	removePhotosHour = 3
 )
 
+// Messages for a gallery whose photos were removed: the team's, and the
+// family's.
+const (
+	msgPhotosRemoved       = "This gallery's photos were removed. Selections and the CSV are kept."
+	msgUploadRemoved       = "This gallery's photos were removed, so photos can't be added. Make a new gallery instead."
+	msgClientPhotosRemoved = "These photos were removed. Your picks are saved with the studio."
+)
+
+// photosRemoved reports whether row's photos were removed by the cleanup.
+// Nothing signs links to its files after that.
+func photosRemoved(row dbgen.Gallery) bool { return row.PhotosRemovedAt.Valid }
+
 // cleanupJobs registers the daily cleanup on q. It reads the time from q's
 // clock, so tests can move it.
 func (g *galleriesAPI) cleanupJobs(q *jobs.Queue) {
