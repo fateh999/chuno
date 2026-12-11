@@ -63,10 +63,9 @@ export function Setup() {
           </Button>
         </form>
         {backups && (
-          // Restoring arrives with backups (#27).
-          <button type="button" className="auth-link" disabled title="Coming soon">
+          <a className="auth-link" href="/setup/restore">
             Moving or recovering? Restore from a backup
-          </button>
+          </a>
         )}
         <div className="auth-note">
           <span className="auth-note-title">Next, from your dashboard</span>

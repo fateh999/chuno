@@ -27,6 +27,25 @@ export interface BackupFile {
   bytes: number
 }
 
+/** What POST /api/setup/backups returns. */
+export interface SetupBackups {
+  /** The bucket's name; '' for the install's own storage. */
+  bucket: string
+  /** Newest first. */
+  backups: BackupFile[]
+  /** What the newest backup holds; null if it couldn't be read. */
+  latest: { studioName: string; galleries: number; members: number } | null
+}
+
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`
+
+/** "Friend Studios · 4 galleries · 3 team members" */
+export function backupSummary(s: NonNullable<SetupBackups['latest']>): string {
+  return [s.studioName, plural(s.galleries, 'gallery', 'galleries'), plural(s.members, 'team member', 'team members')]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 const time = (d: Date) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
 /** "Today, 2:00 AM", "Yesterday, 2:00 AM" or "9 Dec, 2:00 AM". */

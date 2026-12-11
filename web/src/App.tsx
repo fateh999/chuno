@@ -18,6 +18,7 @@ import { Reset } from './screens/Reset'
 import { Restore } from './screens/Restore'
 import { Settings } from './screens/Settings'
 import { Setup } from './screens/Setup'
+import { SetupRestore } from './screens/SetupRestore'
 import { TeamPage } from './screens/Team'
 
 // Only in `vite dev`: production builds drop this import entirely.
@@ -35,6 +36,7 @@ function Page({ path, session }: { path: string; session: Session }) {
   if (client) return <ClientLink token={client[1]} page={client[2] as 'pick' | 'review' | undefined} />
   if (path.startsWith('/join/')) return <Join token={path.slice('/join/'.length)} />
   if (path.startsWith('/reset/')) return <Reset token={path.slice('/reset/'.length)} />
+  if (path === '/setup/restore') return <SetupRestore />
   if (path === '/setup') return <Setup />
   if (path === '/recover') return <Recover />
   if (path === '/login' || !session.user) return <Login />

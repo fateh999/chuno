@@ -121,7 +121,7 @@ export function redirectFor(path: string, session: Session, setupEnabled: boolea
   // Invite, reset and client links work signed in or out.
   if (path.startsWith('/join/') || path.startsWith('/reset/') || path.startsWith('/s/')) return null
   if (session.user) {
-    if (path === '/login' || path === '/setup' || path === '/recover') return '/'
+    if (path === '/login' || path === '/setup' || path === '/setup/restore' || path === '/recover') return '/'
     if ((path === '/team' || path.startsWith('/team/')) && !can(session, 'team.manage')) return '/'
     if (path === '/galleries/new' && !can(session, 'galleries.manage')) return '/'
     if (path === '/settings' || path.startsWith('/settings/')) {
@@ -141,7 +141,7 @@ export function redirectFor(path: string, session: Session, setupEnabled: boolea
     }
     return null
   }
-  if (path === '/setup') return setupOpen ? null : '/login'
+  if (path === '/setup' || path === '/setup/restore') return setupOpen ? null : '/login'
   if (path === '/login') return setupOpen ? '/setup' : null
   // Owner recovery needs an owner, and the setup code feature.
   if (path === '/recover') return setupOpen ? '/setup' : setupEnabled ? null : '/login'

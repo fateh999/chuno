@@ -81,15 +81,15 @@ describe('Setup', () => {
     expect(go).not.toHaveBeenCalled()
   })
 
-  it('has a disabled Restore from a backup link', () => {
+  it('links to Restore from a backup', () => {
     render(<App config={FALLBACK_CONFIG} session={fresh} path="/setup" />)
-    expect(screen.getByRole('button', { name: 'Moving or recovering? Restore from a backup' })).toBeDisabled()
+    expect(screen.getByRole('link', { name: 'Moving or recovering? Restore from a backup' })).toHaveAttribute('href', '/setup/restore')
   })
 
   it('hides storage and restore when those features are off', () => {
     render(<App config={withFeatures({ storageSettingsEditable: false, backups: false })} session={fresh} path="/setup" />)
     expect(screen.queryByText('Check your storage')).toBeNull()
-    expect(screen.queryByRole('button', { name: /Restore from a backup/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Restore from a backup/ })).toBeNull()
   })
 
   it('is hidden when SETUP_CODE_ENABLED is off', () => {
