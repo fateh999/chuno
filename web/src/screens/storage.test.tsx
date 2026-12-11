@@ -62,7 +62,9 @@ const failing: StorageStatus = {
   connection: { ...own.connection!, failure: 'access_denied', failingSince: '2026-12-09T06:10:00Z', test: { write: false, read: true, delete: false } },
 }
 
-const open = () => render(<App config={FALLBACK_CONFIG} session={owner} path="/settings/storage" />)
+// The Backups card has its own tests (backups.test.tsx).
+const noBackups = { ...FALLBACK_CONFIG, features: { ...FALLBACK_CONFIG.features, backups: false } }
+const open = () => render(<App config={noBackups} session={owner} path="/settings/storage" />)
 
 describe('Storage', () => {
   it('asks to connect a bucket on first run', async () => {
