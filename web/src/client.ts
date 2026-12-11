@@ -1,0 +1,110 @@
+// The family's side of a client link (client.go): types, the API and the
+// phone's device ID.
+import { useEffect } from 'react'
+import { useConfig } from './config'
+import { requestJSON, type ApiResult } from './session'
+import { applyTheme } from './theme'
+
+export type ClientState = 'open' | 'pin' | 'expired' | 'closed'
+
+export interface ClientFunction {
+  id: string
+  name: string
+  photos: number
+  /** Photos the family has swiped. Always 0 until swiping (#18). */
+  seen: number
+}
+
+/** What POST /api/client/<token>/open and /pin return. */
+export interface ClientView {
+  state: ClientState
+  name: string
+  eventType: 'wedding' | 'engagement' | 'pre_wedding' | 'other'
+  albumLimit: number
+  /** null before the link is first shared. */
+  expiresAt: string | null
+  daysLeft: number | null
+  /** Picks over every phone. Missing before the PIN. Always 0 until swiping (#18). */
+  picks?: number
+  // Only when state is 'open':
+  watermark?: boolean
+  photos?: number
+  cover?: { url: string; width: number; height: number }
+  functions?: ClientFunction[]
+  /** This phone pressed Start selecting before: show Welcome back. */
+  returning?: boolean
+}
+
+const DEVICE_KEY = 'chuno.device'
+
+/**
+ * This phone's random ID, made once and kept, so the gallery page counts the
+ * phone once however often it opens the link.
+ */
+export function deviceId(storage: Storage = localStorage): string {
+  let id = ''
+  try {
+    id = storage.getItem(DEVICE_KEY) ?? ''
+  } catch {
+    // Private mode can refuse storage: the phone gets a new ID each visit.
+  }
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    id = crypto.randomUUID()
+    try {
+      storage.setItem(DEVICE_KEY, id)
+    } catch {
+      // As above.
+    }
+  }
+  return id
+}
+
+const api = (token: string, action: string) => `/api/client/${encodeURIComponent(token)}/${action}`
+
+export const openLink = (token: string): Promise<ApiResult<ClientView>> =>
+  requestJSON<ClientView>(api(token, 'open'), { deviceId: deviceId() })
+
+export const enterPin = (token: string, pin: string): Promise<ApiResult<ClientView>> =>
+  requestJSON<ClientView>(api(token, 'pin'), { deviceId: deviceId(), pin })
+
+/** Marks this phone as started, so it gets Welcome back next time. */
+export const startSelecting = (token: string): Promise<ApiResult<Partial<ClientView>>> =>
+  requestJSON(api(token, 'start'), { deviceId: deviceId() })
+
+/** A chat with the studio's WhatsApp number, or null when Branding has none. */
+export function studioChat(whatsapp: string): string | null {
+  const digits = whatsapp.replace(/\D/g, '')
+  return digits ? `https://wa.me/${digits}` : null
+}
+
+const EVENT_ALBUM: Record<ClientView['eventType'], string> = {
+  wedding: 'wedding album',
+  engagement: 'engagement album',
+  pre_wedding: 'pre-wedding album',
+  other: 'album',
+}
+
+export const albumOf = (v: Pick<ClientView, 'eventType'>) => EVENT_ALBUM[v.eventType] ?? 'album'
+
+const n = (x: number) => x.toLocaleString('en-IN')
+
+export const photosLabel = (x: number) => `${n(x)} ${x === 1 ? 'photo' : 'photos'}`
+
+export const daysLeftLabel = (days: number) => (days <= 1 ? 'Last day' : `${n(days)} days left`)
+
+/** "14 Dec", for when the link ended. */
+export const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+
+export { n as formatCount }
+
+/** Where a client link goes after Start selecting. Swiping (#18) lives there. */
+export const pickPath = (token: string) => `/s/${token}/pick`
+
+/** Client pages always wear the studio's branding, whatever the dashboard uses. */
+export function useClientTheme(title: string) {
+  const { branding } = useConfig()
+  useEffect(() => {
+    applyTheme(branding.primaryColor)
+    document.title = title ? `${title} · ${branding.studioName}` : branding.studioName
+  }, [branding.primaryColor, branding.studioName, title])
+}
