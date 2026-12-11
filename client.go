@@ -1,0 +1,365 @@
+package chuno
+
+import (
+	"crypto/subtle"
+	"errors"
+	"fmt"
+	"math"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/fateh999/chuno/internal/auth"
+	"github.com/fateh999/chuno/internal/db/dbgen"
+)
+
+// Messages on the client link's screens.
+const (
+	msgWrongPIN  = "That PIN isn't right. Try again."
+	msgNeedPIN   = "Enter the PIN first."
+	msgBadDevice = "Reload the page and try again."
+)
+
+// clientAPIPath is where a client link's API lives: /api/client/<token>.
+// The PIN cookie's path is the link's own, so the browser sends it to that
+// gallery only.
+const clientAPIPath = "/api/client/"
+
+// Client link states, from the phone's point of view.
+const (
+	clientOpen    = "open"    // photos can be shown
+	clientPIN     = "pin"     // the gallery asks for a PIN this phone hasn't entered
+	clientExpired = "expired" // the link ran out; picks are kept
+	clientClosed  = "closed"  // the studio closed selections
+)
+
+// clientAPI serves the family's phones. They have no account: the link token
+// is the key, and a PIN cookie when the gallery asks for one.
+type clientAPI struct {
+	*galleriesAPI
+	cookies *auth.ClientCookies
+	// PIN attempts per IP and per link.
+	pinIP, pinLink *auth.Limiter
+}
+
+func newClientAPI(g *galleriesAPI) *clientAPI {
+	return &clientAPI{
+		galleriesAPI: g,
+		cookies:      auth.NewClientCookies(g.cfg.SecretKey, g.cfg.TrustedProxy),
+		pinIP:        auth.NewLimiter(auth.PINAttemptsPerIP, auth.PINWindow),
+		pinLink:      auth.NewLimiter(auth.PINAttemptsPerLink, auth.PINWindow),
+	}
+}
+
+func (c *clientAPI) routes(r chi.Router) {
+	r.Route(clientAPIPath+"{token}", func(r chi.Router) {
+		r.Use(noStore)
+		r.Post("/open", c.open)
+		r.Post("/pin", c.pin)
+		r.Post("/start", c.start)
+	})
+}
+
+// noStore keeps client answers out of caches and their link out of Referer
+// headers.
+func noStore(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// clientPhoto is a signed link to a photo's copy and that copy's size.
+type clientPhoto struct {
+	URL    string `json:"url"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+}
+
+// clientFunction is one function's progress on this link.
+type clientFunction struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Photos int64  `json:"photos"`
+	// Seen is how many of its photos the family has swiped. #18 fills it;
+	// until then it is 0.
+	Seen int64 `json:"seen"`
+}
+
+// clientView is what a phone may know about a gallery. Before the PIN (and
+// on expired or closed links) it holds only the name, the album limit and
+// the expiry: nothing about the photos.
+type clientView struct {
+	State      string `json:"state"`
+	Name       string `json:"name"`
+	EventType  string `json:"eventType"`
+	AlbumLimit int    `json:"albumLimit"`
+	// ExpiresAt is nil before the link is first shared.
+	ExpiresAt *time.Time `json:"expiresAt"`
+	// DaysLeft rounds up: 0 once expired, nil before the first share.
+	DaysLeft *int `json:"daysLeft"`
+	// Picks is the shared selection's size, over every phone. Nil when the
+	// phone hasn't entered the PIN. #18 fills it; until then it is 0.
+	Picks *int64 `json:"picks,omitempty"`
+
+	// Only when State is open.
+	Watermark bool             `json:"watermark,omitempty"`
+	Photos    int64            `json:"photos,omitempty"`
+	Cover     *clientPhoto     `json:"cover,omitempty"`
+	Functions []clientFunction `json:"functions,omitempty"`
+	// Returning is true when this phone started selecting on an earlier
+	// visit: it gets Welcome back.
+	Returning bool `json:"returning,omitempty"`
+}
+
+type clientRequest struct {
+	DeviceID string `json:"deviceId"`
+	PIN      string `json:"pin"`
+}
+
+// pinProtected reports whether the gallery asks for a PIN, and the PIN. The
+// PIN is kept when it is turned off, so only pin_enabled counts. The
+// database makes sure a gallery with it on has a PIN; without one, no PIN
+// matches.
+func pinProtected(row dbgen.Gallery) (string, bool) {
+	if !row.PinEnabled {
+		return "", false
+	}
+	if row.Pin == nil {
+		return "", true
+	}
+	return *row.Pin, true
+}
+
+// unlocked reports whether this phone may see the gallery's photos.
+func (c *clientAPI) unlocked(r *http.Request, row dbgen.Gallery, now time.Time) bool {
+	pin, ok := pinProtected(row)
+	return !ok || c.cookies.Read(r, row.ID.Bytes, pin, now)
+}
+
+// clientState is the screen a phone sees for row.
+func clientState(row dbgen.Gallery, unlocked bool, now time.Time) string {
+	var shared *time.Time
+	if row.FirstSharedAt.Valid {
+		shared = &row.FirstSharedAt.Time
+	}
+	switch galleryState(row.Status, shared, int(row.ExpiryDays), 0, now) {
+	case stateClosed:
+		return clientClosed
+	case stateExpired:
+		return clientExpired
+	}
+	if !unlocked {
+		return clientPIN
+	}
+	return clientOpen
+}
+
+// view builds what the phone sees. For open galleries it records the
+// device, when one is given.
+func (c *clientAPI) view(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, unlocked bool, device pgtype.UUID, now time.Time) (clientView, error) {
+	v := clientView{
+		State: clientState(row, unlocked, now), Name: row.Name, EventType: row.EventType, AlbumLimit: int(row.AlbumLimit),
+	}
+	if row.FirstSharedAt.Valid {
+		v.ExpiresAt = expiresAt(&row.FirstSharedAt.Time, int(row.ExpiryDays))
+		days := max(0, int(math.Ceil(v.ExpiresAt.Sub(now).Hours()/24)))
+		v.DaysLeft = &days
+	}
+	if unlocked && v.State != clientClosed {
+		var picks int64 // #18: count the gallery's picks.
+		v.Picks = &picks
+	}
+	if v.State != clientOpen {
+		return v, nil
+	}
+	v.Watermark = row.Watermark
+	fns, err := q.GalleryFunctions(r.Context(), row.ID)
+	if err != nil {
+		return v, err
+	}
+	for _, f := range fns {
+		v.Functions = append(v.Functions, clientFunction{ID: f.ID.String(), Name: f.Name, Photos: f.Photos})
+		v.Photos += f.Photos
+	}
+	if device.Valid {
+		if v.Returning, err = q.OpenClientDevice(r.Context(), dbgen.OpenClientDeviceParams{GalleryID: row.ID, DeviceID: device}); err != nil {
+			return v, err
+		}
+	}
+	v.Cover, err = c.cover(r, q, row, now)
+	return v, err
+}
+
+// cover signs the welcome photo's 1600 px link. A gallery whose storage
+// can't be used gets no cover rather than no welcome.
+func (c *clientAPI) cover(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, now time.Time) (*clientPhoto, error) {
+	p, err := q.GalleryCover(r.Context(), row.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	sc, err := q.GetStorageConfig(r.Context(), row.StorageConfigID)
+	if err != nil {
+		return nil, err
+	}
+	bucket, err := c.bucketFor(&sc)
+	if err != nil {
+		c.logger.WarnContext(r.Context(), "gallery storage unusable", "gallery_id", row.ID.String(), "err", err)
+		return nil, nil
+	}
+	u, err := bucket.PresignGet(r.Context(), p.Key1600, now)
+	if err != nil {
+		return nil, err
+	}
+	w, h := copySize(int(p.Width), int(p.Height), sizeSwipe)
+	return &clientPhoto{URL: u, Width: w, Height: h}, nil
+}
+
+// errNoGallery answers 404: an unknown link looks like any other.
+var errNoGallery = errors.New("no gallery")
+
+// errLocked answers 403: the phone needs the PIN first.
+var errLocked = errors.New("locked")
+
+// errWrongPIN answers 403 with msgWrongPIN.
+var errWrongPIN = errors.New("wrong PIN")
+
+// deviceOf reads the phone's device ID: a UUID it made and keeps.
+func deviceOf(w http.ResponseWriter, req clientRequest) (pgtype.UUID, bool) {
+	id, err := uuidOf(req.DeviceID)
+	if err != nil || !id.Valid {
+		writeJSON(w, http.StatusBadRequest, apiError{Error: msgBadDevice})
+		return id, false
+	}
+	return id, true
+}
+
+// withGallery runs fn on the link's gallery in one transaction and answers
+// with its view, or the error's status.
+func (c *clientAPI) withGallery(w http.ResponseWriter, r *http.Request, fn func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (*clientView, error)) {
+	token := chi.URLParam(r, "token")
+	now := time.Now()
+	var v *clientView
+	err := c.db.Tx(r, func(q *dbgen.Queries) error {
+		row, err := q.GalleryByLinkToken(r.Context(), token)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errNoGallery
+		}
+		if err != nil {
+			return err
+		}
+		v, err = fn(q, row, now)
+		return err
+	})
+	switch {
+	case errors.Is(err, errHandled):
+	case errors.Is(err, errNoGallery):
+		writeJSON(w, http.StatusNotFound, apiError{Error: msgNotFound})
+	case errors.Is(err, errLocked):
+		writeJSON(w, http.StatusForbidden, apiError{Error: msgNeedPIN})
+	case errors.Is(err, errWrongPIN):
+		writeJSON(w, http.StatusForbidden, apiError{Error: msgWrongPIN, Field: "pin"})
+	case err != nil:
+		c.serverError(w, r, err)
+	case v == nil:
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		writeJSON(w, http.StatusOK, v)
+	}
+}
+
+// POST /api/client/{token}/open {deviceId}: the phone opened the link. Open
+// galleries count the phone as a device.
+func (c *clientAPI) open(w http.ResponseWriter, r *http.Request) {
+	var req clientRequest
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	device, ok := deviceOf(w, req)
+	if !ok {
+		return
+	}
+	c.withGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (*clientView, error) {
+		v, err := c.view(r, q, row, c.unlocked(r, row, now), device, now)
+		return &v, err
+	})
+}
+
+// POST /api/client/{token}/pin {deviceId, pin}: lets the phone in with the
+// gallery's PIN. Attempts are limited per IP and per link.
+func (c *clientAPI) pin(w http.ResponseWriter, r *http.Request) {
+	var req clientRequest
+	if !c.limitWith(c.pinIP, w, r) || !decodeJSON(w, r, &req) {
+		return
+	}
+	device, ok := deviceOf(w, req)
+	if !ok {
+		return
+	}
+	token := chi.URLParam(r, "token")
+	c.withGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (*clientView, error) {
+		pin, protected := pinProtected(row)
+		if protected && clientState(row, false, now) == clientPIN {
+			if !limitKey(c.pinLink, token, w) {
+				return nil, errHandled
+			}
+			if pin == "" || subtle.ConstantTimeCompare([]byte(req.PIN), []byte(pin)) != 1 {
+				return nil, errWrongPIN
+			}
+			c.pinIP.Reset(clientIPOf(r))
+			c.cookies.Set(w, r, clientAPIPath+token, row.ID.Bytes, pin, now)
+		}
+		v, err := c.view(r, q, row, true, device, now)
+		return &v, err
+	})
+}
+
+// errHandled: the answer is already written.
+var errHandled = errors.New("handled")
+
+// POST /api/client/{token}/start {deviceId}: the phone pressed Start
+// selecting, so it gets Welcome back next time.
+func (c *clientAPI) start(w http.ResponseWriter, r *http.Request) {
+	var req clientRequest
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	device, ok := deviceOf(w, req)
+	if !ok {
+		return
+	}
+	c.withGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (*clientView, error) {
+		if st := clientState(row, c.unlocked(r, row, now), now); st != clientOpen {
+			if st == clientPIN {
+				return nil, errLocked
+			}
+			v, err := c.view(r, q, row, c.unlocked(r, row, now), pgtype.UUID{}, now)
+			return &v, err
+		}
+		params := dbgen.OpenClientDeviceParams{GalleryID: row.ID, DeviceID: device}
+		if _, err := q.OpenClientDevice(r.Context(), params); err != nil {
+			return nil, err
+		}
+		_, err := q.StartClientDevice(r.Context(), dbgen.StartClientDeviceParams(params))
+		return nil, err
+	})
+}
+
+// limitKey counts an attempt for key and answers 429 when it is over the
+// limit.
+func limitKey(l *auth.Limiter, key string, w http.ResponseWriter) bool {
+	ok, wait := l.Allow(key)
+	if !ok {
+		minutes := max(int(wait.Round(time.Minute)/time.Minute), 1)
+		w.Header().Set("Retry-After", fmt.Sprint(int(wait.Seconds())+1))
+		writeJSON(w, http.StatusTooManyRequests, apiError{Error: fmt.Sprintf(msgTooMany, minutes)})
+	}
+	return ok
+}

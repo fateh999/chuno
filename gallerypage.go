@@ -56,8 +56,7 @@ type galleryPage struct {
 	// PINCode is the link's PIN, shown in plain text in the settings; ""
 	// for people who can't manage the gallery, or when there is none.
 	PINCode string `json:"pinCode"`
-	// Devices is how many phones have opened the link. Phones get device IDs
-	// in #17; until then it is 0.
+	// Devices is how many phones have opened the link.
 	Devices int64 `json:"devices"`
 }
 
@@ -79,6 +78,9 @@ func (g *galleriesAPI) page(r *http.Request, q *dbgen.Queries, row dbgen.Gallery
 		photos += f.Photos
 	}
 	p.gallery = toGallery(row, photos, 0, time.Now())
+	if p.Devices, err = q.CountClientDevices(r.Context(), row.ID); err != nil {
+		return galleryPage{}, err
+	}
 	if u := userOf(r); u != nil && auth.Can(u.Role, auth.PermGalleriesManage) {
 		p.Link = g.clientLink(row.LinkToken)
 		if row.Pin != nil {

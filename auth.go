@@ -4,14 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"mime"
 	"net/http"
 	"net/mail"
 	"net/netip"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5/middleware"
@@ -348,14 +346,7 @@ func (a *authAPI) limit(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (a *authAPI) limitWith(l *auth.Limiter, w http.ResponseWriter, r *http.Request) bool {
-	ok, wait := l.Allow(clientIPOf(r))
-	if !ok {
-		minutes := int(wait.Round(time.Minute) / time.Minute)
-		minutes = max(minutes, 1)
-		w.Header().Set("Retry-After", fmt.Sprint(int(wait.Seconds())+1))
-		writeJSON(w, http.StatusTooManyRequests, apiError{Error: fmt.Sprintf(msgTooMany, minutes)})
-	}
-	return ok
+	return limitKey(l, clientIPOf(r), w)
 }
 
 // clientIPOf is the IP the clientIP middleware found (it honours
