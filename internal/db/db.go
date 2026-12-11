@@ -65,11 +65,35 @@ func (d *DB) Ping(ctx context.Context) error {
 // Tx runs fn in one transaction in the request's studio schema. It commits
 // if fn returns nil and rolls back otherwise.
 func (d *DB) Tx(r *http.Request, fn func(q *dbgen.Queries) error) error {
-	schema, err := d.resolve(r)
+	schema, err := d.SchemaOf(r)
 	if err != nil {
-		return fmt.Errorf("pick studio: %w", err)
+		return err
 	}
 	return InSchema(r.Context(), d.pool, schema, fn)
+}
+
+// SchemaOf returns the studio schema a request uses.
+func (d *DB) SchemaOf(r *http.Request) (string, error) {
+	schema, err := d.resolve(r)
+	if err != nil {
+		return "", fmt.Errorf("pick studio: %w", err)
+	}
+	return schema, nil
+}
+
+// Write runs fn in one read-write transaction in schema, for work that
+// needs SQL sqlc can't write, such as restoring a backup. It commits if fn
+// returns nil and rolls back otherwise.
+func (d *DB) Write(ctx context.Context, schema string, fn func(tx pgx.Tx) error) error {
+	if schema == "" {
+		return errors.New("no schema")
+	}
+	return pgx.BeginFunc(ctx, d.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, setSearchPath(schema)); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
 }
 
 // InSchema runs fn in one transaction in schema, for work outside a

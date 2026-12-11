@@ -31,10 +31,10 @@
 // encrypted under SECRET_KEY, so they only work again with the same
 // SECRET_KEY. Treat a backup as private.
 //
-// Restoring (#27) should migrate an empty schema to schemaVersion (or later:
-// migrations only add), then insert each table in file order, naming only
-// the listed columns. Identity columns (jobs.id) need OVERRIDING SYSTEM
-// VALUE and their sequence moved past the largest id.
+// Restore (restore.go) puts a backup back into a schema migrated to
+// schemaVersion or later (migrations only add), in one transaction. It
+// names only the listed columns and checks every name against the schema
+// first, so a crafted file can't reach SQL.
 package backup
 
 import (
@@ -289,7 +289,7 @@ func Decode(r io.Reader) (*Backup, error) {
 		return nil, fmt.Errorf("backup: not a gzip file: %w", err)
 	}
 	var b Backup
-	if err := json.NewDecoder(zr).Decode(&b); err != nil {
+	if err := json.NewDecoder(&capped{r: zr, left: MaxSize}).Decode(&b); err != nil {
 		return nil, fmt.Errorf("backup: %w", err)
 	}
 	if b.Format != Format {
@@ -299,6 +299,31 @@ func Decode(r io.Reader) (*Backup, error) {
 		return nil, fmt.Errorf("backup: made by a newer Chuno (format %d)", b.FormatVersion)
 	}
 	return &b, nil
+}
+
+// MaxSize caps a backup once unzipped, so a crafted file can't fill memory.
+// A real studio's data is a small fraction of it.
+const MaxSize = 1 << 30
+
+// ErrTooLarge is a backup past MaxSize.
+var ErrTooLarge = errors.New("backup: file is too large")
+
+// capped reads at most left bytes from r, then fails with ErrTooLarge.
+type capped struct {
+	r    io.Reader
+	left int64
+}
+
+func (c *capped) Read(p []byte) (int, error) {
+	if c.left <= 0 {
+		return 0, ErrTooLarge
+	}
+	if int64(len(p)) > c.left {
+		p = p[:c.left]
+	}
+	n, err := c.r.Read(p)
+	c.left -= int64(n)
+	return n, err
 }
 
 // errWriter keeps the first write error, so the export checks once.
