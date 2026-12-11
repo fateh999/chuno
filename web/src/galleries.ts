@@ -18,6 +18,8 @@ export interface Gallery {
   firstSharedAt: string | null
   expiresAt: string | null
   pin: boolean
+  /** The family can park photos as Maybe. */
+  allowMaybe: boolean
   watermark: boolean
   fullQuality: boolean
   downloads: Downloads
@@ -155,6 +157,8 @@ export interface GalleryPage extends Gallery {
   link: string
   /** Phones that opened the link. */
   devices: number
+  /** The link's 4-digit PIN; empty for people who can't manage the gallery. */
+  pinCode: string
 }
 
 /** A 400 px copy, from GET /api/galleries/{id}/photos. */
@@ -174,7 +178,7 @@ export interface PhotosPage {
 }
 
 const daysLeft = (expiresAt: string, now: number) => Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / DAY))
-const isoDay = (iso: string) => {
+export const isoDay = (iso: string) => {
   const d = new Date(iso)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
@@ -215,4 +219,37 @@ export function filterGalleries(list: Gallery[], filter: GalleryFilter): Gallery
   if (filter === 'waiting') return list.filter((g) => g.state === 'not_started' || g.state === 'in_progress')
   if (filter === 'ready') return list.filter((g) => g.state === 'submitted')
   return list
+}
+
+/** What PUT /api/galleries/{id}/settings takes (gallerysettings.go). */
+export interface GallerySettings {
+  albumLimit: number
+  allowMaybe: boolean
+  expiryDays: number
+  pin: boolean
+  watermark: boolean
+  fullQuality: boolean
+  downloads: Downloads
+}
+
+export const settingsOf = (g: Gallery): GallerySettings => ({
+  albumLimit: g.albumLimit,
+  allowMaybe: g.allowMaybe,
+  expiryDays: g.expiryDays,
+  pin: g.pin,
+  watermark: g.watermark,
+  fullQuality: g.fullQuality,
+  downloads: g.downloads,
+})
+
+/**
+ * The expiry in days that ends the link on the local date ymd (YYYY-MM-DD):
+ * the link expires that many days after the first share, at the time of day
+ * it was shared.
+ */
+export function expiryDaysFor(firstSharedAt: string, ymd: string): number {
+  const shared = new Date(firstSharedAt)
+  const [y, m, d] = ymd.split('-').map(Number)
+  const from = Date.UTC(shared.getFullYear(), shared.getMonth(), shared.getDate())
+  return Math.round((Date.UTC(y, m - 1, d) - from) / DAY)
 }

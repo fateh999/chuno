@@ -34,6 +34,7 @@ const gallery: Gallery = {
   firstSharedAt: null,
   expiresAt: null,
   pin: false,
+  allowMaybe: true,
   watermark: true,
   fullQuality: false,
   downloads: 'off',
