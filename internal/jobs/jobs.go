@@ -62,7 +62,10 @@ type Queue struct {
 	logger   *slog.Logger
 	handlers map[string]Handler
 	every    map[string]time.Duration
-	wake     chan struct{}
+	// next is set for jobs that run at a time of day instead of every
+	// interval: it gives the run after a time.
+	next map[string]func(time.Time) time.Time
+	wake chan struct{}
 
 	// Lease is how long a claim lasts; a handler gets a little less.
 	Lease time.Duration
@@ -78,7 +81,7 @@ type Queue struct {
 func New(pool *pgxpool.Pool, schemas []string, logger *slog.Logger) *Queue {
 	return &Queue{
 		pool: pool, schemas: schemas, logger: logger,
-		handlers: map[string]Handler{}, every: map[string]time.Duration{},
+		handlers: map[string]Handler{}, every: map[string]time.Duration{}, next: map[string]func(time.Time) time.Time{},
 		wake:  make(chan struct{}, 1),
 		Lease: DefaultLease, Poll: DefaultPoll, Backoff: backoff, Now: time.Now,
 	}
@@ -103,6 +106,47 @@ func (q *Queue) Handle(kind string, h Handler) { q.handlers[kind] = h }
 func (q *Queue) Every(kind string, interval time.Duration, h Handler) {
 	q.handlers[kind] = h
 	q.every[kind] = interval
+}
+
+// Daily runs kind's handler once a day at hour:minute server time (the
+// process's local time zone, set with TZ), in each schema. The first run is
+// at the next hour:minute, not now. Starting the app again does not add a
+// second copy. A failed run is retried with backoff; after its last attempt
+// it waits for the next day's run.
+func (q *Queue) Daily(kind string, hour, minute int, h Handler) {
+	q.handlers[kind] = h
+	q.every[kind] = 24 * time.Hour
+	q.next[kind] = func(t time.Time) time.Time { return NextDaily(t, hour, minute) }
+}
+
+// NextDaily is the first hour:minute after t, in t's time zone. On a day
+// when clocks skip that time, it is the moment the clocks jump to.
+func NextDaily(t time.Time, hour, minute int) time.Time {
+	n := atClock(t.Year(), t.Month(), t.Day(), hour, minute, t.Location())
+	if !n.After(t) {
+		n = atClock(t.Year(), t.Month(), t.Day()+1, hour, minute, t.Location())
+	}
+	return n
+}
+
+// atClock is hour:minute on a day. If the clocks skip it that day,
+// time.Date may land before the jump; this moves it to the jump itself.
+func atClock(year int, month time.Month, day, hour, minute int, loc *time.Location) time.Time {
+	n := time.Date(year, month, day, hour, minute, 0, 0, loc)
+	if n.Hour() != hour || n.Minute() != minute {
+		if _, end := n.ZoneBounds(); !end.IsZero() && end.After(n) {
+			return end
+		}
+	}
+	return n
+}
+
+// nextRun is when a recurring job runs after one that ended at now.
+func (q *Queue) nextRun(kind string, every time.Duration, now time.Time) time.Time {
+	if next := q.next[kind]; next != nil {
+		return next(now)
+	}
+	return now.Add(every)
 }
 
 // Wake makes Run look for jobs now instead of at its next poll. Call it
@@ -174,7 +218,11 @@ func (q *Queue) schedule(ctx context.Context) error {
 			for kind, every := range q.every {
 				key := "every:" + kind
 				secs := int32(every / time.Second) //nolint:gosec // G115: small
-				err := qs.ScheduleJob(ctx, dbgen.ScheduleJobParams{Kind: kind, UniqueKey: &key, EverySeconds: &secs, RunAt: ts(q.Now())})
+				first := q.Now()
+				if next := q.next[kind]; next != nil {
+					first = next(first)
+				}
+				err := qs.ScheduleJob(ctx, dbgen.ScheduleJobParams{Kind: kind, UniqueKey: &key, EverySeconds: &secs, RunAt: ts(first)})
 				if err != nil {
 					return err
 				}
@@ -271,7 +319,7 @@ func (q *Queue) finish(ctx context.Context, qs *dbgen.Queries, row dbgen.Job, ru
 		if row.EverySeconds == nil {
 			return qs.DeleteJob(ctx, row.ID)
 		}
-		next := now.Add(time.Duration(*row.EverySeconds) * time.Second)
+		next := q.nextRun(row.Kind, time.Duration(*row.EverySeconds)*time.Second, now)
 		return qs.RescheduleJob(ctx, dbgen.RescheduleJobParams{ID: row.ID, RunAt: ts(next), ResetAttempts: true})
 	}
 	msg := runErr.Error()
@@ -281,7 +329,7 @@ func (q *Queue) finish(ctx context.Context, qs *dbgen.Queries, row dbgen.Job, ru
 			p.FailedAt = ts(now)
 		} else {
 			// A recurring job doesn't give up: it tries again at its next turn.
-			p.RunAt, p.ResetAttempts = ts(now.Add(time.Duration(*row.EverySeconds)*time.Second)), true
+			p.RunAt, p.ResetAttempts = ts(q.nextRun(row.Kind, time.Duration(*row.EverySeconds)*time.Second, now)), true
 		}
 	}
 	return qs.RescheduleJob(ctx, p)
