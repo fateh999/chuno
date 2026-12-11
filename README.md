@@ -32,6 +32,7 @@ Self-hosted, open source (AGPL), one Docker image. One install = one studio.
 - Reopen a selection if the family wants changes.
 - Let the family download clean photos, their picks or all of them, if you allow it. Their phone zips them itself.
 - Export the picks as a CSV, with instructions to paste into an AI assistant so it writes the commands that copy the picked originals into a new folder.
+- Copy the picked originals into a new folder in one click (Chrome and Edge on a computer). Your original folder is never changed.
 - Invite your team as editors or uploaders.
 - Nightly backups to your bucket, with restore in the app.
 - Photos are removed from your bucket automatically once the selection is done (see [Privacy](#privacy)), so storage stays small.
@@ -49,7 +50,6 @@ Self-hosted, open source (AGPL), one Docker image. One install = one studio.
 
 These are planned for v1 and not built yet:
 
-- Copy the picked originals into a new folder in one click (Chrome and Edge on a computer). Your original folder is never changed.
 - Preview a gallery as the client sees it.
 - Selection progress for each family: picked, maybe, how much they've seen, last activity.
 
