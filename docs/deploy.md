@@ -37,7 +37,7 @@ Photos go straight from browsers to your bucket and never through the Chuno serv
    | `S3_ACCESS_KEY_ID` | Access Key ID |
    | `S3_SECRET_ACCESS_KEY` | Secret Access Key |
 
-5. Add the CORS rule from the README's [Bucket CORS](../README.md#bucket-cors) section, with your Chuno address as the origin. Browsers upload with it; without it uploads fail. On Railway and App Platform you get the address after deploying, so add the rule then.
+5. Add the CORS rule from [Bucket CORS](storage.md#bucket-cors), with your Chuno address as the origin. Browsers upload with it; without it uploads fail. On Railway and App Platform you get the address after deploying, so add the rule then.
 
 You can give Chuno the four values as settings while deploying, or leave them empty and enter them later in **Settings → Storage**. Keys entered in the app are encrypted with `SECRET_KEY`.
 
@@ -65,7 +65,7 @@ The button reads [`.do/deploy.template.yaml`](../.do/deploy.template.yaml): the 
 5. [Create the owner account](#first-run-the-setup-code). The setup code is in the app's **Runtime Logs**.
 
 > [!IMPORTANT]
-> **The dev database is not backed up by DigitalOcean.** Chuno's [nightly backups](../README.md#backups) cover it: every night Chuno saves your data to the bucket's `backups/` folder and keeps the last 14. Keep `BACKUPS_ENABLED` on (it is by default) and connect a bucket. If the database is lost, start a fresh install and restore from a backup on the Setup screen. To have DigitalOcean back it up as well, upgrade the dev database to a managed database in the app's settings.
+> **The dev database is not backed up by DigitalOcean.** Chuno's [nightly backups](backups.md) cover it: every night Chuno saves your data to the bucket's `backups/` folder and keeps the last 14. Keep `BACKUPS_ENABLED` on (it is by default) and connect a bucket. If the database is lost, start a fresh install and restore from a backup on the Setup screen. To have DigitalOcean back it up as well, upgrade the dev database to a managed database in the app's settings.
 
 To use your own domain, add it in the app's **Settings → Domains**. `BASE_URL` follows the app's primary domain. Update the bucket's CORS rule to match.
 
@@ -105,27 +105,17 @@ The first time Chuno starts with an empty database, it prints a one-time setup c
 
 Open your Chuno address. It shows the Setup screen. Enter the code, your studio name, your email and a password. This account becomes the owner. Then connect your bucket in **Settings → Storage** if you didn't set the S3 settings.
 
-- Moving from another install, or starting over after losing the database? Choose **Restore from a backup** on the Setup screen instead of creating an owner. See [Backups](../README.md#backups).
-- Forgot the owner password later? See [Owner forgot the password](../README.md#owner-forgot-the-password).
+- Moving from another install, or starting over after losing the database? Choose **Restore from a backup** on the Setup screen instead of creating an owner. See [Restore on a fresh install](backups.md#restore-on-a-fresh-install).
+- Forgot the owner password later? See [Owner forgot the password](studio.md#owner-forgot-the-password).
 
 ## How to update
 
-Owners see a banner in the app when a new version is out; its **How to update** button shows these same steps. Database updates run automatically when the new version starts, and galleries, picks and settings stay as they are. Read the release notes first: a major version (like 2.0.0) says what to do before you update.
-
-- **Railway:** open your Chuno service, then **Settings**. Under **Source**, press the update button, or redeploy the service.
-- **DigitalOcean App Platform:** open your app, then **Settings**. Edit the **Source**, pick the new tag (like `v1.4.0`) and save. If the source is `latest`, redeploy instead to get the newest version. On a Droplet, follow the VPS steps.
-- **VPS:** in the folder with your `docker-compose.yml`, run:
-
-  ```bash
-  docker compose pull && docker compose up -d
-  ```
-
-  If the file pins a version, change the image to the new tag (like `ghcr.io/fateh999/chuno:v1.4.0`) first.
+Pull the new image and restart; database updates run by themselves. The steps for each host are in [Updating](updating.md#how-to-update).
 
 ## If something goes wrong
 
 - **Chuno stops right after starting.** A setting is missing or wrong. The last log line names it, like `SECRET_KEY is required`.
-- **Uploads fail with a CORS error in the browser.** The bucket's CORS rule doesn't list your Chuno address. See [Bucket CORS](../README.md#bucket-cors).
+- **Uploads fail with a CORS error in the browser.** The bucket's CORS rule doesn't list your Chuno address. See [Bucket CORS](storage.md#bucket-cors).
 - **No setup code in the logs.** An owner already exists, or `SETUP_CODE_ENABLED` is `false`.
 
 ---

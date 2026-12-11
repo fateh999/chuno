@@ -56,7 +56,7 @@ export async function uploadLogo(file: File): Promise<{ key: string } | { error:
     })
     if (!put.ok) throw new Error(`PUT ${put.status}`)
   } catch {
-    // A refused key, or a bucket without the CORS rule (README → Bucket CORS).
+    // A refused key, or a bucket without the CORS rule (docs/storage.md → Bucket CORS).
     return { error: { error: "The logo couldn't be uploaded to your storage. Check it on the Storage page." } }
   }
   return { key: res.data.key }
