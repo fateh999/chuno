@@ -74,6 +74,8 @@ const created: Gallery = {
   photos: 0,
   picks: 0,
   createdAt: '2026-12-10T10:00:00Z',
+  submittedAt: null,
+  new: false,
 }
 
 const open = (role: Role = 'owner') => render(<App config={FALLBACK_CONFIG} session={as(role)} path="/galleries/new" />)

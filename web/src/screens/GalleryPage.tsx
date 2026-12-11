@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { AppShell } from '../components/navigation'
-import { Button, Card } from '../components/ui'
+import { COOKIE_PATH } from '../components/cookie'
+import { Button, Card, Chip } from '../components/ui'
+import { minutesLabel } from '../client'
 import { useConfig } from '../config'
 import {
   clientLinkMessage,
@@ -110,6 +112,75 @@ function PhotosCard({ page, canUpload }: { page: Page; canUpload: boolean }) {
   )
 }
 
+/** "8 Dec, 9:14 PM" */
+const sentAt = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/ (am|pm)$/i, (m) => m.toUpperCase())
+
+/** The family sent their picks: the numbers, the latest picks and Reopen. */
+function SubmittedCard({ page, canManage, onReopen }: { page: Page; canManage: boolean; onReopen: () => Promise<string> }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const s = page.submission!
+  const reopen = async () => {
+    setBusy(true)
+    setError(await onReopen())
+    setBusy(false)
+  }
+  return (
+    <section className="card selection-card" aria-labelledby="selection-title">
+      <div className="selection-head">
+        <h2 id="selection-title">Selection</h2>
+        <Chip tone="success">Submitted · {sentAt(page.submittedAt!)}</Chip>
+      </div>
+      <dl className="selection-stats">
+        <div className="selection-stat-primary">
+          <dd>{n(page.picks)}</dd>
+          <dt>picked of {n(page.albumLimit)}</dt>
+        </div>
+        <div className="selection-stat-neutral">
+          <dd>{n(page.devices)}</dd>
+          <dt>{page.devices === 1 ? 'device joined' : 'devices joined'}</dt>
+        </div>
+        <div className="selection-stat-tertiary">
+          <dd>{minutesLabel(s.seconds)}</dd>
+          <dt>total time</dt>
+        </div>
+      </dl>
+      {s.latest.length > 0 && (
+        <ul className="selection-latest" aria-label="Latest picks">
+          {s.latest.map((p) => (
+            <li key={p.id}>
+              <img src={p.url} alt={p.filename} title={p.filename} width={p.width} height={p.height} loading="lazy" decoding="async" />
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 100 100">
+                <path d={COOKIE_PATH} fill="var(--md-primary)" />
+                <path d="M33 51l11 11 23-24" fill="none" stroke="#fff" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canManage && (
+        <div className="selection-reopen">
+          <span>
+            <b>Family wants changes?</b>
+            <span>
+              Reopening keeps their {n(page.picks)} {page.picks === 1 ? 'pick' : 'picks'} and lets them edit again. The link gets 3 more days.
+            </span>
+          </span>
+          <Button variant="outlined" className="btn-medium" disabled={busy} onClick={() => void reopen()}>
+            Reopen for changes
+          </Button>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="form-notice">
+          {error}
+        </p>
+      )}
+    </section>
+  )
+}
+
 /** One link for the family, with Send on WhatsApp and Copy. Either one counts as sharing it. */
 function ClientLinkCard({ page, onShare }: { page: Page; onShare: () => Promise<string> }) {
   const { branding } = useConfig()
@@ -163,7 +234,10 @@ function ClientLinkCard({ page, onShare }: { page: Page; onShare: () => Promise<
         </li>
         <li>
           <span>Opened</span>
-          <b>{page.devices ? `${n(page.devices)} ${page.devices === 1 ? 'device' : 'devices'}` : 'Not yet'}</b>
+          <b>
+            {page.devices ? `${n(page.devices)} ${page.devices === 1 ? 'device' : 'devices'}` : 'Not yet'}
+            {page.submission && ' · submitted'}
+          </b>
         </li>
       </ul>
     </aside>
@@ -186,7 +260,7 @@ export function GalleryPage({ id, onLogout }: { id: string; onLogout: () => void
   }, [id])
 
   /** POSTs a change and shows the page it returns; the error text, or ''. */
-  async function change(action: 'share' | 'extend') {
+  async function change(action: 'share' | 'extend' | 'reopen') {
     const res = await requestJSON<Page>(`${api(id)}/${action}`)
     if (res.data) setPage(res.data)
     return res.error?.error ?? ''
@@ -218,6 +292,7 @@ export function GalleryPage({ id, onLogout }: { id: string; onLogout: () => void
         <div className="split">
           <div className="split-main">
             <PhotosCard page={page} canUpload={canUpload} />
+            {page.submission && <SubmittedCard page={page} canManage={canManage} onReopen={() => change('reopen')} />}
           </div>
           {page.link && (
             <div className="split-side">

@@ -64,6 +64,8 @@ function gallery(id: string, name: string, state: GalleryState, extra: Partial<G
     state,
     photos: 0,
     picks: 0,
+    submittedAt: state === 'submitted' ? '2026-12-08T15:44:00Z' : null,
+    new: false,
     createdAt: '2026-12-01T10:00:00Z',
     ...extra,
   }
@@ -72,7 +74,7 @@ function gallery(id: string, name: string, state: GalleryState, extra: Partial<G
 const list: GalleriesResponse = {
   galleries: [
     gallery('a', 'Riya & Kabir', 'in_progress', { picks: 212, photos: 2400 }),
-    gallery('b', 'Ananya & Dev', 'submitted', { picks: 300, expiresAt: inDays(11) }),
+    gallery('b', 'Ananya & Dev', 'submitted', { picks: 300, expiresAt: inDays(11), new: true }),
     gallery('c', 'Sana & Arjun', 'not_started', { eventType: 'engagement', expiresAt: inDays(14) }),
     gallery('d', 'Meher & Ishaan', 'draft', { eventDate: '2026-12-05' }),
   ],
@@ -100,7 +102,7 @@ describe('Galleries list', () => {
     expect(screen.getByText('9,640 photos in your bucket · no limit')).toBeInTheDocument()
     expect(rows.map((r) => r.textContent)).toEqual([
       'Riya & KabirWedding · 22 Nov · 2,400 photosIn progress · 212 pickedExpires in 6 days',
-      'Ananya & DevWedding · 22 Nov · No photos yetSubmitted · 300 picksExpires in 11 days',
+      'Ananya & DevWedding · 22 Nov · No photos yetNewSubmitted · 300 picksExpires in 11 days',
       'Sana & ArjunEngagement · 22 Nov · No photos yetNot startedExpires in 14 days',
       'Meher & IshaanWedding · 5 Dec · No photos yetDraftNot shared yet',
     ])

@@ -29,6 +29,10 @@ export interface Gallery {
   picks: number
   /** Photos are being uploaded to it right now. */
   uploading?: boolean
+  /** When the family sent the selection; null until then. */
+  submittedAt: string | null
+  /** A sent selection no one on the team has opened yet. */
+  new: boolean
   createdAt: string
 }
 
@@ -159,6 +163,8 @@ export interface GalleryPage extends Gallery {
   devices: number
   /** The link's 4-digit PIN; empty for people who can't manage the gallery. */
   pinCode: string
+  /** The sent selection; null until the family sends it. */
+  submission: { seconds: number; latest: Thumbnail[] } | null
 }
 
 /** A 400 px copy, from GET /api/galleries/{id}/photos. */
