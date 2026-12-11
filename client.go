@@ -60,6 +60,8 @@ func (c *clientAPI) routes(r chi.Router) {
 		r.Post("/open", c.open)
 		r.Post("/pin", c.pin)
 		r.Post("/start", c.start)
+		r.Get("/photos", c.swipePhotos)
+		r.Post("/picks", c.savePicks)
 	})
 }
 
@@ -85,8 +87,7 @@ type clientFunction struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Photos int64  `json:"photos"`
-	// Seen is how many of its photos the family has swiped. #18 fills it;
-	// until then it is 0.
+	// Seen is how many of its photos the family has swiped.
 	Seen int64 `json:"seen"`
 }
 
@@ -103,14 +104,15 @@ type clientView struct {
 	// DaysLeft rounds up: 0 once expired, nil before the first share.
 	DaysLeft *int `json:"daysLeft"`
 	// Picks is the shared selection's size, over every phone. Nil when the
-	// phone hasn't entered the PIN. #18 fills it; until then it is 0.
+	// phone hasn't entered the PIN.
 	Picks *int64 `json:"picks,omitempty"`
 
 	// Only when State is open.
-	Watermark bool             `json:"watermark,omitempty"`
-	Photos    int64            `json:"photos,omitempty"`
-	Cover     *clientPhoto     `json:"cover,omitempty"`
-	Functions []clientFunction `json:"functions,omitempty"`
+	Watermark  bool             `json:"watermark,omitempty"`
+	AllowMaybe bool             `json:"allowMaybe,omitempty"`
+	Photos     int64            `json:"photos,omitempty"`
+	Cover      *clientPhoto     `json:"cover,omitempty"`
+	Functions  []clientFunction `json:"functions,omitempty"`
 	// Returning is true when this phone started selecting on an earlier
 	// visit: it gets Welcome back.
 	Returning bool `json:"returning,omitempty"`
@@ -170,20 +172,25 @@ func (c *clientAPI) view(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, u
 		days := max(0, int(math.Ceil(v.ExpiresAt.Sub(now).Hours()/24)))
 		v.DaysLeft = &days
 	}
+	var sel picksResponse
 	if unlocked && v.State != clientClosed {
-		var picks int64 // #18: count the gallery's picks.
-		v.Picks = &picks
+		var err error
+		if sel, err = selection(r.Context(), q, row.ID); err != nil {
+			return v, err
+		}
+		v.Picks = &sel.Picks
 	}
 	if v.State != clientOpen {
 		return v, nil
 	}
-	v.Watermark = row.Watermark
+	v.Watermark, v.AllowMaybe = row.Watermark, row.AllowMaybe
 	fns, err := q.GalleryFunctions(r.Context(), row.ID)
 	if err != nil {
 		return v, err
 	}
 	for _, f := range fns {
-		v.Functions = append(v.Functions, clientFunction{ID: f.ID.String(), Name: f.Name, Photos: f.Photos})
+		id := f.ID.String()
+		v.Functions = append(v.Functions, clientFunction{ID: id, Name: f.Name, Photos: f.Photos, Seen: sel.Seen[id]})
 		v.Photos += f.Photos
 	}
 	if device.Valid {
@@ -243,10 +250,12 @@ func deviceOf(w http.ResponseWriter, req clientRequest) (pgtype.UUID, bool) {
 
 // withGallery runs fn on the link's gallery in one transaction and answers
 // with its view, or the error's status.
-func (c *clientAPI) withGallery(w http.ResponseWriter, r *http.Request, fn func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (*clientView, error)) {
+//
+// fn's answer is written as JSON; a nil answer is 204 No Content.
+func (c *clientAPI) withGallery(w http.ResponseWriter, r *http.Request, fn func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (any, error)) {
 	token := chi.URLParam(r, "token")
 	now := time.Now()
-	var v *clientView
+	var v any
 	err := c.db.Tx(r, func(q *dbgen.Queries) error {
 		row, err := q.GalleryByLinkToken(r.Context(), token)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -266,6 +275,8 @@ func (c *clientAPI) withGallery(w http.ResponseWriter, r *http.Request, fn func(
 		writeJSON(w, http.StatusForbidden, apiError{Error: msgNeedPIN})
 	case errors.Is(err, errWrongPIN):
 		writeJSON(w, http.StatusForbidden, apiError{Error: msgWrongPIN, Field: "pin"})
+	case errors.As(err, new(errConflict)):
+		writeJSON(w, http.StatusConflict, apiError{Error: err.Error()})
 	case err != nil:
 		c.serverError(w, r, err)
 	case v == nil:
@@ -286,7 +297,7 @@ func (c *clientAPI) open(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	c.withGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (*clientView, error) {
+	c.withGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (any, error) {
 		v, err := c.view(r, q, row, c.unlocked(r, row, now), device, now)
 		return &v, err
 	})
@@ -304,7 +315,7 @@ func (c *clientAPI) pin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := chi.URLParam(r, "token")
-	c.withGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (*clientView, error) {
+	c.withGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (any, error) {
 		pin, protected := pinProtected(row)
 		if protected && clientState(row, false, now) == clientPIN {
 			if !limitKey(c.pinLink, token, w) {
@@ -335,7 +346,7 @@ func (c *clientAPI) start(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	c.withGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (*clientView, error) {
+	c.withGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (any, error) {
 		if st := clientState(row, c.unlocked(r, row, now), now); st != clientOpen {
 			if st == clientPIN {
 				return nil, errLocked

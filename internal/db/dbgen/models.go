@@ -11,11 +11,12 @@ import (
 )
 
 type ClientDevice struct {
-	GalleryID  pgtype.UUID
-	DeviceID   pgtype.UUID
-	CreatedAt  pgtype.Timestamptz
-	LastSeenAt pgtype.Timestamptz
-	StartedAt  pgtype.Timestamptz
+	GalleryID     pgtype.UUID
+	DeviceID      pgtype.UUID
+	CreatedAt     pgtype.Timestamptz
+	LastSeenAt    pgtype.Timestamptz
+	StartedAt     pgtype.Timestamptz
+	ActiveSeconds int32
 }
 
 type Gallery struct {
@@ -97,6 +98,22 @@ type Photo struct {
 	CreatedBy     pgtype.UUID
 	CreatedAt     pgtype.Timestamptz
 	OriginalBytes *int64
+}
+
+type PhotoView struct {
+	PhotoID   pgtype.UUID
+	GalleryID pgtype.UUID
+	DeviceID  pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
+type Pick struct {
+	PhotoID   pgtype.UUID
+	GalleryID pgtype.UUID
+	Status    string
+	SetAt     pgtype.Timestamptz
+	DeviceID  pgtype.UUID
+	UpdatedAt pgtype.Timestamptz
 }
 
 type RecoveryCode struct {
