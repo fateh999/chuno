@@ -83,7 +83,7 @@ Family's phone ─────signed links───────┘
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=chuno)
 [![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/fateh999/chuno/tree/main)
 
-You need three things: somewhere to run the Docker image, a Postgres database, and an S3-compatible bucket for photos. Cloudflare R2 is recommended for the bucket, because it has no download fees.
+You need three things: somewhere to run the Docker image, a Postgres database, and an S3-compatible bucket for photos. Cloudflare R2 is recommended for the bucket, because it has no download fees. Railway and App Platform give you a web address; on your own server you need a domain.
 
 | Path | Good for | You get |
 |---|---|---|
@@ -91,12 +91,12 @@ You need three things: somewhere to run the Docker image, a Postgres database, a
 | **DigitalOcean App Platform** | A managed app on DigitalOcean | Chuno and a dev database, HTTPS included |
 | **Your own server (VPS)** | Any server with Docker | Chuno, Postgres and Caddy for HTTPS, from [`deploy/vps`](deploy/vps) |
 
-**[docs/deploy.md](docs/deploy.md) has the full steps**, including the R2 bucket with a key for that bucket only.
+**[docs/deploy.md](docs/deploy.md) has the full steps**, including the R2 bucket with a key for that bucket only. To try Chuno on your own computer first, follow the [local setup](CONTRIBUTING.md#local-setup): `make seed` adds a demo gallery.
 
 After deploying:
 
 1. Open your Chuno address. It shows the Setup screen.
-2. Enter the setup code from the server logs, then your studio name, email and a password. This is the owner account.
+2. Enter the setup code from the server logs ([where to find it](docs/deploy.md#first-run-the-setup-code)), then your studio name, email and a password. This is the owner account.
 3. Connect your bucket in **Settings → Storage**, if you didn't set the `S3_` settings.
 4. Add your logo and colour in **Settings → Branding**.
 5. Choose **New gallery**, drop the event folder, and send the client link on WhatsApp.
@@ -133,51 +133,11 @@ Setup help covers the install only. After that, updates and running the server a
 
 ---
 
-## Development
-
-**You need:** Go, Node, Docker.
-
-```bash
-cp .env.example .env   # then set the local values below
-docker compose up -d   # Postgres + MinIO, with the bucket chuno-dev
-make dev               # migrations, then Go (air) + Vite with live reload
-make seed              # a demo gallery with sample photos
-```
-
-Open `http://localhost:5173`. Vite serves the app there and passes `/api` to Go on `:8080`. Ctrl-C stops both.
-
-Local values for `.env`, matching `docker-compose.yml`:
-
-```bash
-BASE_URL=http://localhost:5173
-DATABASE_URL=postgres://chuno:chuno@localhost:5432/chuno?sslmode=disable
-SECRET_KEY=            # openssl rand -hex 32
-S3_ENDPOINT=http://localhost:9000
-S3_BUCKET=chuno-dev
-S3_ACCESS_KEY_ID=chuno
-S3_SECRET_ACCESS_KEY=chuno-dev-secret
-TEST_DATABASE_URL=postgres://chuno:chuno@localhost:5432/chuno?sslmode=disable
-TEST_S3_ENDPOINT=http://localhost:9000
-TEST_S3_BUCKET=chuno-dev
-TEST_S3_ACCESS_KEY_ID=chuno
-TEST_S3_SECRET_ACCESS_KEY=chuno-dev-secret
-```
-
-The MinIO console is at `http://localhost:9001` (user `chuno`, password `chuno-dev-secret`). `docker compose down -v` wipes the local data.
-
-To build the image yourself: `docker build -t chuno .` A pushed `v*` tag publishes `ghcr.io/<owner>/chuno` and a GitHub Release (`.github/workflows/release.yml`).
-
-Other commands: `make run`, `make test`, `make lint`, `make build`.
-
-**Tech:** Go (chi, pgx, sqlc, goose) · Postgres · React + Vite + TypeScript, built into the Go binary · distroless Docker image on GHCR.
-
 ## Contributing
 
-- [ROADMAP.md](ROADMAP.md) is the checklist. One checkbox = one issue = one PR.
-- Every PR is a vertical slice (backend, screen and tests together) and ends with something you can try.
-- Design: https://claude.ai/artifact/UXtyJD81z81nrAHf3WzwZd
-- Read [CLAUDE.md](CLAUDE.md) for the rules before you start.
-- Outside contributors sign a CLA before we merge.
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the local setup (Go, Node and Docker; `make dev` runs it all), the checks, how we work, and the [CLA](CLA.md) that outside contributors agree to before we merge.
+
+**Tech:** Go (chi, pgx, sqlc, goose) · Postgres · React + Vite + TypeScript, built into the Go binary · distroless Docker image on GHCR.
 
 ## License
 

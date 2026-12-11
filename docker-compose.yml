@@ -1,7 +1,7 @@
 # Local development only: Postgres and an S3-compatible bucket (MinIO).
 #   docker compose up -d     start (waits until the bucket is ready)
 #   docker compose down      stop (add -v to wipe the data)
-# Matching .env values are in README.md → Development.
+# Matching .env values are in CONTRIBUTING.md → Local setup.
 
 services:
   postgres:

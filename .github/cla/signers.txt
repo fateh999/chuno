@@ -1,0 +1,5 @@
+# GitHub accounts that agreed to the Chuno CLA (CLA.md) in a pull request
+# comment. One login per line. The maintainer adds a login here after
+# merging that person's first pull request, with a link to the comment:
+#   octocat  https://github.com/fateh999/chuno/pull/123#issuecomment-1
+# The CLA check (.github/cla/cla.yml) reads only the first word of each line.

@@ -1,0 +1,62 @@
+# CLA check for pull requests. NOT ON YET: GitHub only runs workflows in
+# .github/workflows. To turn it on, once CLA.md is reviewed and final:
+#   git mv .github/cla/cla.yml .github/workflows/cla.yml
+# Then, optionally, make "CLA" a required check for main in the branch
+# protection settings.
+#
+# It passes when the pull request's author:
+#   - is the repository owner, an organization member or a collaborator, or
+#   - is listed in .github/cla/signers.txt on the base branch, or
+#   - has commented the sentence from CLA.md on this pull request.
+# A comment doesn't re-run it: push a commit, or re-run the job.
+#
+# It runs on pull_request only, never pull_request_target. It uses no
+# secrets, only the read-only GITHUB_TOKEN, and checks out the base branch,
+# never the pull request's code, so a pull request can't add its own author
+# to signers.txt.
+name: CLA
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  cla:
+    name: CLA
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: .github/cla
+      - name: Check that the author agreed to the CLA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          sentence='I have read the Chuno CLA in CLA.md and I agree to it.'
+          case "$ASSOCIATION" in
+            OWNER | MEMBER | COLLABORATOR)
+              echo "$AUTHOR is a maintainer."
+              exit 0
+              ;;
+          esac
+          if awk '!/^#/ && NF { print $1 }' .github/cla/signers.txt | grep -qixF -- "$AUTHOR"; then
+            echo "$AUTHOR agreed to the CLA before."
+            exit 0
+          fi
+          if gh api --paginate "repos/$REPO/issues/$PR/comments" \
+            --jq '.[] | select(.user.login == $ENV.AUTHOR) | .body' | grep -qF -- "$sentence"; then
+            echo "$AUTHOR agreed to the CLA on this pull request."
+            exit 0
+          fi
+          echo "::error::Please read CLA.md and comment on this pull request: $sentence Then push a commit or re-run this check."
+          exit 1
