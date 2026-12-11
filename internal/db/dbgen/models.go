@@ -10,6 +10,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ClientDevice struct {
+	GalleryID  pgtype.UUID
+	DeviceID   pgtype.UUID
+	CreatedAt  pgtype.Timestamptz
+	LastSeenAt pgtype.Timestamptz
+	StartedAt  pgtype.Timestamptz
+}
+
 type Gallery struct {
 	ID              pgtype.UUID
 	Name            string
