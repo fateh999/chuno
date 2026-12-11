@@ -156,7 +156,8 @@ func TestGalleryPageAndSharing(t *testing.T) {
 		t.Errorf("state = %s, want expired", st)
 	}
 	p = a.changeGallery(editor, g.ID, "extend")
-	if left := time.Until(*p.ExpiresAt); left < 7*24*time.Hour || left > 8*24*time.Hour || p.State != stateNotStarted {
+	// Postgres's clock can run a few ms off this one (in a Docker VM): allow a minute.
+	if left := time.Until(*p.ExpiresAt); left < 7*24*time.Hour || left > 8*24*time.Hour+time.Minute || p.State != stateNotStarted {
 		t.Errorf("extend expired: %v left, state %s", left, p.State)
 	}
 
