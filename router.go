@@ -61,6 +61,7 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, queue *jobs.Qu
 			backups.jobs(queue)
 		}
 		backups.routes(r)
+		backups.setupRoutes(r)
 	}
 	galleries.routes(r)
 	galleries.uploadRoutes(r)

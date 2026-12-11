@@ -45,6 +45,9 @@ type clientFeatures struct {
 	UpdateCheck             bool `json:"updateCheck"`
 	Backups                 bool `json:"backups"`
 	SetupCode               bool `json:"setupCode"`
+	// InstallStorage: the S3_* variables set the storage, so restoring at
+	// setup needs no bucket details.
+	InstallStorage bool `json:"installStorage"`
 }
 
 // GET /api/config: one small query, plus signing the logo link.
@@ -59,6 +62,7 @@ func (b *brandingAPI) config(w http.ResponseWriter, r *http.Request) {
 			UpdateCheck:             b.cfg.UpdateCheck,
 			Backups:                 b.cfg.BackupsEnabled,
 			SetupCode:               b.cfg.SetupCodeEnabled,
+			InstallStorage:          b.cfg.S3.Configured(),
 		},
 		SiteNotice: b.cfg.SiteNotice,
 		Watermark:  defaultWatermark("Chuno"),
