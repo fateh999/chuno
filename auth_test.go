@@ -60,7 +60,7 @@ func TestCSRF(t *testing.T) {
 
 func TestSetupHiddenWhenDisabled(t *testing.T) {
 	cfg := testConfig(t, map[string]string{"SETUP_CODE_ENABLED": "false"})
-	h := newRouter(cfg, Options{}, nil, quietLogger, auth.NewSetupCode())
+	h := newRouter(cfg, Options{}, nil, nil, quietLogger, auth.NewSetupCode())
 	rec := postJSON(h, "/api/setup", `{}`, nil)
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", rec.Code)
@@ -136,7 +136,7 @@ func newAuthTest(t *testing.T, env ...map[string]string) *authTest {
 	database := db.New(pool, func(*http.Request) (string, error) { return schema, nil })
 	logs := &syncBuffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
-	return &authTest{t: t, pool: pool, db: database, cfg: cfg, h: newRouter(cfg, Options{}, database, logger, setup), setup: setup, ctx: ctx, ip: "192.0.2.1:1234", schema: schema, logs: logs}
+	return &authTest{t: t, pool: pool, db: database, cfg: cfg, h: newRouter(cfg, Options{}, database, nil, logger, setup), setup: setup, ctx: ctx, ip: "192.0.2.1:1234", schema: schema, logs: logs}
 }
 
 func postJSON(h http.Handler, path, body string, ck *http.Cookie) *httptest.ResponseRecorder {

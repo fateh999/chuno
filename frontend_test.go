@@ -13,7 +13,7 @@ import (
 
 func TestAPIConfig(t *testing.T) {
 	cfg := testConfig(t, map[string]string{"STORAGE_SETTINGS_EDITABLE": "false", "SITE_NOTICE": "Demo install"})
-	h := newRouter(cfg, Options{}, nil, quietLogger, nil)
+	h := newRouter(cfg, Options{}, nil, nil, quietLogger, nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/config", nil))
 
@@ -50,7 +50,7 @@ func TestSPA(t *testing.T) {
 		"favicon.svg":      {Data: []byte("<svg/>")},
 		"assets/empty/x.a": {Data: []byte("x")},
 	})
-	h := newRouter(testConfig(t, nil), Options{}, nil, quietLogger, nil)
+	h := newRouter(testConfig(t, nil), Options{}, nil, nil, quietLogger, nil)
 
 	tests := []struct {
 		method, path string
@@ -89,7 +89,7 @@ func TestSPA(t *testing.T) {
 
 func TestSPANotBuilt(t *testing.T) {
 	withWebApp(t, fstest.MapFS{})
-	h := newRouter(testConfig(t, nil), Options{}, nil, quietLogger, nil)
+	h := newRouter(testConfig(t, nil), Options{}, nil, nil, quietLogger, nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "make build") {
