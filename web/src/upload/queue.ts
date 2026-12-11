@@ -6,9 +6,12 @@
 // straight to the bucket a few at a time, then registered with the API in a
 // batch. Any step can end in failed. Photo bytes never go to our server.
 //
-// Pause, resume and retry (#12) build on this: every photo's state is here,
-// a photo's id comes with its links (so registering it again is harmless),
-// and a blocked queue leaves the photos it didn't reach as waiting.
+// Pausing stops new work and lets what's under way finish. A request that
+// fails for a passing reason (no connection, the server busy) is tried again
+// after 1, 4 and 15 seconds before the photo fails as "connection lost";
+// Retry failed sends failed photos round again. Links last 15 minutes: older
+// than 12, or refused by the bucket, they are asked for again with the same
+// photo id, so the copies land in the same place.
 import type { ScannedPhoto } from './scan'
 import type { ResizeFn, Resized } from './resizer'
 import { ResizeError } from './resizer'
@@ -43,9 +46,13 @@ export interface QueueItem {
   /** From the links: the photo's id and a PUT link per size. */
   id?: string
   urls?: Record<string, string>
-  /** The next copy to PUT, and how many are not uploaded yet. */
+  /** When the links were handed out, and how often they were asked for again after the bucket refused them. */
+  linkedAt?: number
+  relinks?: number
+  /** The next copy to PUT, how many are not uploaded yet, and how many PUTs are under way. */
   next?: number
   left?: number
+  inflight?: number
   /** Total size of the copies. */
   bytes: number
 }
@@ -65,13 +72,28 @@ export interface Registration {
 
 /** The API calls the queue makes. */
 export interface UploadApi {
-  links(photos: { format: CopyFormat; sizes: number[]; bytes: number }[]): Promise<{ id: string; urls: Record<string, string> }[]>
+  links(photos: { id?: string; format: CopyFormat; sizes: number[]; bytes: number }[]): Promise<{ id: string; urls: Record<string, string> }[]>
   put(url: string, blob: Blob, contentType: string): Promise<void>
   register(photos: Registration[], last: boolean): Promise<void>
 }
 
 /** The server refused to go on (storage paused, limit reached, gallery closed). Its message is for the photographer. */
 export class BlockedError extends Error {}
+
+/** A request that failed: status 0 when there was no answer. */
+export class RequestError extends Error {
+  readonly status: number
+  constructor(status: number, message = `request failed: ${status}`) {
+    super(message)
+    this.status = status
+  }
+}
+
+/** Failures worth trying again: no answer, a timeout, too many requests, a server error. */
+export const passing = (e: unknown) => !(e instanceof RequestError) || e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500
+
+/** Default waits before each retry of a request. */
+export const RETRY_MS = [1000, 4000, 15000]
 
 export interface QueueOptions {
   sizes: number[]
@@ -86,6 +108,10 @@ export interface QueueOptions {
   ahead?: number
   /** Register what's uploaded at least this often, so the counts move. */
   flushMs?: number
+  /** Waits before each retry of a failed request. */
+  retryMs?: number[]
+  /** Links older than this are asked for again (they last 15 minutes). */
+  linkMs?: number
   /** Match keys of photos already in the gallery: they are skipped. */
   uploaded?: Iterable<string>
   onChange?: () => void
@@ -110,6 +136,8 @@ export interface Progress {
   originalBytes: number
   /** Set when the server stopped the upload. */
   blocked: string
+  /** Paused: nothing new starts. */
+  paused: boolean
   finished: boolean
 }
 
@@ -123,6 +151,7 @@ export class UploadQueue {
   private flushTimer: ReturnType<typeof setTimeout> | undefined
   private firstUploadedAt = 0
   private blocked = ''
+  private paused = false
   private settle: (() => void) | undefined
 
   constructor(photos: ScannedPhoto[], options: QueueOptions) {
@@ -135,15 +164,64 @@ export class UploadQueue {
       return skipped ? { photo, state: 'done', skipped, bytes: 0 } : { photo, state: 'waiting', bytes: 0 }
     })
     const { uploaded: _, ...rest } = options
-    this.o = { workers: 2, parallel: 4, batch: 25, ahead: 40, flushMs: 2000, ...rest }
+    this.o = { workers: 2, parallel: 4, batch: 25, ahead: 40, flushMs: 2000, retryMs: RETRY_MS, linkMs: 12 * 60_000, ...rest }
   }
 
-  /** Runs until every photo is done or failed, or the server blocks the upload. */
+  /** Runs until every photo is done or failed, the server blocks the upload, or it is paused. */
   run(): Promise<void> {
     return new Promise((resolve) => {
       this.settle = resolve
       this.pump()
     })
+  }
+
+  /** Stops starting new work. run() settles once what's under way is done. */
+  pause() {
+    this.paused = true
+    this.pump()
+  }
+
+  /** Goes on after a pause or a block. */
+  resume(): Promise<void> {
+    this.paused = false
+    this.blocked = ''
+    return this.run()
+  }
+
+  /**
+   * Puts failed photos back in line, keeping their ids. Photos the server
+   * now has (by match key) are done instead. Returns how many go round again.
+   */
+  retry(uploaded: Iterable<string> = []): number {
+    const there = new Set(uploaded)
+    let n = 0
+    for (const i of this.items) {
+      if (i.state !== 'failed') continue
+      if (there.has(photoMatchKey(i.photo))) Object.assign(i, { state: 'done', skipped: true, reason: undefined })
+      else {
+        Object.assign(i, { state: 'waiting', reason: undefined, urls: undefined, relinks: 0, bytes: 0 })
+        n++
+      }
+    }
+    this.pump()
+    return n
+  }
+
+  /** fn, tried again after each of retryMs while it fails for a passing reason. */
+  private async again<T>(fn: () => Promise<T>): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await fn()
+      } catch (e) {
+        if (e instanceof BlockedError || !passing(e) || attempt >= this.o.retryMs.length) throw e
+        await new Promise((r) => setTimeout(r, this.o.retryMs[attempt]))
+      }
+    }
+  }
+
+  /** Sends a photo back for new links, keeping its id and copies. */
+  private relink(item: QueueItem) {
+    Object.assign(item, { state: 'ready', urls: undefined, next: 0, left: undefined, linkedAt: undefined })
   }
 
   private count(...states: PhotoState[]) {
@@ -174,7 +252,11 @@ export class UploadQueue {
   /** Starts whatever work can start, and finishes when nothing is left. */
   private pump = () => {
     const o = this.o
-    const go = !this.blocked
+    const go = !this.blocked && !this.paused
+    // Links that are about to expire are asked for again before their copies go up.
+    for (const i of this.items) {
+      if ((i.state === 'linked' || i.state === 'uploading') && !i.inflight && i.linkedAt && Date.now() - i.linkedAt > o.linkMs) this.relink(i)
+    }
     // Resize ahead of the uploads, but not too far.
     while (go && this.resizing < o.workers && this.count('ready', 'linked', 'uploading', 'uploaded') + this.resizing < o.ahead) {
       const [item] = this.take('waiting', 1)
@@ -185,8 +267,8 @@ export class UploadQueue {
     const ready = this.count('ready')
     const more = this.count('waiting', 'resizing') > 0
     if (go && !this.linking && ready > 0 && (ready >= o.batch || this.putting === 0 || !more)) this.link(this.take('ready', o.batch))
-    // PUT copies, a few at a time, in order. Photos with links finish even after a block: they were let in.
-    while (this.putting < o.parallel) {
+    // PUT copies, a few at a time, in order. Photos with links finish even after a block (they were let in), not after a pause.
+    while (!this.paused && this.putting < o.parallel) {
       if (!this.putNext()) break
     }
     // Register a full batch, the rest at the end, and whatever is uploaded every flushMs.
@@ -235,13 +317,13 @@ export class UploadQueue {
   private link(batch: QueueItem[]) {
     this.linking = true
     for (const i of batch) i.state = 'linked'
-    this.o.api
-      .links(batch.map((i) => ({ format: i.resized!.format, sizes: this.o.sizes, bytes: i.bytes })))
+    this.again(() => this.o.api.links(batch.map((i) => ({ ...(i.id ? { id: i.id } : {}), format: i.resized!.format, sizes: this.o.sizes, bytes: i.bytes }))))
       .then(
         (links) =>
           batch.forEach((item, n) => {
             item.id = links[n].id
             item.urls = links[n].urls
+            item.linkedAt = Date.now()
             item.next = 0
             item.left = item.resized!.copies.length
           }),
@@ -265,22 +347,32 @@ export class UploadQueue {
     if (!item) return false
     item.state = 'uploading'
     const copy = item.resized!.copies[item.next!++]
+    const urls = item.urls!
     this.putting++
-    this.o.api
-      .put(item.urls![copy.size], copy.blob, CONTENT_TYPE[item.resized!.format])
+    item.inflight = (item.inflight ?? 0) + 1
+    this.again(() => this.o.api.put(urls[copy.size], copy.blob, CONTENT_TYPE[item.resized!.format]))
       .then(
         () => {
-          if (item.state !== 'uploading') return
+          // Links asked for again while this was under way: the copy goes up again with the new ones.
+          if (item.state !== 'uploading' || item.urls !== urls) return
           item.left!--
           if (item.left === 0) {
             item.state = 'uploaded'
             if (this.count('uploaded') === 1) this.firstUploadedAt = Date.now()
           }
         },
-        () => this.fail(item, 'connection'),
+        (e: unknown) => {
+          if (item.state !== 'uploading' || item.urls !== urls) return
+          // The bucket refused the link (most likely expired): ask for new ones once.
+          if (e instanceof RequestError && e.status === 403 && !item.relinks) {
+            item.relinks = 1
+            this.relink(item)
+          } else this.fail(item, 'connection')
+        },
       )
       .finally(() => {
         this.putting--
+        item.inflight!--
         this.pump()
       })
     return true
@@ -290,8 +382,8 @@ export class UploadQueue {
     this.registering = true
     for (const i of batch) i.state = 'registering'
     const last = this.count('waiting', 'resizing', 'ready', 'linked', 'uploading', 'uploaded') === 0
-    this.o.api
-      .register(
+    this.again(() =>
+      this.o.api.register(
         batch.map((i) => ({
           id: i.id!,
           function: i.photo.function,
@@ -303,7 +395,8 @@ export class UploadQueue {
           originalBytes: i.photo.file.size,
         })),
         last,
-      )
+      ),
+    )
       .then(
         () => {
           for (const i of batch) {
@@ -326,7 +419,7 @@ export class UploadQueue {
 
   progress(): Progress {
     const fns = new Map<string, FunctionProgress>()
-    const p: Progress = { total: this.items.length, done: 0, skipped: 0, failed: [], functions: [], uploadedBytes: 0, originalBytes: 0, blocked: this.blocked, finished: false }
+    const p: Progress = { total: this.items.length, done: 0, skipped: 0, failed: [], functions: [], uploadedBytes: 0, originalBytes: 0, blocked: this.blocked, paused: this.paused, finished: false }
     for (const i of this.items) {
       const name = i.photo.function
       const f = fns.get(name) ?? { name, total: 0, done: 0, failed: 0 }

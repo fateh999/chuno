@@ -105,7 +105,7 @@ function FolderCheckCard({ check, heicUnsupported }: { check: FolderCheck; heicU
   )
 }
 
-function FailedCard({ failed }: { failed: Progress['failed'] }) {
+function FailedCard({ failed, onRetry, retrying }: { failed: Progress['failed']; onRetry: () => void; retrying: boolean }) {
   const shown = failed.slice(0, 8)
   return (
     <Card tight>
@@ -119,6 +119,9 @@ function FailedCard({ failed }: { failed: Progress['failed'] }) {
         ))}
         {failed.length > shown.length && <span>{`and ${n(failed.length - shown.length)} more`}</span>}
       </span>
+      <Button variant="tonal" className="btn-retry" disabled={retrying} onClick={onRetry}>
+        Retry failed
+      </Button>
     </Card>
   )
 }
@@ -150,7 +153,11 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
   const [notice, setNotice] = useState('')
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const queue = useRef<{ q: UploadQueue; close: () => void; driving: boolean } | null>(null)
+  const [retrying, setRetrying] = useState(false)
+  // Under way or paused: not finished and not stopped by the server.
   const running = !!run && !run.progress.finished && !run.progress.blocked
+  const paused = running && run.progress.paused
   const canShare = useCan('galleries.manage')
   const [sharing, setSharing] = useState(false)
 
@@ -177,11 +184,11 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
 
   // Closing the tab stops the upload: ask first.
   useEffect(() => {
-    if (!running) return
+    if (!running || paused) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [running])
+  }, [running, paused])
 
   async function start(files: PathFile[]) {
     if (!status || running) return
@@ -198,7 +205,7 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
     setNotice('')
     const pool = resizerPool(workerCount())
     let timer: ReturnType<typeof setTimeout> | undefined
-    const queue: UploadQueue = new UploadQueue(photos, {
+    const q: UploadQueue = new UploadQueue(photos, {
       sizes: status.sizes,
       resize: pool.resize,
       api: uploadApi(id),
@@ -207,16 +214,41 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
       onChange: () => {
         timer ??= setTimeout(() => {
           timer = undefined
-          setRun((r) => r && { ...r, progress: queue.progress(), elapsed: Date.now() - r.startedAt })
+          setRun((r) => r && { ...r, progress: q.progress(), elapsed: Date.now() - r.startedAt })
         }, 150)
       },
     })
-    setRun({ check: scan.check, heicUnsupported, progress: queue.progress(), startedAt: Date.now(), elapsed: 0, usedBefore: status.usedBytes })
-    await queue.run()
-    pool.close()
-    clearTimeout(timer)
-    setRun((r) => r && { ...r, progress: queue.progress() })
-    await load()
+    queue.current = { q, close: pool.close, driving: false }
+    setRun({ check: scan.check, heicUnsupported, progress: q.progress(), startedAt: Date.now(), elapsed: 0, usedBefore: status.usedBytes })
+    await drive(() => q.run())
+  }
+
+  /** Runs the queue until it settles (done, stopped or paused), then shows where it stands. */
+  async function drive(go: (q: UploadQueue) => Promise<void>) {
+    const cur = queue.current
+    if (!cur || cur.driving) return
+    cur.driving = true
+    await go(cur.q)
+    cur.driving = false
+    const p = cur.q.progress()
+    // The workers hold memory: let them go while nothing runs. They start again on the next photo.
+    cur.close()
+    setRun((r) => r && { ...r, progress: p })
+    if (!p.paused) await load()
+  }
+
+  /** "Retry failed": photos the server has since got count as done, the rest go round again. */
+  async function retryFailed() {
+    const cur = queue.current
+    if (!cur) return
+    setRetrying(true)
+    const res = await getJSON<UploadStatus>(`/api/galleries/${encodeURIComponent(id)}/upload`)
+    setRetrying(false)
+    const keys = 'data' in res ? res.data.uploaded.map((u) => matchKey(u.function, u.filename, u.bytes)) : []
+    cur.q.retry(keys)
+    setRun((r) => r && { ...r, progress: cur.q.progress() })
+    // Already running: the queue picks them up. Otherwise start it.
+    await drive((q) => q.resume())
   }
 
   const onDrop = (e: DragEvent) => {
@@ -228,7 +260,7 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
   const g = status?.gallery
   const p = run?.progress
   let sub: string | undefined
-  if (g && p && !p.finished && !p.blocked) sub = `${eventLabel(g.eventType)} · uploading ${photosText(p.total)}`
+  if (g && p && running) sub = `${eventLabel(g.eventType)} · ${paused ? 'paused' : 'uploading'} ${photosText(p.total)}`
   else if (g) sub = `${eventLabel(g.eventType)} · ${longDate(g.eventDate)} · ${g.photos ? photosText(g.photos) : 'No photos yet'}`
 
   const picker = (
@@ -251,6 +283,22 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
       <div className="page-head-row">
         <GalleryHead title={g?.name ?? (error ? 'Gallery not found' : '')} sub={sub} />
         <div className="page-head-actions">
+          {running && (
+            <Button
+              variant="outlined"
+              className="btn-medium"
+              onClick={() => {
+                const cur = queue.current
+                if (!cur) return
+                if (paused) void drive((q) => q.resume())
+                else cur.q.pause()
+                // Time left counts time spent uploading, not paused.
+                setRun((r) => r && { ...r, progress: cur.q.progress(), startedAt: Date.now() - r.elapsed })
+              }}
+            >
+              {paused ? 'Resume' : 'Pause'}
+            </Button>
+          )}
           {p && !running && (
             <Button variant="tonal" className="btn-medium" icon="upload" disabled={!!status?.blocked} onClick={() => input.current?.click()}>
               Add another folder
@@ -315,10 +363,10 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
                   <b>{n(p.done)}</b> of {n(p.total)} uploaded
                 </span>
                 <span className="upload-left">
-                  {running ? `${timeLeft(p.done - p.skipped, p.total - p.skipped, run.elapsed)} · keep this tab open` : p.blocked ? 'Stopped' : p.failed.length ? 'Finished' : 'All done'}
+                  {paused ? 'Paused' : running ? `${timeLeft(p.done - p.skipped, p.total - p.skipped, run.elapsed)} · keep this tab open` : p.blocked ? 'Stopped' : p.failed.length ? 'Finished' : 'All done'}
                 </span>
               </div>
-              <WaveProgress value={p.total ? p.done / p.total : 0} moving={running} />
+              <WaveProgress value={p.total ? p.done / p.total : 0} moving={running && !paused} />
               {p.blocked && (
                 <p role="alert" className="form-notice">
                   {p.blocked}
@@ -330,7 +378,7 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
             </section>
           </div>
           <aside className="split-side">
-            {p.failed.length > 0 && <FailedCard failed={p.failed} />}
+            {p.failed.length > 0 && <FailedCard failed={p.failed} retrying={retrying} onRetry={() => void retryFailed()} />}
             <FolderCheckCard check={run.check} heicUnsupported={run.heicUnsupported} />
             <StorageCard added={p.uploadedBytes} used={running ? run.usedBefore + p.uploadedBytes : status.usedBytes} limitGB={status.limitGB} />
           </aside>
