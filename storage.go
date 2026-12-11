@@ -1,6 +1,7 @@
 package chuno
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -327,7 +328,11 @@ func failureMessage(f storage.Failure) string {
 // seen (and a new one if the variables point somewhere else), so galleries can
 // keep which storage they were made with.
 func (s *storageAPI) current(r *http.Request, q *dbgen.Queries) (*dbgen.StorageConfig, error) {
-	ctx := r.Context()
+	return s.currentIn(r.Context(), q)
+}
+
+// currentIn is current outside a request, for background jobs.
+func (s *storageAPI) currentIn(ctx context.Context, q *dbgen.Queries) (*dbgen.StorageConfig, error) {
 	env := s.cfg.S3
 	row, err := q.GetCurrentStorageConfig(ctx)
 	switch {

@@ -55,6 +55,13 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, queue *jobs.Qu
 	if queue != nil {
 		galleries.jobs(queue)
 	}
+	if cfg.BackupsEnabled {
+		backups := newBackupsAPI(s, queue)
+		if queue != nil {
+			backups.jobs(queue)
+		}
+		backups.routes(r)
+	}
 	galleries.routes(r)
 	galleries.uploadRoutes(r)
 	galleries.pageRoutes(r)

@@ -105,6 +105,27 @@ func (q *Queries) GetJob(ctx context.Context, id int64) (Job, error) {
 	return i, err
 }
 
+const jobsActive = `-- name: JobsActive :one
+SELECT EXISTS (
+    SELECT 1 FROM jobs
+    WHERE kind = ANY($1::text[]) AND failed_at IS NULL
+      AND (locked_until > $2 OR (unique_key IS NULL AND attempts = 0))
+)::boolean
+`
+
+type JobsActiveParams struct {
+	Kinds []string
+	Now   pgtype.Timestamptz
+}
+
+// Whether a job of these kinds is running now, or queued and not yet tried.
+func (q *Queries) JobsActive(ctx context.Context, arg JobsActiveParams) (bool, error) {
+	row := q.db.QueryRow(ctx, jobsActive, arg.Kinds, arg.Now)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const listJobs = `-- name: ListJobs :many
 SELECT id, kind, payload, unique_key, every_seconds, run_at, attempts, max_attempts, locked_until, last_error, failed_at, created_at FROM jobs ORDER BY id
 `
@@ -167,6 +188,25 @@ func (q *Queries) RescheduleJob(ctx context.Context, arg RescheduleJobParams) er
 		arg.ID,
 	)
 	return err
+}
+
+const retryJobsNow = `-- name: RetryJobsNow :execrows
+UPDATE jobs SET run_at = least(run_at, $1)
+WHERE kind = $2 AND unique_key IS NULL AND failed_at IS NULL
+`
+
+type RetryJobsNowParams struct {
+	Now  pgtype.Timestamptz
+	Kind string
+}
+
+// Moves the waiting one-off jobs of a kind to now, instead of adding another.
+func (q *Queries) RetryJobsNow(ctx context.Context, arg RetryJobsNowParams) (int64, error) {
+	result, err := q.db.Exec(ctx, retryJobsNow, arg.Now, arg.Kind)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const scheduleJob = `-- name: ScheduleJob :exec
