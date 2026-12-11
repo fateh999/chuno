@@ -115,3 +115,27 @@ WHERE p.gallery_id = @gallery_id
 
 -- name: CountMaybe :one
 SELECT count(*) FROM picks WHERE gallery_id = $1 AND status = 'maybe';
+
+-- name: SubmitGallery :one
+-- The family sends the selection: it can't change until the studio
+-- reopens it.
+UPDATE galleries
+SET status = 'submitted', submitted_at = now(), submitted_device_id = @device_id, updated_at = now()
+WHERE id = @id AND status = 'shared' AND deleted_at IS NULL
+RETURNING *;
+
+-- name: SubmissionStats :one
+-- For Selection sent and the gallery page: photos any phone swiped, phones
+-- that opened the link, and the time they spent picking.
+SELECT
+    (SELECT count(DISTINCT v.photo_id) FROM photo_views v WHERE v.gallery_id = @gallery_id)::bigint AS seen,
+    (SELECT count(*) FROM client_devices d WHERE d.gallery_id = @gallery_id)::bigint AS devices,
+    (SELECT coalesce(sum(d.active_seconds), 0) FROM client_devices d WHERE d.gallery_id = @gallery_id)::bigint AS seconds;
+
+-- name: LatestPicks :many
+-- The newest picks, for the gallery page's thumbnails.
+SELECT p.id, p.filename, p.width, p.height, p.key_400
+FROM picks k JOIN photos p ON p.id = k.photo_id
+WHERE k.gallery_id = @gallery_id AND k.status = 'picked'
+ORDER BY k.set_at DESC, p.id
+LIMIT @count;

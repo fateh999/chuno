@@ -57,7 +57,7 @@ func (c *clientAPI) review(w http.ResponseWriter, r *http.Request) {
 	if err != nil || offset < 0 {
 		offset = 0
 	}
-	c.openGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (any, error) {
+	c.sentGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (any, error) {
 		rows, err := q.ReviewPhotos(r.Context(), dbgen.ReviewPhotosParams{GalleryID: row.ID, Status: status})
 		if err != nil {
 			return nil, err

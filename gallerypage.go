@@ -37,6 +37,7 @@ func (g *galleriesAPI) pageRoutes(r chi.Router) {
 		r.Use(g.requirePermission(auth.PermGalleriesManage))
 		r.Post("/api/galleries/{id}/share", g.share)
 		r.Post("/api/galleries/{id}/extend", g.extend)
+		r.Post("/api/galleries/{id}/reopen", g.reopen)
 	})
 }
 
@@ -58,6 +59,21 @@ type galleryPage struct {
 	PINCode string `json:"pinCode"`
 	// Devices is how many phones have opened the link.
 	Devices int64 `json:"devices"`
+	// Submission is the sent selection, nil until the family sends it.
+	Submission *gallerySubmission `json:"submission"`
+}
+
+// latestPicks is how many of the newest picks the submitted card shows.
+const latestPicks = 8
+
+// gallerySubmission is the gallery page's Selection card once the family
+// sent their picks.
+type gallerySubmission struct {
+	// Seconds is the time every phone spent picking.
+	Seconds int64 `json:"seconds"`
+	// Latest are the newest picks' thumbnails. Empty when the gallery's
+	// storage can't be used.
+	Latest []thumbnail `json:"latest"`
 }
 
 // clientLink is the family's link to a gallery.
@@ -77,9 +93,19 @@ func (g *galleriesAPI) page(r *http.Request, q *dbgen.Queries, row dbgen.Gallery
 		p.Functions = append(p.Functions, galleryFunction{ID: f.ID.String(), Name: f.Name, Photos: f.Photos})
 		photos += f.Photos
 	}
-	p.gallery = toGallery(row, photos, 0, time.Now())
+	picks, err := q.CountPicks(r.Context(), row.ID)
+	if err != nil {
+		return galleryPage{}, err
+	}
+	now := time.Now()
+	p.gallery = toGallery(row, photos, picks, now)
 	if p.Devices, err = q.CountClientDevices(r.Context(), row.ID); err != nil {
 		return galleryPage{}, err
+	}
+	if p.SubmittedAt != nil {
+		if p.Submission, err = g.submission(r, q, row, now); err != nil {
+			return galleryPage{}, err
+		}
 	}
 	if u := userOf(r); u != nil && auth.Can(u.Role, auth.PermGalleriesManage) {
 		p.Link = g.clientLink(row.LinkToken)
@@ -102,10 +128,45 @@ func (g *galleriesAPI) get(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		p, err = g.page(r, q, row)
-		return err
+		if p, err = g.page(r, q, row); err != nil {
+			return err
+		}
+		// Opening the page is seeing the sent selection: it's no longer New
+		// on the dashboard. This answer still says New, for the page to show.
+		return q.SeeSubmission(r.Context(), id)
 	})
 	g.writePage(w, r, p, err)
+}
+
+// submission loads the submitted card for row.
+func (g *galleriesAPI) submission(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, now time.Time) (*gallerySubmission, error) {
+	st, err := q.SubmissionStats(r.Context(), row.ID)
+	if err != nil {
+		return nil, err
+	}
+	s := &gallerySubmission{Seconds: st.Seconds, Latest: []thumbnail{}}
+	sc, err := q.GetStorageConfig(r.Context(), row.StorageConfigID)
+	if err != nil {
+		return nil, err
+	}
+	bucket, err := g.bucketFor(&sc)
+	if err != nil {
+		g.logger.WarnContext(r.Context(), "gallery storage unusable", "gallery_id", row.ID.String(), "err", err)
+		return s, nil
+	}
+	rows, err := q.LatestPicks(r.Context(), dbgen.LatestPicksParams{GalleryID: row.ID, Count: latestPicks})
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range rows {
+		u, err := bucket.PresignGet(r.Context(), p.Key400, now)
+		if err != nil {
+			return nil, err
+		}
+		w, h := copySize(int(p.Width), int(p.Height), sizeGrid)
+		s.Latest = append(s.Latest, thumbnail{ID: p.ID.String(), Filename: p.Filename, URL: u, Width: w, Height: h})
+	}
+	return s, nil
 }
 
 // errConflict refuses a change for a reason the user can act on.
@@ -183,6 +244,19 @@ func (g *galleriesAPI) share(w http.ResponseWriter, r *http.Request) {
 func (g *galleriesAPI) extend(w http.ResponseWriter, r *http.Request) {
 	g.change(w, r, func(q *dbgen.Queries, row dbgen.Gallery) (dbgen.Gallery, error) {
 		return q.ExtendGallery(r.Context(), row.ID)
+	})
+}
+
+// POST /api/galleries/{id}/reopen: the family can change their sent
+// selection again. Picks are kept and the link gets 3 more days. Reopening
+// a selection that isn't sent changes nothing.
+func (g *galleriesAPI) reopen(w http.ResponseWriter, r *http.Request) {
+	g.change(w, r, func(q *dbgen.Queries, row dbgen.Gallery) (dbgen.Gallery, error) {
+		if row.Status != statusSubmitted {
+			return row, nil
+		}
+		g.logger.InfoContext(r.Context(), "selection reopened", "gallery_id", row.ID.String(), "user_id", userOf(r).ID)
+		return q.ReopenGallery(r.Context(), row.ID)
 	})
 }
 

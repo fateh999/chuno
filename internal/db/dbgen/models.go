@@ -20,28 +20,30 @@ type ClientDevice struct {
 }
 
 type Gallery struct {
-	ID              pgtype.UUID
-	Name            string
-	EventType       string
-	EventDate       pgtype.Date
-	AlbumLimit      int32
-	ExpiryDays      int32
-	FirstSharedAt   pgtype.Timestamptz
-	PinEnabled      bool
-	Watermark       bool
-	FullQuality     bool
-	Downloads       string
-	Status          string
-	SubmittedAt     pgtype.Timestamptz
-	StorageConfigID pgtype.UUID
-	CreatedBy       pgtype.UUID
-	CreatedAt       pgtype.Timestamptz
-	UpdatedAt       pgtype.Timestamptz
-	LastUploadAt    pgtype.Timestamptz
-	LinkToken       string
-	AllowMaybe      bool
-	Pin             *string
-	DeletedAt       pgtype.Timestamptz
+	ID                pgtype.UUID
+	Name              string
+	EventType         string
+	EventDate         pgtype.Date
+	AlbumLimit        int32
+	ExpiryDays        int32
+	FirstSharedAt     pgtype.Timestamptz
+	PinEnabled        bool
+	Watermark         bool
+	FullQuality       bool
+	Downloads         string
+	Status            string
+	SubmittedAt       pgtype.Timestamptz
+	StorageConfigID   pgtype.UUID
+	CreatedBy         pgtype.UUID
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	LastUploadAt      pgtype.Timestamptz
+	LinkToken         string
+	AllowMaybe        bool
+	Pin               *string
+	DeletedAt         pgtype.Timestamptz
+	SubmittedDeviceID pgtype.UUID
+	SubmissionSeenAt  pgtype.Timestamptz
 }
 
 type GalleryFunction struct {
