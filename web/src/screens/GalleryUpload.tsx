@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { COOKIE_PATH } from '../components/cookie'
 import { Icon } from '../components/Icon'
 import { AppShell } from '../components/navigation'
@@ -9,6 +9,7 @@ import { uploadApi, type UploadStatus } from '../upload/api'
 import { FAIL_TEXT, type FunctionProgress, matchKey, type Progress, UploadQueue } from '../upload/queue'
 import { canDecode, resizerPool, workerCount } from '../upload/resizer'
 import { filesFromDrop, filesFromInput, scanFiles, type FolderCheck, type PathFile } from '../upload/scan'
+import { idbStore, savedIds, snapshot, type SavedUpload } from '../upload/saved'
 import { sizeText, timeLeft } from '../upload/sizes'
 import { GalleryHead } from './NewGallery'
 
@@ -32,6 +33,8 @@ interface Run {
   elapsed: number
   /** Storage in use when the upload started. */
   usedBefore: number
+  /** Picking up an upload the tab closed on. */
+  resumed: boolean
 }
 
 /** The wavy progress line from the design: a wave up to the progress, a flat track after. */
@@ -75,8 +78,15 @@ function FunctionRows({ functions }: { functions: FunctionProgress[] }) {
   )
 }
 
+/** How much of a saved upload is in: the server's word, or what this browser saw if that's more. */
+function savedDone(saved: SavedUpload, uploaded: UploadStatus['uploaded']) {
+  const there = new Set(uploaded.map((u) => matchKey(u.function, u.filename, u.bytes)))
+  return Math.max(saved.done, saved.photos.filter((p) => there.has(p.key)).length)
+}
+
 /** What a folder dropped again skipped. */
-function skippedText(p: Progress) {
+function skippedText(p: Progress, resumed: boolean) {
+  if (resumed) return `Picked up where it stopped: ${photosText(p.skipped)} ${p.skipped === 1 ? 'was' : 'were'} already uploaded.`
   if (p.skipped === p.total) return `Nothing new to upload: ${p.total === 1 ? 'this photo is' : `all ${photosText(p.total)} in this folder are`} already in the gallery.`
   return `Skipped ${photosText(p.skipped)} already in the gallery.`
 }
@@ -153,8 +163,12 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
   const [notice, setNotice] = useState('')
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const queue = useRef<{ q: UploadQueue; close: () => void; driving: boolean } | null>(null)
+  const queue = useRef<{ q: UploadQueue; close: () => void; driving: boolean; folder: string } | null>(null)
   const [retrying, setRetrying] = useState(false)
+  // The upload this gallery's tab closed on, saved in this browser.
+  const store = useMemo(() => idbStore(), [])
+  const [saved, setSaved] = useState<SavedUpload | null>(null)
+  const lastSave = useRef(0)
   // Under way or paused: not finished and not stopped by the server.
   const running = !!run && !run.progress.finished && !run.progress.blocked
   const paused = running && run.progress.paused
@@ -180,7 +194,25 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
   )
   useEffect(() => {
     void load()
-  }, [load])
+    void store.load(id).then((s) => setSaved(s && s.done < s.total ? s : null))
+  }, [load, store, id])
+
+  // Closing the tab: save where it got to.
+  useEffect(() => {
+    const save = () => persist(true)
+    window.addEventListener('pagehide', save)
+    return () => window.removeEventListener('pagehide', save)
+  })
+
+  /** Saves where the queue stands. A finished upload is forgotten unless a photo failed for the connection: retrying can't open an unreadable file. */
+  function persist(now = false) {
+    const cur = queue.current
+    if (!cur || (!now && Date.now() - lastSave.current < 2000)) return
+    lastSave.current = Date.now()
+    const p = cur.q.progress()
+    if (p.finished && !p.failed.some((f) => f.reason === 'connection')) void store.clear(id)
+    else void store.save(snapshot(id, cur.folder, cur.q))
+  }
 
   // Closing the tab stops the upload: ask first.
   useEffect(() => {
@@ -211,15 +243,22 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
       api: uploadApi(id),
       workers: workerCount(),
       uploaded: status.uploaded.map((u) => matchKey(u.function, u.filename, u.bytes)),
+      // Picking up after the tab closed: photos cut off mid-upload keep their ids.
+      ids: savedIds(saved ?? undefined),
       onChange: () => {
         timer ??= setTimeout(() => {
           timer = undefined
           setRun((r) => r && { ...r, progress: q.progress(), elapsed: Date.now() - r.startedAt })
+          persist()
         }, 150)
       },
     })
-    queue.current = { q, close: pool.close, driving: false }
-    setRun({ check: scan.check, heicUnsupported, progress: q.progress(), startedAt: Date.now(), elapsed: 0, usedBefore: status.usedBytes })
+    const folder = files[0].path.split('/')[0] || 'Photos'
+    const resumed = !!saved && saved.folder === folder
+    setSaved(null)
+    queue.current = { q, close: pool.close, driving: false, folder }
+    persist(true)
+    setRun({ check: scan.check, heicUnsupported, progress: q.progress(), startedAt: Date.now(), elapsed: 0, usedBefore: status.usedBytes, resumed })
     await drive(() => q.run())
   }
 
@@ -233,6 +272,7 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
     const p = cur.q.progress()
     // The workers hold memory: let them go while nothing runs. They start again on the next photo.
     cur.close()
+    persist(true)
     setRun((r) => r && { ...r, progress: p })
     if (!p.paused) await load()
   }
@@ -291,7 +331,10 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
                 const cur = queue.current
                 if (!cur) return
                 if (paused) void drive((q) => q.resume())
-                else cur.q.pause()
+                else {
+                  cur.q.pause()
+                  persist(true)
+                }
                 // Time left counts time spent uploading, not paused.
                 setRun((r) => r && { ...r, progress: cur.q.progress(), startedAt: Date.now() - r.elapsed })
               }}
@@ -337,8 +380,17 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
                   <Icon name="upload" size={56} strokeWidth={1.6} />
                 </span>
               </span>
-              <h2>Drop the event folder here</h2>
-              <p>Each subfolder becomes a function. Photos are resized on your computer and go straight to your storage.</p>
+              {saved ? (
+                <>
+                  <h2>Pick up where you stopped</h2>
+                  <p>{`${n(savedDone(saved, status.uploaded))} of ${photosText(saved.total)} from “${saved.folder}” are uploaded. Choose the same folder to upload the rest: photos already in the gallery are skipped.`}</p>
+                </>
+              ) : (
+                <>
+                  <h2>Drop the event folder here</h2>
+                  <p>Each subfolder becomes a function. Photos are resized on your computer and go straight to your storage.</p>
+                </>
+              )}
               {(status.blocked || notice) && (
                 <p role="alert" className="form-notice">
                   {status.blocked || notice}
@@ -347,6 +399,17 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
               <Button icon="upload" disabled={!!status.blocked} onClick={() => input.current?.click()}>
                 Choose folder
               </Button>
+              {saved && (
+                <Button
+                  variant="text"
+                  onClick={() => {
+                    void store.clear(id)
+                    setSaved(null)
+                  }}
+                >
+                  Start over
+                </Button>
+              )}
             </section>
           </div>
           <aside className="split-side">
@@ -372,8 +435,14 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
                   {p.blocked}
                 </p>
               )}
-              {p.skipped > 0 && <span className="muted">{skippedText(p)}</span>}
-              {p.done > p.skipped && <span className="muted">{`Resized on your computer: ${sizeText(p.uploadedBytes)} instead of ${sizeText(p.originalBytes)}.`}</span>}
+              {p.skipped > 0 && <span className="muted">{skippedText(p, run.resumed)}</span>}
+              {(p.done > p.skipped || running) && (
+                <span className="muted">
+                  {[p.done > p.skipped && `Resized on your computer: ${sizeText(p.uploadedBytes)} instead of ${sizeText(p.originalBytes)}.`, running && 'If the tab closes, it picks up where it stopped.']
+                    .filter(Boolean)
+                    .join(' ')}
+                </span>
+              )}
               <FunctionRows functions={p.functions} />
             </section>
           </div>
