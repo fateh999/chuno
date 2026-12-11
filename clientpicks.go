@@ -333,8 +333,10 @@ func (c *clientAPI) syncPicks(w http.ResponseWriter, r *http.Request) {
 		since = t
 	}
 	c.sentGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, _ time.Time) (any, error) {
-		if err := q.TouchClientDevice(r.Context(), dbgen.TouchClientDeviceParams{GalleryID: row.ID, DeviceID: device}); err != nil {
-			return nil, err
+		if !previewing(r) {
+			if err := q.TouchClientDevice(r.Context(), dbgen.TouchClientDeviceParams{GalleryID: row.ID, DeviceID: device}); err != nil {
+				return nil, err
+			}
 		}
 		// The cursor is the database's time, like updated_at: this
 		// machine's clock may differ.

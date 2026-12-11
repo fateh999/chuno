@@ -74,7 +74,7 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
     if (dMaybe) setMaybe((n) => n + dMaybe)
     setLoaded((had) => (had ? { ...had, photos: had.photos.map((p) => (statuses.has(p.id) ? { ...p, status: statuses.get(p.id)! } : p)) } : had))
   }
-  const sync = usePickSync(token, { picks: view.picks ?? 0, albumLimit: view.albumLimit }, {
+  const sync = usePickSync(token, { picks: view.picks ?? 0, albumLimit: view.albumLimit, preview: view.preview }, {
     onRemote: (changes) => setStatuses(new Map(changes.map((c) => [c.photoId, c.status]))),
     onFull: (changes) => {
       setStatuses(new Map(changes.map((c) => [c.photoId, c.before])))
@@ -201,7 +201,7 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
           </span>
           {!sent && (
             <span className="muted-inline" role="status">
-              {sync.offline ? 'Saved on this phone' : sync.save === 'retrying' ? 'Not saved yet. Trying again…' : 'Saved automatically'}
+              {view.preview ? 'Not saved: preview' : sync.offline ? 'Saved on this phone' : sync.save === 'retrying' ? 'Not saved yet. Trying again…' : 'Saved automatically'}
             </span>
           )}
         </div>

@@ -39,6 +39,8 @@ export interface ClientView {
   functions?: ClientFunction[]
   /** This phone pressed Start selecting before: show Welcome back. */
   returning?: boolean
+  /** "Preview as client": the studio is looking, and nothing is saved. */
+  preview?: boolean
   /** Only when state is 'submitted': the sent selection. */
   submission?: Submission
 }

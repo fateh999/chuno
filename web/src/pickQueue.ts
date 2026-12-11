@@ -83,3 +83,31 @@ export function idbPickQueue(idb: IDBFactory | undefined = globalThis.indexedDB)
     },
   }
 }
+
+/**
+ * The queue for "Preview as client": in this tab only, so the studio's
+ * swipes show across the preview's pages but never reach the selection,
+ * and are gone when the tab closes.
+ */
+export function sessionPickQueue(storage: Storage | undefined = globalThis.sessionStorage): PickQueue {
+  const key = (token: string) => `chuno.preview.${token}`
+  const read = (token: string): QueuedChange[] => {
+    try {
+      return JSON.parse(storage?.getItem(key(token)) ?? '[]') as QueuedChange[]
+    } catch {
+      return []
+    }
+  }
+  const write = (token: string, changes: QueuedChange[]) => {
+    try {
+      storage?.setItem(key(token), JSON.stringify(changes))
+    } catch {
+      // Storage full or refused: the swipes last while the page is open.
+    }
+  }
+  return {
+    load: async (token) => read(token),
+    put: async (token, change) => write(token, [...read(token).filter((c) => c.photoId !== change.photoId), change]),
+    remove: async (token, sent) => write(token, read(token).filter((c) => !sent.some((s) => s.photoId === c.photoId && s.at === c.at))),
+  }
+}

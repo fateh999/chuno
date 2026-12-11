@@ -320,6 +320,8 @@ export function ClientLink({ token, page }: { token: string; page?: 'pick' | 're
   useEffect(fetchView, [fetchView])
 
   const start = async (functionId?: string) => {
+    // A preview isn't a phone starting: nothing to record.
+    if (view?.preview) return nav.go(pickPath(token, functionId))
     setBusy(true)
     const res = await startSelecting(token)
     setBusy(false)
@@ -360,14 +362,27 @@ export function ClientLink({ token, page }: { token: string; page?: 'pick' | 're
     )
   }
   const v = load.view
-  if (v.state === 'expired') return <ClientExpired view={v} />
-  if (v.state === 'closed') return <ClientClosed />
-  if (v.state === 'pin' && askPin) return <ClientPin view={v} token={token} onOpen={onUnlocked} />
-  if (page === 'review' && (v.state === 'open' || v.state === 'submitted')) return <ClientReview token={token} view={v} />
-  if (v.state === 'submitted') return v.submission?.byThisPhone ? <ClientDone token={token} view={v} /> : <ClientSentOther token={token} view={v} />
-  if (page === 'pick' && v.state === 'open') {
-    return <ClientSwipe token={token} view={v} startFunction={new URLSearchParams(window.location.search).get('function') ?? undefined} />
+  const screen = clientScreen(v)
+  if (!v.preview) return screen
+  return (
+    <div className="client-preview">
+      <p className="preview-banner" role="status">
+        Preview: your swipes aren't saved
+      </p>
+      {screen}
+    </div>
+  )
+
+  function clientScreen(v: ClientView) {
+    if (v.state === 'expired') return <ClientExpired view={v} />
+    if (v.state === 'closed') return <ClientClosed />
+    if (v.state === 'pin' && askPin) return <ClientPin view={v} token={token} onOpen={onUnlocked} />
+    if (page === 'review' && (v.state === 'open' || v.state === 'submitted')) return <ClientReview token={token} view={v} />
+    if (v.state === 'submitted') return v.submission?.byThisPhone ? <ClientDone token={token} view={v} /> : <ClientSentOther token={token} view={v} />
+    if (page === 'pick' && v.state === 'open') {
+      return <ClientSwipe token={token} view={v} startFunction={new URLSearchParams(window.location.search).get('function') ?? undefined} />
+    }
+    if (v.state === 'open' && v.returning) return <ClientResume view={v} busy={busy} onContinue={(fn) => void start(fn)} />
+    return <ClientWelcome view={v} token={token} busy={busy} onStart={v.state === 'pin' ? () => setAskPin(true) : () => void start()} />
   }
-  if (v.state === 'open' && v.returning) return <ClientResume view={v} busy={busy} onContinue={(fn) => void start(fn)} />
-  return <ClientWelcome view={v} token={token} busy={busy} onStart={v.state === 'pin' ? () => setAskPin(true) : () => void start()} />
 }

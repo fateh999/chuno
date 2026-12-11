@@ -140,7 +140,7 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
   const loading = useRef(false)
   const setStatuses = (statuses: Map<string, PickStatus>) =>
     setLoaded((had) => (had ? { ...had, photos: had.photos.map((p) => (statuses.has(p.id) ? { ...p, status: statuses.get(p.id)! } : p)) } : had))
-  const sync = usePickSync(token, { picks: view.picks ?? 0, albumLimit: view.albumLimit }, {
+  const sync = usePickSync(token, { picks: view.picks ?? 0, albumLimit: view.albumLimit, preview: view.preview }, {
     onRemote: (changes) => setStatuses(new Map(changes.map((c) => [c.photoId, c.status]))),
     onFull: (changes) => {
       setStatuses(new Map(changes.map((c) => [c.photoId, c.before])))
@@ -326,7 +326,9 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
             )}
           </span>
           <span role="status">
-            {save === 'saved' ? (
+            {view.preview ? (
+              'Not saved: preview'
+            ) : save === 'saved' ? (
               <>
                 <Icon name="check" size={14} />
                 Saved

@@ -51,7 +51,7 @@ Self-hosted photo selection for wedding photographers. Go + Postgres + S3-compat
 
 - [x] **#22 Export for album design.** CSV export, AI instructions. _(after #21)_
 - [x] **#117 Copy picks to a folder.** Chrome/Edge one-click copy of picked originals. _(after #22)_
-- [ ] **#23 Preview as client.** Read-only client preview. _(after #18)_
+- [x] **#23 Preview as client.** Read-only client preview. _(after #18)_
 - [ ] **#24 Selection progress for the photographer.** Picked, Maybe, seen %, latest picks, last activity. _(after #19)_
 - [x] **#25 Downloads.** Single and zip downloads, only when allowed. _(after #21)_
 
