@@ -164,9 +164,11 @@ func TestDeleteGalleryHidesIt(t *testing.T) {
 	if len(list.Galleries) != 1 || list.Galleries[0].ID != kept.ID || list.Counts.Active != 1 {
 		t.Errorf("list = %+v", list)
 	}
-	// One job now, one after every upload link has run out.
+	// One job now, one after every upload link has run out. "Now" allows a
+	// minute: run_at comes from this machine's clock, now() from the
+	// database's, and a local database's clock can lag (as in #78).
 	var now, later int
-	a.mustScan(`SELECT count(*) FILTER (WHERE run_at <= now()), count(*) FILTER (WHERE run_at > now() + interval '15 minutes')
+	a.mustScan(`SELECT count(*) FILTER (WHERE run_at <= now() + interval '1 minute'), count(*) FILTER (WHERE run_at > now() + interval '15 minutes')
 		FROM $schema.jobs WHERE kind = $1 AND payload->>'galleryId' = $2`, []any{jobDeleteGallery, g.ID}, &now, &later)
 	if now != 1 || later != 1 {
 		t.Errorf("jobs now %d, later %d", now, later)
