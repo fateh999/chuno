@@ -29,3 +29,45 @@ WHERE gallery_id = $1 AND device_id = $2;
 
 -- name: CountClientDevices :one
 SELECT count(*) FROM client_devices WHERE gallery_id = $1;
+
+-- name: SwipePhotos :many
+-- A function's photos for swiping, with the selection's status of each.
+-- The caller sorts them by filename in natural order.
+SELECT p.id, p.filename, p.width, p.height, p.key_1600,
+    coalesce(k.status, 'unseen')::text AS status
+FROM photos p
+LEFT JOIN picks k ON k.photo_id = p.id
+WHERE p.gallery_id = $1 AND p.function_id = $2;
+
+-- name: SetPick :execrows
+-- Sets a photo's status in the gallery's selection, unless a newer change
+-- is already saved: the last swipe wins. 0 rows when the photo isn't in
+-- the gallery or the saved change is newer.
+INSERT INTO picks (photo_id, gallery_id, status, set_at, device_id)
+SELECT p.id, p.gallery_id, @status, @set_at, @device_id
+FROM photos p WHERE p.id = @photo_id AND p.gallery_id = @gallery_id
+ON CONFLICT (photo_id) DO UPDATE
+SET status = EXCLUDED.status, set_at = EXCLUDED.set_at, device_id = EXCLUDED.device_id, updated_at = now()
+WHERE picks.set_at <= EXCLUDED.set_at;
+
+-- name: AddPhotoView :exec
+-- The phone swiped the photo. Seeing it again changes nothing.
+INSERT INTO photo_views (photo_id, gallery_id, device_id)
+SELECT p.id, p.gallery_id, @device_id
+FROM photos p WHERE p.id = @photo_id AND p.gallery_id = @gallery_id
+ON CONFLICT DO NOTHING;
+
+-- name: AddActiveSeconds :exec
+UPDATE client_devices SET active_seconds = active_seconds + @seconds, last_seen_at = now()
+WHERE gallery_id = @gallery_id AND device_id = @device_id;
+
+-- name: CountPicks :one
+-- The shared selection's size: photos picked, over every phone.
+SELECT count(*) FROM picks WHERE gallery_id = $1 AND status = 'picked';
+
+-- name: FunctionsSeen :many
+-- How many photos of each function the family has swiped.
+SELECT p.function_id, count(*)::bigint AS seen
+FROM picks k JOIN photos p ON p.id = k.photo_id
+WHERE k.gallery_id = $1 AND k.status <> 'unseen'
+GROUP BY p.function_id;

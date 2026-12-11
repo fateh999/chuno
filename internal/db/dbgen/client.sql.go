@@ -11,6 +11,41 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addActiveSeconds = `-- name: AddActiveSeconds :exec
+UPDATE client_devices SET active_seconds = active_seconds + $1, last_seen_at = now()
+WHERE gallery_id = $2 AND device_id = $3
+`
+
+type AddActiveSecondsParams struct {
+	Seconds   int32
+	GalleryID pgtype.UUID
+	DeviceID  pgtype.UUID
+}
+
+func (q *Queries) AddActiveSeconds(ctx context.Context, arg AddActiveSecondsParams) error {
+	_, err := q.db.Exec(ctx, addActiveSeconds, arg.Seconds, arg.GalleryID, arg.DeviceID)
+	return err
+}
+
+const addPhotoView = `-- name: AddPhotoView :exec
+INSERT INTO photo_views (photo_id, gallery_id, device_id)
+SELECT p.id, p.gallery_id, $1
+FROM photos p WHERE p.id = $2 AND p.gallery_id = $3
+ON CONFLICT DO NOTHING
+`
+
+type AddPhotoViewParams struct {
+	DeviceID  pgtype.UUID
+	PhotoID   pgtype.UUID
+	GalleryID pgtype.UUID
+}
+
+// The phone swiped the photo. Seeing it again changes nothing.
+func (q *Queries) AddPhotoView(ctx context.Context, arg AddPhotoViewParams) error {
+	_, err := q.db.Exec(ctx, addPhotoView, arg.DeviceID, arg.PhotoID, arg.GalleryID)
+	return err
+}
+
 const countClientDevices = `-- name: CountClientDevices :one
 SELECT count(*) FROM client_devices WHERE gallery_id = $1
 `
@@ -20,6 +55,51 @@ func (q *Queries) CountClientDevices(ctx context.Context, galleryID pgtype.UUID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const countPicks = `-- name: CountPicks :one
+SELECT count(*) FROM picks WHERE gallery_id = $1 AND status = 'picked'
+`
+
+// The shared selection's size: photos picked, over every phone.
+func (q *Queries) CountPicks(ctx context.Context, galleryID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countPicks, galleryID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const functionsSeen = `-- name: FunctionsSeen :many
+SELECT p.function_id, count(*)::bigint AS seen
+FROM picks k JOIN photos p ON p.id = k.photo_id
+WHERE k.gallery_id = $1 AND k.status <> 'unseen'
+GROUP BY p.function_id
+`
+
+type FunctionsSeenRow struct {
+	FunctionID pgtype.UUID
+	Seen       int64
+}
+
+// How many photos of each function the family has swiped.
+func (q *Queries) FunctionsSeen(ctx context.Context, galleryID pgtype.UUID) ([]FunctionsSeenRow, error) {
+	rows, err := q.db.Query(ctx, functionsSeen, galleryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FunctionsSeenRow
+	for rows.Next() {
+		var i FunctionsSeenRow
+		if err := rows.Scan(&i.FunctionID, &i.Seen); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const galleryByLinkToken = `-- name: GalleryByLinkToken :one
@@ -102,6 +182,40 @@ func (q *Queries) OpenClientDevice(ctx context.Context, arg OpenClientDevicePara
 	return started, err
 }
 
+const setPick = `-- name: SetPick :execrows
+INSERT INTO picks (photo_id, gallery_id, status, set_at, device_id)
+SELECT p.id, p.gallery_id, $1, $2, $3
+FROM photos p WHERE p.id = $4 AND p.gallery_id = $5
+ON CONFLICT (photo_id) DO UPDATE
+SET status = EXCLUDED.status, set_at = EXCLUDED.set_at, device_id = EXCLUDED.device_id, updated_at = now()
+WHERE picks.set_at <= EXCLUDED.set_at
+`
+
+type SetPickParams struct {
+	Status    string
+	SetAt     pgtype.Timestamptz
+	DeviceID  pgtype.UUID
+	PhotoID   pgtype.UUID
+	GalleryID pgtype.UUID
+}
+
+// Sets a photo's status in the gallery's selection, unless a newer change
+// is already saved: the last swipe wins. 0 rows when the photo isn't in
+// the gallery or the saved change is newer.
+func (q *Queries) SetPick(ctx context.Context, arg SetPickParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setPick,
+		arg.Status,
+		arg.SetAt,
+		arg.DeviceID,
+		arg.PhotoID,
+		arg.GalleryID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const startClientDevice = `-- name: StartClientDevice :execrows
 UPDATE client_devices
 SET started_at = coalesce(started_at, now()), last_seen_at = now()
@@ -121,4 +235,55 @@ func (q *Queries) StartClientDevice(ctx context.Context, arg StartClientDevicePa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const swipePhotos = `-- name: SwipePhotos :many
+SELECT p.id, p.filename, p.width, p.height, p.key_1600,
+    coalesce(k.status, 'unseen')::text AS status
+FROM photos p
+LEFT JOIN picks k ON k.photo_id = p.id
+WHERE p.gallery_id = $1 AND p.function_id = $2
+`
+
+type SwipePhotosParams struct {
+	GalleryID  pgtype.UUID
+	FunctionID pgtype.UUID
+}
+
+type SwipePhotosRow struct {
+	ID       pgtype.UUID
+	Filename string
+	Width    int32
+	Height   int32
+	Key1600  string
+	Status   string
+}
+
+// A function's photos for swiping, with the selection's status of each.
+// The caller sorts them by filename in natural order.
+func (q *Queries) SwipePhotos(ctx context.Context, arg SwipePhotosParams) ([]SwipePhotosRow, error) {
+	rows, err := q.db.Query(ctx, swipePhotos, arg.GalleryID, arg.FunctionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SwipePhotosRow
+	for rows.Next() {
+		var i SwipePhotosRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Filename,
+			&i.Width,
+			&i.Height,
+			&i.Key1600,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
