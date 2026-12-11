@@ -180,6 +180,30 @@ describe('Export for album design', () => {
     await screen.findByRole('region', { name: 'Selection' })
     expect(screen.queryByRole('region', { name: 'Export for album design' })).not.toBeInTheDocument()
   })
+
+  it('offers Copy picks to a folder in Chrome and Edge', async () => {
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+    serve(submitted)
+    open(editor)
+    const card = await screen.findByRole('region', { name: 'Export for album design' })
+    expect(within(card).getByRole('link', { name: 'Copy picks to a folder' })).toHaveAttribute('href', '/galleries/g1/copy')
+    expect(within(card).getByText(/right here in the browser\. Nothing is uploaded and your originals are never changed\.$/)).toBeInTheDocument()
+    expect(within(card).getByText(/^Copying to a folder works in Chrome and Edge on a computer\./)).toBeInTheDocument()
+    cleanup()
+    serve(shared)
+    open(editor)
+    const empty = await screen.findByRole('region', { name: 'Export for album design' })
+    expect(within(empty).getByRole('button', { name: 'Copy picks to a folder' })).toBeDisabled()
+  })
+
+  it('hides the button in other browsers, with a note', async () => {
+    serve(submitted)
+    open(editor)
+    const card = await screen.findByRole('region', { name: 'Export for album design' })
+    expect(within(card).queryByText('Copy picks to a folder')).not.toBeInTheDocument()
+    expect(within(card).getByText('Open this page in Chrome or Edge on a computer to copy picks automatically.')).toBeInTheDocument()
+    expect(within(card).getByText(/^Download the picks as a CSV/)).toBeInTheDocument()
+  })
 })
 
 describe('Gallery page', () => {

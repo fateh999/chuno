@@ -1678,3 +1678,56 @@ a.auth-link { text-decoration: none; }
 .export-ai > button:first-child { padding: 0 20px; border-radius: 999px 8px 8px 999px; }
 .export-ai > button:last-child { padding: 0 14px 0 16px; border-radius: 8px 999px 999px 8px; }
 .export-ai > button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+.export-actions > .export-copy { font-size: 16px; padding: 0 24px; }
+.export-foot { font-size: 12px; line-height: 1.45; color: var(--md-on-surface-variant); }
+
+/* Copy picks to a folder (CopyPicks) */
+.copy-title { font-size: 32px; letter-spacing: -0.8px; }
+.copy-unsupported { margin: 0; max-width: 560px; background: var(--md-surface-card); border-radius: 16px; padding: 12px 14px; font-size: 14px; line-height: 1.45; }
+.copy-steps { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }
+.copy-step { flex: 1 1 280px; min-width: 0; gap: 16px; }
+.copy-step .muted { font-size: 13px; }
+.copy-step-head { display: flex; align-items: center; gap: 10px; }
+.copy-step-head > h2 { margin: 0; font-size: 18px; font-weight: 750; }
+.copy-cookie { position: relative; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: var(--md-on-primary-container); z-index: 0; }
+.copy-cookie > svg { position: absolute; inset: 0; z-index: -1; fill: var(--md-primary-container); }
+.copy-folder { display: flex; flex-direction: column; gap: 6px; }
+.copy-label { font-size: 13px; font-weight: 650; color: var(--md-on-surface-variant); }
+.copy-folder-tile { display: flex; align-items: center; gap: 12px; width: 100%; background: var(--md-surface-low); border: none; border-radius: 16px; padding: 12px 14px; font: inherit; color: var(--md-on-surface); text-align: left; cursor: pointer; }
+.copy-folder-tile:disabled { cursor: default; }
+.copy-folder-tile:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+.copy-folder-tile > svg:first-child { flex-shrink: 0; color: var(--md-primary); }
+.copy-folder-tile > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.copy-folder-tile b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copy-folder-tile span > span { font-size: 12px; color: var(--md-on-surface-variant); }
+.copy-folder-check { flex-shrink: 0; }
+.copy-folder-check > path:first-child { fill: var(--md-primary); }
+.copy-option { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.4; color: var(--md-on-surface); }
+.copy-option > input { width: 20px; height: 20px; margin: 0; accent-color: var(--md-primary); flex-shrink: 0; }
+.copy-option > span { display: flex; flex-direction: column; }
+.copy-option > span > span { color: var(--md-on-surface-variant); font-size: 13px; }
+.copy-step > .copy-go { height: 52px; font-size: 16px; margin-top: auto; }
+.copy-step > .copy-stop { height: 48px; font-size: 14px; margin-top: auto; }
+.copy-count { font-size: 40px; font-weight: 850; letter-spacing: -1px; }
+.copy-count > span { font-size: 18px; color: var(--md-on-surface-variant); font-weight: 600; letter-spacing: 0; }
+.copy-bar { height: 10px; border-radius: var(--radius-pill); background: var(--md-secondary-container); overflow: hidden; }
+.copy-bar > div { height: 10px; border-radius: var(--radius-pill); background: var(--md-primary); }
+.copy-bytes { font-size: 14px; color: var(--md-on-surface-variant); }
+.copy-files { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-family: ui-monospace, monospace; }
+.copy-files > li { display: flex; gap: 8px; align-items: center; }
+.copy-files > li > span:first-child { color: var(--md-on-surface-variant); width: 80px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copy-files > li > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.copy-files > li > svg { color: var(--md-primary); flex-shrink: 0; }
+.copy-tiles { display: flex; gap: 8px; }
+.copy-tiles > div { flex: 1; min-width: 0; border-radius: 20px; padding: 14px; display: flex; flex-direction: column; }
+.copy-tiles b { font-size: 30px; font-weight: 850; }
+.copy-tiles span { font-size: 13px; }
+.copy-tile-copied { background: var(--md-success-container); color: var(--md-on-success-container); }
+.copy-tile-skipped { background: var(--md-surface-highest); color: var(--md-on-surface); }
+.copy-tile-missing { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
+.copy-missing { display: flex; flex-direction: column; gap: 6px; }
+.copy-missing > .copy-label { color: var(--md-on-surface); }
+.copy-missing > ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }
+.copy-missing li { display: flex; gap: 8px; font-size: 13px; font-family: ui-monospace, monospace; background: var(--md-surface-low); border-radius: 10px; padding: 8px 10px; overflow-wrap: anywhere; }
+.copy-missing li > span { color: var(--md-on-surface-variant); width: 80px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copy-result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
