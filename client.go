@@ -1,6 +1,7 @@
 package chuno
 
 import (
+	"context"
 	"crypto/subtle"
 	"errors"
 	"fmt"
@@ -34,6 +35,9 @@ const (
 	clientPIN     = "pin"     // the gallery asks for a PIN this phone hasn't entered
 	clientExpired = "expired" // the link ran out; picks are kept
 	clientClosed  = "closed"  // the studio closed selections
+	// The family sent the selection. It can be viewed, not changed, until
+	// the studio reopens it.
+	clientSubmitted = "submitted"
 )
 
 // clientAPI serves the family's phones. They have no account: the link token
@@ -64,6 +68,7 @@ func (c *clientAPI) routes(r chi.Router) {
 		r.Get("/picks", c.syncPicks)
 		r.Get("/review", c.review)
 		r.Post("/picks", c.savePicks)
+		r.Post("/submit", c.submit)
 	})
 }
 
@@ -118,6 +123,20 @@ type clientView struct {
 	// Returning is true when this phone started selecting on an earlier
 	// visit: it gets Welcome back.
 	Returning bool `json:"returning,omitempty"`
+
+	// Only when State is submitted.
+	Submission *clientSubmission `json:"submission,omitempty"`
+}
+
+// clientSubmission is the sent selection, for Selection sent and Your
+// family already submitted.
+type clientSubmission struct {
+	At time.Time `json:"at"`
+	// ByThisPhone is true for the phone that sent it.
+	ByThisPhone bool  `json:"byThisPhone"`
+	Seen        int64 `json:"seen"`
+	// Seconds is the time every phone spent picking.
+	Seconds int64 `json:"seconds"`
 }
 
 type clientRequest struct {
@@ -151,14 +170,16 @@ func clientState(row dbgen.Gallery, unlocked bool, now time.Time) string {
 	if row.FirstSharedAt.Valid {
 		shared = &row.FirstSharedAt.Time
 	}
-	switch galleryState(row.Status, shared, int(row.ExpiryDays), 0, now) {
-	case stateClosed:
+	state := galleryState(row.Status, shared, int(row.ExpiryDays), 0, now)
+	switch {
+	case state == stateClosed:
 		return clientClosed
-	case stateExpired:
+	case state == stateExpired:
 		return clientExpired
-	}
-	if !unlocked {
+	case !unlocked:
 		return clientPIN
+	case state == stateSubmitted:
+		return clientSubmitted
 	}
 	return clientOpen
 }
@@ -175,12 +196,16 @@ func (c *clientAPI) view(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, u
 		v.DaysLeft = &days
 	}
 	var sel picksResponse
+	var err error
 	if unlocked && v.State != clientClosed {
-		var err error
 		if sel, err = selection(r.Context(), q, row.ID); err != nil {
 			return v, err
 		}
 		v.Picks = &sel.Picks
+	}
+	if v.State == clientSubmitted {
+		v.Submission, err = submission(r.Context(), q, row, device)
+		return v, err
 	}
 	if v.State != clientOpen {
 		return v, nil
@@ -202,6 +227,18 @@ func (c *clientAPI) view(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, u
 	}
 	v.Cover, err = c.cover(r, q, row, now)
 	return v, err
+}
+
+// submission is the sent selection as device sees it.
+func submission(ctx context.Context, q *dbgen.Queries, row dbgen.Gallery, device pgtype.UUID) (*clientSubmission, error) {
+	st, err := q.SubmissionStats(ctx, row.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &clientSubmission{
+		At: row.SubmittedAt.Time, Seen: st.Seen, Seconds: st.Seconds,
+		ByThisPhone: device.Valid && device == row.SubmittedDeviceID,
+	}, nil
 }
 
 // cover signs the welcome photo's 1600 px link. A gallery whose storage

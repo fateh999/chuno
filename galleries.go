@@ -133,7 +133,11 @@ type gallery struct {
 	Photos int64  `json:"photos"`
 	Picks  int64  `json:"picks"`
 	// Uploading is true while photos are being uploaded to the gallery.
-	Uploading bool      `json:"uploading"`
+	Uploading bool `json:"uploading"`
+	// SubmittedAt is when the family sent the selection, nil until then.
+	SubmittedAt *time.Time `json:"submittedAt"`
+	// New is true for a sent selection no one on the team has opened yet.
+	New       bool      `json:"new"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
@@ -143,13 +147,18 @@ func toGallery(g dbgen.Gallery, photos, picks int64, now time.Time) gallery {
 		shared = &g.FirstSharedAt.Time
 	}
 	days := int(g.ExpiryDays)
+	var submittedAt *time.Time
+	if g.Status == statusSubmitted && g.SubmittedAt.Valid {
+		submittedAt = &g.SubmittedAt.Time
+	}
 	return gallery{
 		ID: g.ID.String(), Name: g.Name, EventType: g.EventType, EventDate: g.EventDate.Time.Format(time.DateOnly),
 		AlbumLimit: int(g.AlbumLimit), ExpiryDays: days, FirstSharedAt: shared, ExpiresAt: expiresAt(shared, days),
 		PIN: g.PinEnabled, AllowMaybe: g.AllowMaybe, Watermark: g.Watermark, FullQuality: g.FullQuality, Downloads: g.Downloads,
 		Status: g.Status, State: galleryState(g.Status, shared, days, picks, now),
 		Photos: photos, Picks: picks, CreatedAt: g.CreatedAt.Time,
-		Uploading: g.LastUploadAt.Valid && now.Sub(g.LastUploadAt.Time) < uploadingFor,
+		Uploading:   g.LastUploadAt.Valid && now.Sub(g.LastUploadAt.Time) < uploadingFor,
+		SubmittedAt: submittedAt, New: submittedAt != nil && (!g.SubmissionSeenAt.Valid || g.SubmissionSeenAt.Time.Before(*submittedAt)),
 	}
 }
 

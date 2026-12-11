@@ -139,7 +139,7 @@ func (q *Queries) FunctionsSeen(ctx context.Context, galleryID pgtype.UUID) ([]F
 }
 
 const galleryByLinkToken = `-- name: GalleryByLinkToken :one
-SELECT id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at FROM galleries WHERE link_token = $1 AND deleted_at IS NULL
+SELECT id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at FROM galleries WHERE link_token = $1 AND deleted_at IS NULL
 `
 
 // The gallery a client link opens. A deleted gallery's link is gone at
@@ -170,6 +170,8 @@ func (q *Queries) GalleryByLinkToken(ctx context.Context, linkToken string) (Gal
 		&i.AllowMaybe,
 		&i.Pin,
 		&i.DeletedAt,
+		&i.SubmittedDeviceID,
+		&i.SubmissionSeenAt,
 	)
 	return i, err
 }
@@ -195,6 +197,54 @@ func (q *Queries) GalleryCover(ctx context.Context, galleryID pgtype.UUID) (Gall
 	var i GalleryCoverRow
 	err := row.Scan(&i.Key1600, &i.Width, &i.Height)
 	return i, err
+}
+
+const latestPicks = `-- name: LatestPicks :many
+SELECT p.id, p.filename, p.width, p.height, p.key_400
+FROM picks k JOIN photos p ON p.id = k.photo_id
+WHERE k.gallery_id = $1 AND k.status = 'picked'
+ORDER BY k.set_at DESC, p.id
+LIMIT $2
+`
+
+type LatestPicksParams struct {
+	GalleryID pgtype.UUID
+	Count     int32
+}
+
+type LatestPicksRow struct {
+	ID       pgtype.UUID
+	Filename string
+	Width    int32
+	Height   int32
+	Key400   string
+}
+
+// The newest picks, for the gallery page's thumbnails.
+func (q *Queries) LatestPicks(ctx context.Context, arg LatestPicksParams) ([]LatestPicksRow, error) {
+	rows, err := q.db.Query(ctx, latestPicks, arg.GalleryID, arg.Count)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LatestPicksRow
+	for rows.Next() {
+		var i LatestPicksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Filename,
+			&i.Width,
+			&i.Height,
+			&i.Key400,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockGalleryPicks = `-- name: LockGalleryPicks :exec
@@ -405,6 +455,74 @@ func (q *Queries) StartClientDevice(ctx context.Context, arg StartClientDevicePa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const submissionStats = `-- name: SubmissionStats :one
+SELECT
+    (SELECT count(DISTINCT v.photo_id) FROM photo_views v WHERE v.gallery_id = $1)::bigint AS seen,
+    (SELECT count(*) FROM client_devices d WHERE d.gallery_id = $1)::bigint AS devices,
+    (SELECT coalesce(sum(d.active_seconds), 0) FROM client_devices d WHERE d.gallery_id = $1)::bigint AS seconds
+`
+
+type SubmissionStatsRow struct {
+	Seen    int64
+	Devices int64
+	Seconds int64
+}
+
+// For Selection sent and the gallery page: photos any phone swiped, phones
+// that opened the link, and the time they spent picking.
+func (q *Queries) SubmissionStats(ctx context.Context, galleryID pgtype.UUID) (SubmissionStatsRow, error) {
+	row := q.db.QueryRow(ctx, submissionStats, galleryID)
+	var i SubmissionStatsRow
+	err := row.Scan(&i.Seen, &i.Devices, &i.Seconds)
+	return i, err
+}
+
+const submitGallery = `-- name: SubmitGallery :one
+UPDATE galleries
+SET status = 'submitted', submitted_at = now(), submitted_device_id = $1, updated_at = now()
+WHERE id = $2 AND status = 'shared' AND deleted_at IS NULL
+RETURNING id, name, event_type, event_date, album_limit, expiry_days, first_shared_at, pin_enabled, watermark, full_quality, downloads, status, submitted_at, storage_config_id, created_by, created_at, updated_at, last_upload_at, link_token, allow_maybe, pin, deleted_at, submitted_device_id, submission_seen_at
+`
+
+type SubmitGalleryParams struct {
+	DeviceID pgtype.UUID
+	ID       pgtype.UUID
+}
+
+// The family sends the selection: it can't change until the studio
+// reopens it.
+func (q *Queries) SubmitGallery(ctx context.Context, arg SubmitGalleryParams) (Gallery, error) {
+	row := q.db.QueryRow(ctx, submitGallery, arg.DeviceID, arg.ID)
+	var i Gallery
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.EventType,
+		&i.EventDate,
+		&i.AlbumLimit,
+		&i.ExpiryDays,
+		&i.FirstSharedAt,
+		&i.PinEnabled,
+		&i.Watermark,
+		&i.FullQuality,
+		&i.Downloads,
+		&i.Status,
+		&i.SubmittedAt,
+		&i.StorageConfigID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LastUploadAt,
+		&i.LinkToken,
+		&i.AllowMaybe,
+		&i.Pin,
+		&i.DeletedAt,
+		&i.SubmittedDeviceID,
+		&i.SubmissionSeenAt,
+	)
+	return i, err
 }
 
 const swipePhotos = `-- name: SwipePhotos :many

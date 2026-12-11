@@ -10,11 +10,10 @@ RETURNING *;
 SELECT * FROM galleries WHERE id = $1 AND deleted_at IS NULL;
 
 -- name: ListGalleries :many
--- Newest first. There is no picks table yet: #18 replaces that zero with a
--- count over it.
+-- Newest first, with the size of each selection.
 SELECT sqlc.embed(g),
     (SELECT count(*) FROM photos p WHERE p.gallery_id = g.id)::bigint AS photos,
-    0::bigint AS picks
+    (SELECT count(*) FROM picks k WHERE k.gallery_id = g.id AND k.status = 'picked')::bigint AS picks
 FROM galleries g
 WHERE g.deleted_at IS NULL
 ORDER BY g.created_at DESC, g.id;
@@ -79,3 +78,21 @@ SELECT * FROM galleries WHERE id = $1 AND deleted_at IS NOT NULL;
 -- name: RemoveDeletedGallery :exec
 -- Last step of a delete, once its files are gone. Photos go with it.
 DELETE FROM galleries WHERE id = $1 AND deleted_at IS NOT NULL;
+
+-- name: ReopenGallery :one
+-- The family can change a submitted selection again. Picks are kept, and
+-- the link gets 3 more days, counted like ExtendGallery's 7.
+UPDATE galleries
+SET status = 'shared',
+    submitted_at = NULL,
+    submitted_device_id = NULL,
+    expiry_days = greatest(expiry_days, ceil(extract(epoch FROM now() - first_shared_at) / 86400)::integer) + 3,
+    updated_at = now()
+WHERE id = $1 AND status = 'submitted' AND deleted_at IS NULL
+RETURNING *;
+
+-- name: SeeSubmission :exec
+-- Someone on the team opened the gallery page: its submit isn't New.
+UPDATE galleries SET submission_seen_at = now()
+WHERE id = $1 AND status = 'submitted'
+    AND (submission_seen_at IS NULL OR submission_seen_at < submitted_at);

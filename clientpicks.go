@@ -29,6 +29,7 @@ const (
 	msgBadPick   = "That change can't be saved. Reload the page and try again."
 	msgNoMaybe   = "Maybe is turned off for this gallery."
 	msgPicksShut = "Selections for this gallery are closed."
+	msgSubmitted = "Your family already sent the selection. Ask the studio to reopen it to make changes."
 )
 
 // swipePage is how many photos GET …/photos returns at a time: enough to
@@ -67,12 +68,26 @@ type swipePhotosResponse struct {
 // openGallery runs fn on the link's gallery when this phone may swipe it:
 // the link is open and, when it has a PIN, the phone entered it.
 func (c *clientAPI) openGallery(w http.ResponseWriter, r *http.Request, fn func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (any, error)) {
+	c.clientGallery(w, r, false, fn)
+}
+
+// sentGallery is openGallery that also lets the phone look at a sent
+// selection, without changing it.
+func (c *clientAPI) sentGallery(w http.ResponseWriter, r *http.Request, fn func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (any, error)) {
+	c.clientGallery(w, r, true, fn)
+}
+
+func (c *clientAPI) clientGallery(w http.ResponseWriter, r *http.Request, sent bool, fn func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (any, error)) {
 	c.withGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, now time.Time) (any, error) {
 		switch clientState(row, c.unlocked(r, row, now), now) {
 		case clientPIN:
 			return nil, errLocked
 		case clientExpired, clientClosed:
 			return nil, errConflict(msgPicksShut)
+		case clientSubmitted:
+			if !sent {
+				return nil, errConflict(msgSubmitted)
+			}
 		}
 		return fn(q, row, now)
 	})
@@ -169,6 +184,8 @@ type picksResponse struct {
 	// Refused lists photos not picked because the album was full. Their
 	// saved status is unchanged.
 	Refused []string `json:"refused,omitempty"`
+	// Submitted is true once the family sent the selection: picking stops.
+	Submitted bool `json:"submitted,omitempty"`
 }
 
 // pickState is one photo's status in the selection.
@@ -311,7 +328,7 @@ func (c *clientAPI) syncPicks(w http.ResponseWriter, r *http.Request) {
 		}
 		since = t
 	}
-	c.openGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, _ time.Time) (any, error) {
+	c.sentGallery(w, r, func(q *dbgen.Queries, row dbgen.Gallery, _ time.Time) (any, error) {
 		if err := q.TouchClientDevice(r.Context(), dbgen.TouchClientDeviceParams{GalleryID: row.ID, DeviceID: device}); err != nil {
 			return nil, err
 		}
@@ -334,7 +351,7 @@ func (c *clientAPI) syncPicks(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		resp.picksResponse, err = selection(r.Context(), q, row.ID)
-		resp.AlbumLimit = row.AlbumLimit
+		resp.AlbumLimit, resp.Submitted = row.AlbumLimit, row.Status == statusSubmitted
 		return resp, err
 	})
 }
