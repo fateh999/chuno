@@ -57,6 +57,17 @@ func (q *Queries) CountClientDevices(ctx context.Context, galleryID pgtype.UUID)
 	return count, err
 }
 
+const countMaybe = `-- name: CountMaybe :one
+SELECT count(*) FROM picks WHERE gallery_id = $1 AND status = 'maybe'
+`
+
+func (q *Queries) CountMaybe(ctx context.Context, galleryID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countMaybe, galleryID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countPickingPhones = `-- name: CountPickingPhones :one
 SELECT count(*) FROM client_devices
 WHERE gallery_id = $1 AND started_at IS NOT NULL AND last_seen_at > now() - interval '1 minute'
@@ -278,6 +289,69 @@ func (q *Queries) PicksChangedSince(ctx context.Context, arg PicksChangedSincePa
 	return items, nil
 }
 
+const reviewPhotos = `-- name: ReviewPhotos :many
+SELECT p.id, p.filename, p.width, p.height, p.key_400, p.key_1600, p.key_3000,
+    p.function_id, f.position AS function_position,
+    coalesce(k.status, 'unseen')::text AS status
+FROM photos p
+JOIN gallery_functions f ON f.id = p.function_id
+LEFT JOIN picks k ON k.photo_id = p.id
+WHERE p.gallery_id = $1
+  AND ($2::text = '' OR coalesce(k.status, 'unseen') = $2::text)
+`
+
+type ReviewPhotosParams struct {
+	GalleryID pgtype.UUID
+	Status    string
+}
+
+type ReviewPhotosRow struct {
+	ID               pgtype.UUID
+	Filename         string
+	Width            int32
+	Height           int32
+	Key400           string
+	Key1600          string
+	Key3000          *string
+	FunctionID       pgtype.UUID
+	FunctionPosition int32
+	Status           string
+}
+
+// The gallery's photos for the review grid: those with a status, or every
+// photo when status is ”. The caller sorts them by function, then by
+// filename in natural order.
+func (q *Queries) ReviewPhotos(ctx context.Context, arg ReviewPhotosParams) ([]ReviewPhotosRow, error) {
+	rows, err := q.db.Query(ctx, reviewPhotos, arg.GalleryID, arg.Status)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReviewPhotosRow
+	for rows.Next() {
+		var i ReviewPhotosRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Filename,
+			&i.Width,
+			&i.Height,
+			&i.Key400,
+			&i.Key1600,
+			&i.Key3000,
+			&i.FunctionID,
+			&i.FunctionPosition,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setPick = `-- name: SetPick :execrows
 INSERT INTO picks (photo_id, gallery_id, status, set_at, device_id)
 SELECT p.id, p.gallery_id, $1, $2, $3
@@ -334,7 +408,7 @@ func (q *Queries) StartClientDevice(ctx context.Context, arg StartClientDevicePa
 }
 
 const swipePhotos = `-- name: SwipePhotos :many
-SELECT p.id, p.filename, p.width, p.height, p.key_1600,
+SELECT p.id, p.filename, p.width, p.height, p.key_1600, p.key_3000,
     coalesce(k.status, 'unseen')::text AS status
 FROM photos p
 LEFT JOIN picks k ON k.photo_id = p.id
@@ -352,6 +426,7 @@ type SwipePhotosRow struct {
 	Width    int32
 	Height   int32
 	Key1600  string
+	Key3000  *string
 	Status   string
 }
 
@@ -372,6 +447,7 @@ func (q *Queries) SwipePhotos(ctx context.Context, arg SwipePhotosParams) ([]Swi
 			&i.Width,
 			&i.Height,
 			&i.Key1600,
+			&i.Key3000,
 			&i.Status,
 		); err != nil {
 			return nil, err

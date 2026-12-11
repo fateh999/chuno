@@ -33,7 +33,7 @@ SELECT count(*) FROM client_devices WHERE gallery_id = $1;
 -- name: SwipePhotos :many
 -- A function's photos for swiping, with the selection's status of each.
 -- The caller sorts them by filename in natural order.
-SELECT p.id, p.filename, p.width, p.height, p.key_1600,
+SELECT p.id, p.filename, p.width, p.height, p.key_1600, p.key_3000,
     coalesce(k.status, 'unseen')::text AS status
 FROM photos p
 LEFT JOIN picks k ON k.photo_id = p.id
@@ -99,3 +99,19 @@ WHERE gallery_id = @gallery_id AND updated_at > @since;
 
 -- name: DatabaseNow :one
 SELECT now()::timestamptz AS now;
+
+-- name: ReviewPhotos :many
+-- The gallery's photos for the review grid: those with a status, or every
+-- photo when status is ''. The caller sorts them by function, then by
+-- filename in natural order.
+SELECT p.id, p.filename, p.width, p.height, p.key_400, p.key_1600, p.key_3000,
+    p.function_id, f.position AS function_position,
+    coalesce(k.status, 'unseen')::text AS status
+FROM photos p
+JOIN gallery_functions f ON f.id = p.function_id
+LEFT JOIN picks k ON k.photo_id = p.id
+WHERE p.gallery_id = @gallery_id
+  AND (@status::text = '' OR coalesce(k.status, 'unseen') = @status::text);
+
+-- name: CountMaybe :one
+SELECT count(*) FROM picks WHERE gallery_id = $1 AND status = 'maybe';

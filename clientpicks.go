@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/fateh999/chuno/internal/db/dbgen"
+	"github.com/fateh999/chuno/internal/storage"
 )
 
 // Photo statuses in the family's selection.
@@ -50,6 +51,9 @@ type swipePhoto struct {
 	ID       string `json:"id"`
 	Filename string `json:"filename"`
 	clientPhoto
+	// HDURL is the 3000 px copy, only when the gallery has full-quality
+	// view on and the copy exists.
+	HDURL  string `json:"hdUrl,omitempty"`
 	Status string `json:"status"`
 }
 
@@ -91,15 +95,9 @@ func (c *clientAPI) swipePhotos(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		sc, err := q.GetStorageConfig(r.Context(), row.StorageConfigID)
-		if err != nil {
+		bucket, ok, err := c.galleryBucket(w, r, q, row)
+		if !ok {
 			return nil, err
-		}
-		bucket, err := c.bucketFor(&sc)
-		if err != nil {
-			c.logger.WarnContext(r.Context(), "gallery storage unusable", "gallery_id", row.ID.String(), "err", err)
-			writeJSON(w, http.StatusServiceUnavailable, apiError{Error: msgPhotosNoBucket})
-			return nil, errHandled
 		}
 		slices.SortFunc(rows, func(a, b dbgen.SwipePhotosRow) int { return naturalCompare(a.Filename, b.Filename) })
 		resp := swipePhotosResponse{Photos: []swipePhoto{}, Total: len(rows)}
@@ -112,14 +110,34 @@ func (c *clientAPI) swipePhotos(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return nil, err
 			}
+			hd, err := hdURL(r.Context(), bucket, row, p.Key3000, now)
+			if err != nil {
+				return nil, err
+			}
 			pw, ph := copySize(int(p.Width), int(p.Height), sizeSwipe)
 			resp.Photos = append(resp.Photos, swipePhoto{
-				ID: p.ID.String(), Filename: p.Filename, Status: p.Status,
+				ID: p.ID.String(), Filename: p.Filename, Status: p.Status, HDURL: hd,
 				clientPhoto: clientPhoto{URL: u, Width: pw, Height: ph},
 			})
 		}
 		return resp, nil
 	})
+}
+
+// galleryBucket is the gallery's bucket, to sign photo links. When it's
+// unusable it answers 503 itself and returns errHandled.
+func (c *clientAPI) galleryBucket(w http.ResponseWriter, r *http.Request, q *dbgen.Queries, row dbgen.Gallery) (*storage.Bucket, bool, error) {
+	sc, err := q.GetStorageConfig(r.Context(), row.StorageConfigID)
+	if err != nil {
+		return nil, false, err
+	}
+	bucket, err := c.bucketFor(&sc)
+	if err != nil {
+		c.logger.WarnContext(r.Context(), "gallery storage unusable", "gallery_id", row.ID.String(), "err", err)
+		writeJSON(w, http.StatusServiceUnavailable, apiError{Error: msgPhotosNoBucket})
+		return nil, false, errHandled
+	}
+	return bucket, true, nil
 }
 
 // pickChange is one swipe or undo, as the phone made it.
