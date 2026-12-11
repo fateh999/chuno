@@ -26,6 +26,8 @@ export interface ClientView {
   daysLeft: number | null
   /** Picks over every phone. Missing before the PIN. */
   picks?: number
+  /** When the studio's automatic cleanup removed the photos; missing while they are there. */
+  photosRemovedAt?: string
   // Only when state is 'open':
   watermark?: boolean
   /** The family can park photos as Maybe. */

@@ -33,6 +33,12 @@ export interface Gallery {
   submittedAt: string | null
   /** A sent selection no one on the team has opened yet. */
   new: boolean
+  /**
+   * When the automatic cleanup removed the photos from storage; null while
+   * they are there. Selections and the CSV are kept, but there are no files
+   * to show or download.
+   */
+  photosRemovedAt?: string | null
   createdAt: string
 }
 
@@ -171,6 +177,7 @@ export interface GalleryPage extends Gallery {
 export interface Thumbnail {
   id: string
   filename: string
+  /** Empty once the photos were removed. */
   url: string
   width: number
   height: number

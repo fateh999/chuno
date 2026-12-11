@@ -10,6 +10,8 @@ import {
   eventLabel,
   expiryLine,
   expiryValue,
+  isoDay,
+  shortDate,
   type GalleryPage as Page,
   type PhotosPage,
   type Thumbnail,
@@ -78,8 +80,37 @@ function Thumbnails({ galleryId, functionId }: { galleryId: string; functionId: 
   )
 }
 
+/** The automatic cleanup deleted the files: say so instead of showing broken thumbnails. */
+function PhotosRemoved({ at }: { at: string }) {
+  return (
+    <div className="photos-removed" role="status">
+      <span className="add-photos-icon">
+        <Icon name="info" />
+      </span>
+      <div>
+        <b>Photos removed · {shortDate(isoDay(at))}</b>
+        <span className="muted">
+          Photos are deleted 7 days after the family submits, or 14 days after the link expires. Selections and exports are kept.
+        </span>
+      </div>
+    </div>
+  )
+}
+
 function PhotosCard({ page, canUpload }: { page: Page; canUpload: boolean }) {
   const [shown, setShown] = useState(page.functions[0]?.id ?? '')
+  if (page.photosRemovedAt) {
+    return (
+      <Card title="Photos">
+        <PhotosRemoved at={page.photosRemovedAt} />
+        <ul className="fn-chips fn-chips-static" aria-label="Functions">
+          {page.functions.map((f) => (
+            <li key={f.id} className="fn-chip">{`${f.name} · ${n(f.photos)}`}</li>
+          ))}
+        </ul>
+      </Card>
+    )
+  }
   return (
     <Card title="Photos">
       {canUpload && page.status !== 'closed' && (
@@ -146,7 +177,14 @@ function SubmittedCard({ page, canManage, onReopen }: { page: Page; canManage: b
           <dt>total time</dt>
         </div>
       </dl>
-      {s.latest.length > 0 && (
+      {s.latest.length > 0 && page.photosRemovedAt && (
+        <ul className="selection-names" aria-label="Latest picks">
+          {s.latest.map((p) => (
+            <li key={p.id}>{p.filename}</li>
+          ))}
+        </ul>
+      )}
+      {s.latest.length > 0 && !page.photosRemovedAt && (
         <ul className="selection-latest" aria-label="Latest picks">
           {s.latest.map((p) => (
             <li key={p.id}>
@@ -159,7 +197,7 @@ function SubmittedCard({ page, canManage, onReopen }: { page: Page; canManage: b
           ))}
         </ul>
       )}
-      {canManage && (
+      {canManage && !page.photosRemovedAt && (
         <div className="selection-reopen">
           <span>
             <b>Family wants changes?</b>
@@ -186,7 +224,8 @@ function ClientLinkCard({ page, onShare }: { page: Page; onShare: () => Promise<
   const { branding } = useConfig()
   const { copied, copy } = useCopy()
   const [error, setError] = useState('')
-  const closed = page.status === 'closed'
+  // A gallery whose photos were removed has nothing left to share.
+  const closed = page.status === 'closed' || !!page.photosRemovedAt
   const share = async () => setError(await onShare())
   return (
     <aside className="card client-link" aria-live="polite">
@@ -272,7 +311,7 @@ export function GalleryPage({ id, onLogout }: { id: string; onLogout: () => void
         <GalleryHead title={page?.name ?? (error ? 'Gallery not found' : '')} sub={page ? headSub(page) : undefined} />
         {page && canManage && (
           <div className="page-head-actions">
-            {page.status !== 'closed' && (
+            {page.status !== 'closed' && !page.photosRemovedAt && (
               <Button variant="tonal" className="btn-medium" onClick={() => void change('extend').then(setNotice)}>
                 Extend 7 days
               </Button>
