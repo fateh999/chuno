@@ -126,6 +126,7 @@ Photographers upload a wedding. Families get one WhatsApp link. They swipe to pi
 - One checkbox = one issue = one PR.
 - Every PR is a vertical slice: backend, screen and tests together.
 - Every PR ends with something you can try. Follow the issue's **Demo** line and say in the PR how you checked it.
+- PRs that change a screen show it at 1280 px and 390 px, next to the design. Put the images on the `pr-screenshots` branch in a folder per issue (e.g. `14-settings/`) and link them in the PR body.
 - Keep PRs reviewable: if one grows past ~800 changed lines (excluding generated code), stop and ask to split it.
 - Branch: `<issue-number>-short-name`
 - PR title and commits follow [Conventional Commits](https://www.conventionalcommits.org): `<type>(<scope>): <summary>`, e.g. `feat(db): add Postgres connection and migrations`. release-please reads them to pick the next version and write release notes.

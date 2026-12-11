@@ -3,3 +3,7 @@
 *.test
 *.out
 .DS_Store
+
+# Local tool folders: agent worktrees and Playwright MCP output.
+.claude/worktrees/
+.playwright-mcp/
