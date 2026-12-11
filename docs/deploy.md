@@ -8,7 +8,7 @@ Chuno is one Docker image (`ghcr.io/fateh999/chuno`) plus Postgres and a private
 | [DigitalOcean App Platform](#digitalocean-app-platform) | A managed app on DigitalOcean | Dev database (no backups of its own, see below) | Included |
 | [Your own server (VPS)](#your-own-server-vps) | Any server with Docker, including a DigitalOcean Droplet | Postgres in Docker | Caddy, automatic |
 
-Every path runs the same image. Database updates (migrations) run automatically each time Chuno starts. Background jobs run inside the same app: there is no separate worker and no Redis.
+Monthly costs for each are in the README, [Costs to expect](../README.md#costs-to-expect). Every path runs the same image. Database updates (migrations) run automatically each time Chuno starts. Background jobs run inside the same app: there is no separate worker and no Redis.
 
 Then, on every path:
 
@@ -94,6 +94,21 @@ Any Linux server with Docker and the Compose plugin works, including a DigitalOc
 5. Open `https://` plus your domain and [create the owner account](#first-run-the-setup-code).
 
 Check that it's healthy with `curl https://photos.yourstudio.com/healthz`. It answers `{"ok":true,...}` when Chuno and its database are up.
+
+### Already have Postgres and HTTPS?
+
+Run the image on its own. It listens on port 8080; put your HTTPS proxy in front of it.
+
+```bash
+docker run -d --name chuno --restart unless-stopped -p 8080:8080 \
+  -e BASE_URL=https://photos.yourstudio.com \
+  -e DATABASE_URL=postgres://user:pass@host:5432/chuno \
+  -e SECRET_KEY=<the output of: openssl rand -hex 32> \
+  -e TRUSTED_PROXY=true \
+  ghcr.io/fateh999/chuno:latest
+```
+
+Keep the same `SECRET_KEY` every time you start it. Every setting is in [Settings](settings.md).
 
 ## First run: the setup code
 

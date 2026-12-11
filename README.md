@@ -2,13 +2,22 @@
 
 **Families swipe. You get the album picks.**
 
-Chuno is a photo selection tool for wedding photographers. You upload a wedding, send the family one WhatsApp link, and everyone picks their favourite photos on their own phones. You get back a clean list of picks to start the album.
+Chuno is a photo selection tool for wedding photographers. You upload a wedding, send the family one WhatsApp link, and everyone picks their favourite photos on their own phones. You get back one shared list of picks to start the album.
 
-Self-hosted, open source (AGPL), one Docker image.
+Self-hosted, open source (AGPL), one Docker image. One install = one studio.
 
-> ⚠️ **Chuno is being built right now.** Nothing here is ready to use yet. Follow progress in [ROADMAP.md](ROADMAP.md).
+> [!NOTE]
+> **Chuno isn't released yet.** Most of v1 is built; the last pieces are listed under [Coming in v1](#coming-in-v1). The deploy buttons and the Docker image work once v1 ships. Follow progress in [ROADMAP.md](ROADMAP.md).
 
----
+<p>
+  <img src="docs/images/client-welcome-390.webp" alt="The family opens the link: the studio's logo, the couple's names and Start selecting" width="32%">
+  <img src="docs/images/client-swipe-390.webp" alt="Swiping on a phone: skip, Maybe or keep, with the album limit at the top" width="32%">
+  <img src="docs/images/client-review-390.webp" alt="Review your picks: a grid of the family's picks, then Submit selection" width="32%">
+</p>
+<p>
+  <img src="docs/images/dashboard-1280.webp" alt="The photographer's dashboard: galleries with their status and picks so far" width="49%">
+  <img src="docs/images/gallery-1280.webp" alt="A gallery page: photos by function, and the client link with Send on WhatsApp" width="49%">
+</p>
 
 ## What it does
 
@@ -16,13 +25,14 @@ Self-hosted, open source (AGPL), one Docker image.
 - Drop an event folder. Subfolders become functions (Haldi, Mehendi, Wedding, Reception…).
 - Photos are resized in your browser before upload. A 38 GB wedding uploads as about 0.6 GB.
 - Uploads pause, resume after closing the tab, and retry on bad internet.
+- Send the client link on WhatsApp. Add a PIN if you like. Links expire, and you can extend them.
 - Your logo, colours and WhatsApp number on every client link.
-- An on-screen watermark over every photo.
-- See each family's progress, and get notified when they submit.
+- An on-screen watermark over every photo. The files stay clean.
+- See how many photos each family has picked, and a **New** badge when they submit.
 - Reopen a selection if the family wants changes.
-- Copy the picked originals into a new folder in one click (Chrome and Edge on a computer). Your original folder is never changed.
-- Or export the picks as a CSV, plus copyable instructions for an AI assistant to copy the originals.
-- Invite your team: owner, admin and member roles.
+- Invite your team as editors or uploaders.
+- Nightly backups to your bucket, with restore in the app.
+- A banner tells the owner when a new version is out.
 
 **For the family**
 - No app to install. The link opens in the phone's browser.
@@ -30,10 +40,18 @@ Self-hosted, open source (AGPL), one Docker image.
 - The whole family picks together from different phones, into one shared selection.
 - The album limit counts everyone's picks.
 - Picks save on the phone first, so bad internet never loses them.
-- Review picks in a grid, then submit.
-- Download photos, only if you allow it.
+- Review picks in a grid, zoom in full screen, then submit.
 
----
+### Coming in v1
+
+These are planned for v1 and not built yet:
+
+- Export the picks as a CSV, plus copyable instructions for an AI assistant to copy the originals.
+- Copy the picked originals into a new folder in one click (Chrome and Edge on a computer). Your original folder is never changed.
+- Preview a gallery as the client sees it.
+- Selection progress for each family: picked, maybe, how much they've seen, last activity.
+- Downloads for the family, only if you allow them.
+- Automatic photo cleanup (see [Privacy](#privacy)).
 
 ## How it works
 
@@ -50,55 +68,52 @@ Family's phone ─────signed links───────┘
 - Two sizes are stored per photo: 400 px (grid) and 1600 px (swipe). 3000 px is optional per gallery.
 - Your original files never leave your computer.
 
----
-
 ## Privacy
 
 - Originals stay on your computer. Only resized copies are uploaded.
 - Every gallery has its own private, unguessable link, with an optional PIN.
 - No face recognition. No AI training on photos. Ever.
-- Photos are deleted automatically: 7 days after the family submits, or 14 days after the link expires, whichever comes first. Picks and exports are kept.
-
----
-
-## What you need
-
-- A server that runs Docker (Railway, DigitalOcean, any VPS)
-- Postgres
-- An S3-compatible bucket. Cloudflare R2 is recommended, because it has no download fees.
+- Coming in v1: photos are deleted automatically, 7 days after the family submits or 14 days after the link expires, whichever comes first. Picks are kept. Until then, photos stay in your bucket until you delete the gallery.
 
 ## Deploy
 
+> [!NOTE]
 > These buttons will work once v1 ships.
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=chuno)
 [![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/fateh999/chuno/tree/main)
 
-- **Railway:** the fewest steps. The Hobby plan is enough for one studio.
-- **DigitalOcean App Platform:** the app plus a dev database. Chuno's nightly backups cover the database.
-- **Your own server:** Docker Compose with Caddy for HTTPS, in [`deploy/vps`](deploy/vps).
+You need three things: somewhere to run the Docker image, a Postgres database, and an S3-compatible bucket for photos. Cloudflare R2 is recommended for the bucket, because it has no download fees.
 
-[docs/deploy.md](docs/deploy.md) has the steps for each, how to set up a Cloudflare R2 bucket with a key for that bucket only, and how to update.
+| Path | Good for | You get |
+|---|---|---|
+| **Railway** | The fewest steps | Chuno and Postgres, HTTPS included |
+| **DigitalOcean App Platform** | A managed app on DigitalOcean | Chuno and a dev database, HTTPS included |
+| **Your own server (VPS)** | Any server with Docker | Chuno, Postgres and Caddy for HTTPS, from [`deploy/vps`](deploy/vps) |
 
-## Quick start
+**[docs/deploy.md](docs/deploy.md) has the full steps**, including the R2 bucket with a key for that bucket only.
 
-> These steps will work once v1 ships.
+After deploying:
 
-```bash
-docker run -d -p 8080:8080 \
-  -e BASE_URL=https://photos.yourstudio.com \
-  -e DATABASE_URL=postgres://user:pass@host:5432/chuno \
-  -e SECRET_KEY=$(openssl rand -hex 32) \
-  ghcr.io/fateh999/chuno:latest
-```
+1. Open your Chuno address. It shows the Setup screen.
+2. Enter the setup code from the server logs, then your studio name, email and a password. This is the owner account.
+3. Connect your bucket in **Settings → Storage**, if you didn't set the `S3_` settings.
+4. Add your logo and colour in **Settings → Branding**.
+5. Choose **New gallery**, drop the event folder, and send the client link on WhatsApp.
 
-1. Open your `BASE_URL`.
-2. Enter the setup code printed in the server logs.
-3. Create the owner account.
-4. Connect your bucket in **Settings → Storage**.
-5. Create your first gallery.
+## Costs to expect
 
-One install = one studio.
+Chuno is free. You pay your hosts directly. Rough monthly costs for one studio, as of December 2026, in US dollars:
+
+| Where it runs | Server and database | Photos on Cloudflare R2 | Total |
+|---|---|---|---|
+| Railway Hobby | $5 (includes $5 of usage; Chuno and Postgres usually stay within it) | $0–2 | **about $5–7** |
+| DigitalOcean App Platform | $5 app (512 MB) + $7 dev database | $0–2 | **about $12–14** |
+| Your own VPS | about $6 for 1 GB of memory (a DigitalOcean Droplet; similar elsewhere) | $0–2 | **about $6–8** |
+
+- **Photos (R2):** the first 10 GB stored is free each month, then $0.015 per GB. Downloads (egress) are free, so families viewing photos costs nothing. A wedding takes about 0.6 GB, so 15 weddings fit in the free 10 GB and 100 GB costs about $1.35 a month. Uploads and views fall well within the free 1 million writes and 10 million reads a month.
+- **Not included:** a domain name, if you want one (often $10–15 a year), and optional extras like DigitalOcean's own Droplet backups.
+- Prices change. Check the official pages: [Railway](https://docs.railway.com/pricing/plans), [App Platform](https://docs.digitalocean.com/products/app-platform/details/pricing/), [Droplets](https://www.digitalocean.com/pricing/droplets), [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/).
 
 ## Need help setting it up?
 
