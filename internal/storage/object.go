@@ -69,14 +69,23 @@ func (b *Bucket) Delete(ctx context.Context, client *http.Client, key string) er
 // maxListBody caps a listing page: 1000 keys with their details.
 const maxListBody = 8 << 20
 
-// listPage is the part of a ListObjectsV2 answer we read.
-type listPage struct {
-	Keys []string `xml:"Contents>Key"`
+// Object is one listed file.
+type Object struct {
+	// Key is relative to the prefix, like every key here.
+	Key  string
+	Size int64
 }
 
-// list returns the first keys (up to 1000) under folder, relative to the
-// prefix like every key here.
-func (b *Bucket) list(ctx context.Context, client *http.Client, folder string) ([]string, error) {
+// listPage is the part of a ListObjectsV2 answer we read.
+type listPage struct {
+	Contents []struct {
+		Key  string `xml:"Key"`
+		Size int64  `xml:"Size"`
+	} `xml:"Contents"`
+}
+
+// List returns the first files (up to 1000, by key) under folder.
+func (b *Bucket) List(ctx context.Context, client *http.Client, folder string) ([]Object, error) {
 	u, err := b.bucketURL()
 	if err != nil {
 		return nil, err
@@ -104,11 +113,45 @@ func (b *Bucket) list(ctx context.Context, client *http.Client, folder string) (
 	if err := xml.Unmarshal(body, &page); err != nil {
 		return nil, fmt.Errorf("storage: list %s: %w", folder, err)
 	}
-	keys := make([]string, 0, len(page.Keys))
-	for _, k := range page.Keys {
-		keys = append(keys, strings.TrimPrefix(k, b.Prefix+"/"))
+	objects := make([]Object, 0, len(page.Contents))
+	for _, c := range page.Contents {
+		objects = append(objects, Object{Key: strings.TrimPrefix(c.Key, b.Prefix+"/"), Size: c.Size})
 	}
-	return keys, nil
+	return objects, nil
+}
+
+// Upload sends size bytes from body to key with a signed PUT, as one
+// request. It is for files the server makes itself, like backups; photos
+// never come through here.
+func (b *Bucket) Upload(ctx context.Context, client *http.Client, key, contentType string, body io.Reader, size int64) error {
+	link, err := b.PresignPut(ctx, key, contentType, time.Now())
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, link, body)
+	if err != nil {
+		return err
+	}
+	req.ContentLength = size
+	req.Header.Set("Content-Type", contentType)
+	_, f, detail := send(client, req)
+	if f == failMissing {
+		f = FailNoBucket
+	}
+	if f != FailNone {
+		return &UploadError{Failure: f, Detail: detail}
+	}
+	return nil
+}
+
+// UploadError is a failed Upload: why, in the words of the connection test.
+type UploadError struct {
+	Failure Failure
+	Detail  string
+}
+
+func (e *UploadError) Error() string {
+	return strings.TrimSpace(fmt.Sprintf("storage: upload: %s %s", e.Failure, e.Detail))
 }
 
 // DeleteFolder removes every file under folder, a few at a time, and
@@ -118,14 +161,14 @@ func (b *Bucket) DeleteFolder(ctx context.Context, client *http.Client, folder s
 	deleted := 0
 	for {
 		// Always the first page: what was deleted is no longer listed.
-		keys, err := b.list(ctx, client, folder)
+		keys, err := b.List(ctx, client, folder)
 		if err != nil || len(keys) == 0 {
 			return deleted, err
 		}
 		g, gctx := errgroup.WithContext(ctx)
 		g.SetLimit(8)
 		for _, k := range keys {
-			g.Go(func() error { return b.Delete(gctx, client, k) })
+			g.Go(func() error { return b.Delete(gctx, client, k.Key) })
 		}
 		if err := g.Wait(); err != nil {
 			return deleted, err

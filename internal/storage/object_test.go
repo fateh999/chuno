@@ -120,7 +120,7 @@ func TestDeleteFolderRealBucket(t *testing.T) {
 	if err != nil || n != 1005 {
 		t.Fatalf("DeleteFolder = %d, %v", n, err)
 	}
-	if keys, err := b.list(ctx, client, "galleries/g1"); err != nil || len(keys) != 0 {
+	if keys, err := b.List(ctx, client, "galleries/g1"); err != nil || len(keys) != 0 {
 		t.Fatalf("left behind: %d keys, %v", len(keys), err)
 	}
 	for _, k := range []string{"galleries/g2/p/400.webp", "galleries/g1x/p/400.webp"} {
@@ -133,4 +133,44 @@ func TestDeleteFolderRealBucket(t *testing.T) {
 		t.Errorf("second run = %d, %v", n, err)
 	}
 	_, _ = b.DeleteFolder(ctx, client, "galleries")
+}
+
+// A server-made file: Upload, List with sizes, and a one-click download link.
+func TestUploadListDownloadRealBucket(t *testing.T) {
+	b := testBucketFromEnv(t)
+	ctx := context.Background()
+	client := &http.Client{}
+	body := bytes.Repeat([]byte("backup "), 1000)
+	if err := b.Upload(ctx, client, "backups/a.json.gz", "application/gzip", bytes.NewReader(body), int64(len(body))); err != nil {
+		t.Fatal(err)
+	}
+	objects, err := b.List(ctx, client, "backups")
+	if err != nil || len(objects) != 1 || objects[0] != (Object{Key: "backups/a.json.gz", Size: int64(len(body))}) {
+		t.Fatalf("List = %+v, %v", objects, err)
+	}
+
+	link, err := b.PresignDownload(ctx, "backups/a.json.gz", "a.json.gz", "application/gzip", time.Now(), time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Get(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := new(bytes.Buffer)
+	_, _ = got.ReadFrom(resp.Body)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !bytes.Equal(got.Bytes(), body) ||
+		resp.Header.Get("Content-Disposition") != `attachment; filename="a.json.gz"` || resp.Header.Get("Content-Type") != "application/gzip" {
+		t.Errorf("download: %d %v (%d bytes)", resp.StatusCode, resp.Header, got.Len())
+	}
+
+	// Wrong keys: the error says why, like the connection test.
+	bad := *b
+	bad.SecretAccessKey = "wrong"
+	var ue *UploadError
+	if err := bad.Upload(ctx, client, "backups/b.json.gz", "application/gzip", bytes.NewReader(body), int64(len(body))); !errors.As(err, &ue) || ue.Failure != FailDenied {
+		t.Errorf("upload with wrong keys = %v", err)
+	}
+	_, _ = b.DeleteFolder(ctx, client, "backups")
 }
