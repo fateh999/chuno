@@ -67,6 +67,19 @@ Family's phone ─────signed links───────┘
 - Postgres
 - An S3-compatible bucket. Cloudflare R2 is recommended, because it has no download fees.
 
+## Deploy
+
+> These buttons will work once v1 ships.
+
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=chuno)
+[![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/fateh999/chuno/tree/main)
+
+- **Railway:** the fewest steps. The Hobby plan is enough for one studio.
+- **DigitalOcean App Platform:** the app plus a dev database. Chuno's nightly backups cover the database.
+- **Your own server:** Docker Compose with Caddy for HTTPS, in [`deploy/vps`](deploy/vps).
+
+[docs/deploy.md](docs/deploy.md) has the steps for each, how to set up a Cloudflare R2 bucket with a key for that bucket only, and how to update.
+
 ## Quick start
 
 > These steps will work once v1 ships.
@@ -76,7 +89,7 @@ docker run -d -p 8080:8080 \
   -e BASE_URL=https://photos.yourstudio.com \
   -e DATABASE_URL=postgres://user:pass@host:5432/chuno \
   -e SECRET_KEY=$(openssl rand -hex 32) \
-  ghcr.io/<owner>/chuno:latest
+  ghcr.io/fateh999/chuno:latest
 ```
 
 1. Open your `BASE_URL`.
@@ -165,7 +178,7 @@ Team members who forget their password ask the owner for a reset link.
 
 ## Updating
 
-- Pull the new image and restart. Database migrations run automatically.
+- Pull the new image and restart. Database migrations run automatically. Steps for each host: [docs/deploy.md](docs/deploy.md#how-to-update).
 - Migrations only add, so the old and new versions both work during an update.
 - Owners see a banner in the app when a new version is out.
 - Versions: `v1.3.1` = fixes, `v1.4.0` = new features, `v2.0.0` = breaking changes (release notes say what to do).

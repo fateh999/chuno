@@ -7,4 +7,6 @@ tmp
 web/node_modules
 web/dist/app
 docker-compose.yml
+deploy
+.do
 *.md

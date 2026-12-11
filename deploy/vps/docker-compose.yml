@@ -1,0 +1,78 @@
+# Chuno on your own server: Chuno + Postgres + Caddy (automatic HTTPS).
+#
+#   cp .env.example .env        then fill it in (see the comments there)
+#   docker compose up -d        start; database updates run on start
+#   docker compose logs chuno   the first-run setup code is printed here
+#
+# Update to a new version:
+#   docker compose pull && docker compose up -d
+#
+# Full guide: docs/deploy.md in the Chuno repository.
+
+name: chuno
+
+services:
+  chuno:
+    # latest follows each release. To stay on one version, change latest to a
+    # tag like v1.4.0; to update, change it to the new tag, then pull and up.
+    image: ghcr.io/fateh999/chuno:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Optional settings (S3_*, SITE_NOTICE, limits...) come from .env.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      BASE_URL: https://${DOMAIN:?set DOMAIN in .env}
+      DATABASE_URL: postgres://chuno:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/chuno?sslmode=disable
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      # Caddy is the one proxy in front, so its X-Forwarded-For is the visitor.
+      TRUSTED_PROXY: "true"
+    # No ports: only Caddy reaches Chuno, on the private network.
+    # The image has no shell for a Docker healthcheck. Caddy checks /healthz
+    # instead (see Caddyfile); try it yourself with curl https://DOMAIN/healthz.
+
+  postgres:
+    # Keep the major version: a newer one can't read this data without a
+    # dump and restore.
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: chuno
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: chuno
+    # No ports: Postgres is never reachable from outside this server.
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "chuno", "-d", "chuno"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [chuno]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    ports:
+      - "80:80" # HTTP: certificate checks and the redirect to HTTPS
+      - "443:443" # HTTPS
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # certificates: keep this volume
+      - caddy_config:/config
+    healthcheck:
+      # Caddy's admin endpoint, inside the container only.
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres:
+  caddy_data:
+  caddy_config:

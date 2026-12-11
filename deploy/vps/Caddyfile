@@ -1,0 +1,10 @@
+# Caddy gets and renews the HTTPS certificate for DOMAIN by itself. Point the
+# domain's DNS at this server and open ports 80 and 443 first.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy chuno:8080 {
+		# Stop sending visitors to Chuno while it or its database is down.
+		health_uri /healthz
+		health_interval 30s
+	}
+}
