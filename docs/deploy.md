@@ -118,6 +118,8 @@ The first time Chuno starts with an empty database, it prints a one-time setup c
 {"level":"WARN","msg":"no owner yet: open https://photos.yourstudio.com/setup and enter this setup code","setup_code":"ABCD-EFGH-JKLM"}
 ```
 
+The logs are in Railway's **Deploy Logs** for the Chuno service, App Platform's **Runtime Logs**, or `docker compose logs chuno` on a VPS.
+
 Open your Chuno address. It shows the Setup screen. Enter the code, your studio name, your email and a password. This account becomes the owner. Then connect your bucket in **Settings → Storage** if you didn't set the S3 settings.
 
 - Moving from another install, or starting over after losing the database? Choose **Restore from a backup** on the Setup screen instead of creating an owner. See [Restore on a fresh install](backups.md#restore-on-a-fresh-install).

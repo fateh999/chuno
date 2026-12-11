@@ -65,7 +65,7 @@ Self-hosted photo selection for wedding photographers. Go + Postgres + S3-compat
 ## M8 · Launch
 
 - [x] **#30 One-click deploy.** Railway, DigitalOcean and VPS deploy. _(after #4)_
-- [ ] **#31 README and docs.** README, docs, contributing. _(after #30)_
+- [x] **#31 README and docs.** README, docs, contributing. _(after #30)_
 
 ---
 

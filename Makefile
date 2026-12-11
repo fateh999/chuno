@@ -39,7 +39,7 @@ build: web
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chuno ./cmd/chuno
 
 # A demo gallery with sample photos in the current storage (local MinIO with
-# the README's .env). Development only: not part of the chuno binary.
+# CONTRIBUTING.md's .env). Development only: not part of the chuno binary.
 seed:
 	go run ./cmd/seed
 
