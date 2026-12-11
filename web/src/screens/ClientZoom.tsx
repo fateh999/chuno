@@ -21,6 +21,7 @@ export function ClientZoom({
   allowMaybe,
   onDecide,
   onClose,
+  onDownload,
 }: {
   photo: SwipePhoto
   /** The function and the photo's place, e.g. "Haldi · 112 of 2,400". */
@@ -29,9 +30,13 @@ export function ClientZoom({
   allowMaybe: boolean
   onDecide: (status: Exclude<PickStatus, 'unseen'>) => void
   onClose: () => void
+  /** Saves this photo, clean. Only when the gallery lets the family download it. */
+  onDownload?: () => Promise<string | null>
 }) {
   const [zoom, setZoom] = useState<Zoom>(NO_ZOOM)
   const [hd, setHd] = useState<'off' | 'loading' | 'on'>('off')
+  // idle, busy, saved, or what went wrong.
+  const [saving, setSaving] = useState('idle')
   const stage = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number, Pointer>())
   const pinch = useRef<{ distance: number; scale: number } | null>(null)
@@ -95,8 +100,22 @@ export function ClientZoom({
         </button>
         <span>
           <b>{photo.filename}</b>
-          <span>{caption}</span>
+          <span role="status">{saving === 'idle' || saving === 'busy' ? caption : saving === 'saved' ? 'Saved to your downloads' : saving}</span>
         </span>
+        {onDownload && (
+          <button
+            type="button"
+            className="zoom-close"
+            aria-label="Download this photo"
+            disabled={saving === 'busy'}
+            onClick={() => {
+              setSaving('busy')
+              void onDownload().then((err) => setSaving(err ?? 'saved'))
+            }}
+          >
+            <Icon name="download" size={22} />
+          </button>
+        )}
       </div>
       <div
         ref={stage}

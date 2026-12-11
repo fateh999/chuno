@@ -10,6 +10,7 @@ import { nav } from '../session'
 import { AlbumFullSheet } from './AlbumFullSheet'
 import { ClientMark } from './ClientLink'
 import { ClientZoom } from './ClientZoom'
+import { canDownload, downloadPhoto } from '../downloads'
 
 const WAVE_WIDTH = 350
 /** How many photos ahead are loaded before they are shown. */
@@ -413,6 +414,7 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
           watermark={view.watermark ?? true}
           allowMaybe={allowMaybe}
           onClose={() => setZoomOpen(false)}
+          onDownload={canDownload(view, photo.status) ? () => downloadPhoto(token, photo.id) : undefined}
           onDecide={(status) => {
             setZoomOpen(false)
             decide(status)

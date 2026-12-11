@@ -69,6 +69,8 @@ func (c *clientAPI) routes(r chi.Router) {
 		r.Get("/review", c.review)
 		r.Post("/picks", c.savePicks)
 		r.Post("/submit", c.submit)
+		r.Get("/downloads", c.downloads)
+		r.Get("/downloads/{photo}", c.download)
 	})
 }
 
@@ -129,6 +131,10 @@ type clientView struct {
 
 	// Only when State is submitted.
 	Submission *clientSubmission `json:"submission,omitempty"`
+
+	// Downloads is what the family may download: picks or all. Only when
+	// State is open or submitted, and the photos are still there.
+	Downloads string `json:"downloads,omitempty"`
 }
 
 // clientSubmission is the sent selection, for Selection sent and Your
@@ -208,6 +214,9 @@ func (c *clientAPI) view(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, u
 			return v, err
 		}
 		v.Picks = &sel.Picks
+	}
+	if (v.State == clientOpen || v.State == clientSubmitted) && !row.PhotosRemovedAt.Valid && downloadsAllowed(row) == nil {
+		v.Downloads = row.Downloads
 	}
 	if v.State == clientSubmitted {
 		v.Submission, err = submission(r.Context(), q, row, device)
@@ -325,6 +334,8 @@ func (c *clientAPI) withGallery(w http.ResponseWriter, r *http.Request, fn func(
 		writeJSON(w, http.StatusForbidden, apiError{Error: msgWrongPIN, Field: "pin"})
 	case errors.As(err, new(errConflict)):
 		writeJSON(w, http.StatusConflict, apiError{Error: err.Error()})
+	case errors.As(err, new(errForbidden)):
+		writeJSON(w, http.StatusForbidden, apiError{Error: err.Error()})
 	case err != nil:
 		c.serverError(w, r, err)
 	case v == nil:
