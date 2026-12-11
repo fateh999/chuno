@@ -32,6 +32,7 @@ Self-hosted, open source (AGPL), one Docker image. One install = one studio.
 - Reopen a selection if the family wants changes.
 - Invite your team as editors or uploaders.
 - Nightly backups to your bucket, with restore in the app.
+- Photos are removed from your bucket automatically once the selection is done (see [Privacy](#privacy)), so storage stays small.
 - A banner tells the owner when a new version is out.
 
 **For the family**
@@ -51,7 +52,6 @@ These are planned for v1 and not built yet:
 - Preview a gallery as the client sees it.
 - Selection progress for each family: picked, maybe, how much they've seen, last activity.
 - Downloads for the family, only if you allow them.
-- Automatic photo cleanup (see [Privacy](#privacy)).
 
 ## How it works
 
@@ -73,7 +73,7 @@ Family's phone ─────signed links───────┘
 - Originals stay on your computer. Only resized copies are uploaded.
 - Every gallery has its own private, unguessable link, with an optional PIN.
 - No face recognition. No AI training on photos. Ever.
-- Coming in v1: photos are deleted automatically, 7 days after the family submits or 14 days after the link expires, whichever comes first. Picks are kept. Until then, photos stay in your bucket until you delete the gallery.
+- Photos are deleted from your bucket automatically, 7 days after the family submits or 14 days after the link expires, whichever comes first. Picks are kept.
 
 ## Deploy
 
