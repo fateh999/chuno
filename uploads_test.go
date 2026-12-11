@@ -111,11 +111,7 @@ type linksResponse struct {
 func linkBody(n int, sizes []int, bytes int64) string {
 	var req linkRequest
 	for range n {
-		req.Photos = append(req.Photos, struct {
-			Format string `json:"format"`
-			Sizes  []int  `json:"sizes"`
-			Bytes  int64  `json:"bytes"`
-		}{"webp", sizes, bytes})
+		req.Photos = append(req.Photos, linkPhoto{Format: "webp", Sizes: sizes, Bytes: bytes})
 	}
 	b, _ := json.Marshal(req)
 	return string(b)
@@ -205,6 +201,69 @@ func TestUploadFlow(t *testing.T) {
 	a.mustScan("SELECT key_1600, created_by FROM $schema.photos WHERE id = $1", []any{links[1].ID}, &key, &by)
 	if key != fmt.Sprintf("galleries/%s/%s/1600.webp", g.ID, links[1].ID) || !by.Valid {
 		t.Errorf("stored key %s, by %v", key, by)
+	}
+}
+
+// TestUploadSkipsWhatIsThere: the status lists photos already in (by
+// function, filename and original size) and links can be asked for again
+// for the same photo id.
+func TestUploadSkipsWhatIsThere(t *testing.T) {
+	a := newAuthTest(t, fakeS3)
+	owner := a.owner()
+	g := a.createGallery(owner, galleryBody("Riya & Kabir", nil))
+	other := a.createGallery(owner, galleryBody("Meher & Ishaan", nil))
+	links := a.uploadLinks(owner, g.ID, linkBody(3, []int{400, 1600}, 440e3))
+
+	withSize := func(p photoRegistration, size int64) photoRegistration {
+		p.OriginalBytes = size
+		return p
+	}
+	body := registerBody(true,
+		withSize(reg(links[0].ID, "Haldi", "DSC_0001.JPG"), 8_123_456),
+		withSize(reg(links[1].ID, "Wedding", "DSC_0001.JPG"), 7_000_000),
+		reg(links[2].ID, "Wedding", "DSC_0002.JPG"), // from a page older than original sizes
+	)
+	if rec := a.post("/api/galleries/"+g.ID+"/photos", body, owner); rec.Code != http.StatusOK {
+		t.Fatalf("register: %d %s", rec.Code, rec.Body.String())
+	}
+	st := a.uploadStatus(owner, g.ID)
+	slices.SortFunc(st.Uploaded, func(x, y uploadedPhoto) int { return strings.Compare(x.Function, y.Function) })
+	want := []uploadedPhoto{{"Haldi", "DSC_0001.JPG", 8_123_456}, {"Wedding", "DSC_0001.JPG", 7_000_000}}
+	if !slices.Equal(st.Uploaded, want) {
+		t.Errorf("uploaded = %+v", st.Uploaded)
+	}
+	if st := a.uploadStatus(owner, other.ID); st.Uploaded == nil || len(st.Uploaded) != 0 {
+		t.Errorf("other gallery uploaded = %#v", st.Uploaded)
+	}
+
+	// Asking again for an id that isn't registered keeps it; a registered one
+	// gets a new id, so a photo is never overwritten.
+	fresh := newPhotoID().String()
+	again := func(ids ...string) *httptest.ResponseRecorder {
+		var req linkRequest
+		for _, id := range ids {
+			req.Photos = append(req.Photos, linkPhoto{ID: id, Format: "webp", Sizes: []int{400, 1600}, Bytes: 1e3})
+		}
+		b, _ := json.Marshal(req)
+		return a.post("/api/galleries/"+g.ID+"/upload-links", string(b), owner)
+	}
+	rec := again(fresh, links[0].ID, "")
+	var resp linksResponse
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &resp) != nil {
+		t.Fatalf("links again: %d %s", rec.Code, rec.Body.String())
+	}
+	if resp.Photos[0].ID != fresh || resp.Photos[1].ID == links[0].ID || resp.Photos[2].ID == "" ||
+		!strings.Contains(resp.Photos[0].URLs[400], fmt.Sprintf("/galleries/%s/%s/400.webp", g.ID, fresh)) {
+		t.Errorf("links again = %+v", resp.Photos)
+	}
+	for _, ids := range [][]string{{fresh, fresh}, {"nope"}} {
+		if rec := again(ids...); rec.Code != http.StatusBadRequest {
+			t.Errorf("ids %v: %d", ids, rec.Code)
+		}
+	}
+	bad := withSize(reg(fresh, "Haldi", "x.jpg"), -1)
+	if rec := a.post("/api/galleries/"+g.ID+"/photos", registerBody(false, bad), owner); rec.Code != http.StatusBadRequest {
+		t.Errorf("negative original size: %d", rec.Code)
 	}
 }
 

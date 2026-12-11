@@ -10,8 +10,9 @@ RETURNING id;
 -- registered: a repeated request changes nothing.
 INSERT INTO photos (
     id, gallery_id, function_id, filename, width, height, format,
-    key_400, bytes_400, key_1600, bytes_1600, key_3000, bytes_3000, created_by
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+    key_400, bytes_400, key_1600, bytes_1600, key_3000, bytes_3000, created_by,
+    original_bytes
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 ON CONFLICT (id) DO NOTHING;
 
 -- name: GalleryFunctions :many
@@ -22,6 +23,18 @@ LEFT JOIN photos p ON p.function_id = f.id
 WHERE f.gallery_id = $1
 GROUP BY f.id
 ORDER BY f.position, f.name;
+
+-- name: UploadedPhotos :many
+-- What a new upload skips: each photo's function, filename and original
+-- size. Photos from before original sizes were kept never match.
+SELECT f.name AS function, p.filename, p.original_bytes::bigint AS original_bytes
+FROM photos p
+JOIN gallery_functions f ON f.id = p.function_id
+WHERE p.gallery_id = $1 AND p.original_bytes IS NOT NULL;
+
+-- name: PhotoExists :one
+-- Whether a photo id is taken, in any gallery.
+SELECT EXISTS (SELECT 1 FROM photos WHERE id = $1);
 
 -- name: CountGalleryPhotos :one
 SELECT count(*) FROM photos WHERE gallery_id = $1;

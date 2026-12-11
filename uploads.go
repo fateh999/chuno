@@ -151,9 +151,19 @@ type uploadFunction struct {
 	Photos int64  `json:"photos"`
 }
 
+// uploadedPhoto is a photo already in the gallery, as a new upload matches
+// it: by function, filename and original size.
+type uploadedPhoto struct {
+	Function string `json:"function"`
+	Filename string `json:"filename"`
+	Bytes    int64  `json:"bytes"`
+}
+
 type uploadStatusResponse struct {
 	Gallery   gallery          `json:"gallery"`
 	Functions []uploadFunction `json:"functions"`
+	// Uploaded are the photos a new upload skips.
+	Uploaded []uploadedPhoto `json:"uploaded"`
 	// Sizes are the copies to make, by long edge.
 	Sizes []int `json:"sizes"`
 	// UsedBytes is the studio's storage in use; LimitGB is 0 for no limit.
@@ -174,7 +184,7 @@ func (g *galleriesAPI) uploadStatus(w http.ResponseWriter, r *http.Request) {
 		g.serverError(w, r, err)
 		return
 	}
-	resp := uploadStatusResponse{Functions: []uploadFunction{}, LimitGB: limits.MaxStorageGB}
+	resp := uploadStatusResponse{Functions: []uploadFunction{}, Uploaded: []uploadedPhoto{}, LimitGB: limits.MaxStorageGB}
 	err = g.db.Tx(r, func(q *dbgen.Queries) error {
 		t, err := g.target(r, q, id)
 		if err != nil {
@@ -192,6 +202,13 @@ func (g *galleriesAPI) uploadStatus(w http.ResponseWriter, r *http.Request) {
 			photos += f.Photos
 		}
 		resp.Gallery = toGallery(t.gallery, photos, 0, time.Now())
+		up, err := q.UploadedPhotos(r.Context(), id)
+		if err != nil {
+			return err
+		}
+		for _, p := range up {
+			resp.Uploaded = append(resp.Uploaded, uploadedPhoto{Function: p.Function, Filename: p.Filename, Bytes: p.OriginalBytes})
+		}
 		u, err := q.StorageUsage(r.Context())
 		resp.UsedBytes = u.Bytes
 		return err
@@ -202,13 +219,19 @@ func (g *galleriesAPI) uploadStatus(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+type linkPhoto struct {
+	// ID is set when the browser asks again for a photo it was given links
+	// for before (they expired, or the tab closed), so its copies land in the
+	// same place. A taken id gets a new one.
+	ID     string `json:"id,omitempty"`
+	Format string `json:"format"`
+	Sizes  []int  `json:"sizes"`
+	// Bytes is the total size of the photo's copies.
+	Bytes int64 `json:"bytes"`
+}
+
 type linkRequest struct {
-	Photos []struct {
-		Format string `json:"format"`
-		Sizes  []int  `json:"sizes"`
-		// Bytes is the total size of the photo's copies.
-		Bytes int64 `json:"bytes"`
-	} `json:"photos"`
+	Photos []linkPhoto `json:"photos"`
 }
 
 type photoLinks struct {
@@ -236,6 +259,7 @@ func (g *galleriesAPI) uploadLinks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var t uploadTarget
+	var ids []string
 	err = g.db.Tx(r, func(q *dbgen.Queries) error {
 		t, err = g.target(r, q, id)
 		if err != nil || t.blocked != "" {
@@ -243,11 +267,29 @@ func (g *galleriesAPI) uploadLinks(w http.ResponseWriter, r *http.Request) {
 		}
 		want := photoSizes(t.gallery.FullQuality)
 		var adding int64
-		for _, p := range req.Photos {
+		ids = make([]string, len(req.Photos))
+		seen := map[string]bool{}
+		for i, p := range req.Photos {
 			if photoFormats[p.Format] == "" || !slices.Equal(p.Sizes, want) || p.Bytes <= 0 || p.Bytes > maxPhotoBytes {
 				return errBadUpload
 			}
 			adding += p.Bytes
+			ids[i] = newPhotoID().String()
+			if p.ID == "" {
+				continue
+			}
+			pid, err := uuidOf(p.ID)
+			if err != nil || seen[pid.String()] {
+				return errBadUpload
+			}
+			seen[pid.String()] = true
+			taken, err := q.PhotoExists(r.Context(), pid)
+			if err != nil {
+				return err
+			}
+			if !taken {
+				ids[i] = pid.String()
+			}
 		}
 		u, err := q.StorageUsage(r.Context())
 		if err != nil {
@@ -268,8 +310,8 @@ func (g *galleriesAPI) uploadLinks(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]photoLinks, 0, len(req.Photos))
 	now := time.Now()
-	for _, p := range req.Photos {
-		pid := newPhotoID().String()
+	for i, p := range req.Photos {
+		pid := ids[i]
 		links := photoLinks{ID: pid, URLs: map[int]string{}}
 		for _, size := range p.Sizes {
 			u, err := t.bucket.PresignPut(r.Context(), photoKey(t.gallery.ID.String(), pid, size, p.Format), photoFormats[p.Format], now)
@@ -294,6 +336,8 @@ type photoRegistration struct {
 	Format   string `json:"format"`
 	// Bytes are each copy's size, by long edge.
 	Bytes map[int]int64 `json:"bytes"`
+	// OriginalBytes is the original file's size; 0 from pages older than it.
+	OriginalBytes int64 `json:"originalBytes"`
 }
 
 // check tidies a registration and turns it into a row for gallery g.
@@ -324,8 +368,11 @@ func (p *photoRegistration) check(g dbgen.Gallery) (dbgen.InsertPhotoParams, err
 		}
 		total += b
 	}
-	if total > maxPhotoBytes {
+	if total > maxPhotoBytes || p.OriginalBytes < 0 {
 		return row, errBadUpload
+	}
+	if p.OriginalBytes > 0 {
+		row.OriginalBytes = &p.OriginalBytes
 	}
 	gid, pid := g.ID.String(), row.ID.String()
 	row.GalleryID, row.Filename, row.Format = g.ID, p.Filename, p.Format

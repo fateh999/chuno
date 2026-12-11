@@ -6,7 +6,7 @@ import { Button, Card, Chip } from '../components/ui'
 import { eventLabel } from '../galleries'
 import { getJSON, nav, requestJSON, useCan } from '../session'
 import { uploadApi, type UploadStatus } from '../upload/api'
-import { FAIL_TEXT, type FunctionProgress, type Progress, UploadQueue } from '../upload/queue'
+import { FAIL_TEXT, type FunctionProgress, matchKey, type Progress, UploadQueue } from '../upload/queue'
 import { canDecode, resizerPool, workerCount } from '../upload/resizer'
 import { filesFromDrop, filesFromInput, scanFiles, type FolderCheck, type PathFile } from '../upload/scan'
 import { sizeText, timeLeft } from '../upload/sizes'
@@ -73,6 +73,12 @@ function FunctionRows({ functions }: { functions: FunctionProgress[] }) {
       ))}
     </ul>
   )
+}
+
+/** What a folder dropped again skipped. */
+function skippedText(p: Progress) {
+  if (p.skipped === p.total) return `Nothing new to upload: ${p.total === 1 ? 'this photo is' : `all ${photosText(p.total)} in this folder are`} already in the gallery.`
+  return `Skipped ${photosText(p.skipped)} already in the gallery.`
 }
 
 const RAW_NOTE = "RAW files (.CR3, .NEF, .ARW) can't be opened in the browser. If some photos only exist as RAW, export them as JPEG and drop the folder again."
@@ -197,6 +203,7 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
       resize: pool.resize,
       api: uploadApi(id),
       workers: workerCount(),
+      uploaded: status.uploaded.map((u) => matchKey(u.function, u.filename, u.bytes)),
       onChange: () => {
         timer ??= setTimeout(() => {
           timer = undefined
@@ -308,7 +315,7 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
                   <b>{n(p.done)}</b> of {n(p.total)} uploaded
                 </span>
                 <span className="upload-left">
-                  {running ? `${timeLeft(p.done, p.total, run.elapsed)} · keep this tab open` : p.blocked ? 'Stopped' : p.failed.length ? 'Finished' : 'All done'}
+                  {running ? `${timeLeft(p.done - p.skipped, p.total - p.skipped, run.elapsed)} · keep this tab open` : p.blocked ? 'Stopped' : p.failed.length ? 'Finished' : 'All done'}
                 </span>
               </div>
               <WaveProgress value={p.total ? p.done / p.total : 0} moving={running} />
@@ -317,7 +324,8 @@ export function GalleryUpload({ id, onLogout }: { id: string; onLogout: () => vo
                   {p.blocked}
                 </p>
               )}
-              {p.done > 0 && <span className="muted">{`Resized on your computer: ${sizeText(p.uploadedBytes)} instead of ${sizeText(p.originalBytes)}.`}</span>}
+              {p.skipped > 0 && <span className="muted">{skippedText(p)}</span>}
+              {p.done > p.skipped && <span className="muted">{`Resized on your computer: ${sizeText(p.uploadedBytes)} instead of ${sizeText(p.originalBytes)}.`}</span>}
               <FunctionRows functions={p.functions} />
             </section>
           </div>

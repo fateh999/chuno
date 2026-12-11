@@ -114,26 +114,28 @@ func (q *Queries) GalleryFunctions(ctx context.Context, galleryID pgtype.UUID) (
 const insertPhoto = `-- name: InsertPhoto :execrows
 INSERT INTO photos (
     id, gallery_id, function_id, filename, width, height, format,
-    key_400, bytes_400, key_1600, bytes_1600, key_3000, bytes_3000, created_by
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+    key_400, bytes_400, key_1600, bytes_1600, key_3000, bytes_3000, created_by,
+    original_bytes
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 ON CONFLICT (id) DO NOTHING
 `
 
 type InsertPhotoParams struct {
-	ID         pgtype.UUID
-	GalleryID  pgtype.UUID
-	FunctionID pgtype.UUID
-	Filename   string
-	Width      int32
-	Height     int32
-	Format     string
-	Key400     string
-	Bytes400   int64
-	Key1600    string
-	Bytes1600  int64
-	Key3000    *string
-	Bytes3000  *int64
-	CreatedBy  pgtype.UUID
+	ID            pgtype.UUID
+	GalleryID     pgtype.UUID
+	FunctionID    pgtype.UUID
+	Filename      string
+	Width         int32
+	Height        int32
+	Format        string
+	Key400        string
+	Bytes400      int64
+	Key1600       string
+	Bytes1600     int64
+	Key3000       *string
+	Bytes3000     *int64
+	CreatedBy     pgtype.UUID
+	OriginalBytes *int64
 }
 
 // A photo whose copies are in the bucket. 0 rows when it was already
@@ -154,6 +156,7 @@ func (q *Queries) InsertPhoto(ctx context.Context, arg InsertPhotoParams) (int64
 		arg.Key3000,
 		arg.Bytes3000,
 		arg.CreatedBy,
+		arg.OriginalBytes,
 	)
 	if err != nil {
 		return 0, err
@@ -177,6 +180,53 @@ UPDATE galleries SET last_upload_at = now() WHERE id = $1
 func (q *Queries) MarkUploading(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, markUploading, id)
 	return err
+}
+
+const photoExists = `-- name: PhotoExists :one
+SELECT EXISTS (SELECT 1 FROM photos WHERE id = $1)
+`
+
+// Whether a photo id is taken, in any gallery.
+func (q *Queries) PhotoExists(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, photoExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const uploadedPhotos = `-- name: UploadedPhotos :many
+SELECT f.name AS function, p.filename, p.original_bytes::bigint AS original_bytes
+FROM photos p
+JOIN gallery_functions f ON f.id = p.function_id
+WHERE p.gallery_id = $1 AND p.original_bytes IS NOT NULL
+`
+
+type UploadedPhotosRow struct {
+	Function      string
+	Filename      string
+	OriginalBytes int64
+}
+
+// What a new upload skips: each photo's function, filename and original
+// size. Photos from before original sizes were kept never match.
+func (q *Queries) UploadedPhotos(ctx context.Context, galleryID pgtype.UUID) ([]UploadedPhotosRow, error) {
+	rows, err := q.db.Query(ctx, uploadedPhotos, galleryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UploadedPhotosRow
+	for rows.Next() {
+		var i UploadedPhotosRow
+		if err := rows.Scan(&i.Function, &i.Filename, &i.OriginalBytes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const upsertGalleryFunction = `-- name: UpsertGalleryFunction :one

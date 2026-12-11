@@ -47,6 +47,7 @@ const gallery: Gallery = {
 const status = (extra: Partial<UploadStatus> = {}): UploadStatus => ({
   gallery,
   functions: [],
+  uploaded: [],
   sizes: [400, 1600],
   usedBytes: 3.2e9,
   limitGB: 0,
@@ -87,6 +88,20 @@ describe('Uploading', () => {
     Object.defineProperty(raw, 'webkitRelativePath', { value: 'Event/Haldi/DSC_0001.CR3' })
     fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [raw] } })
     expect(await screen.findByRole('alert')).toHaveTextContent('There are no JPEG or HEIC photos in this folder.')
+  })
+
+  it('uploads nothing new when the folder is already in', async () => {
+    const { container } = open(status({ uploaded: [{ function: 'Haldi', filename: 'DSC_0001.JPG', bytes: 1 }, { function: 'Haldi', filename: 'DSC_0002.JPG', bytes: 1 }] }))
+    await screen.findByRole('button', { name: 'Choose folder' })
+    const files = ['DSC_0001.JPG', 'DSC_0002.JPG'].map((name) => {
+      const f = new File(['x'], name)
+      Object.defineProperty(f, 'webkitRelativePath', { value: `Event/Haldi/${name}` })
+      return f
+    })
+    fireEvent.change(container.querySelector('input[type=file]')!, { target: { files } })
+    expect(await screen.findByText('Nothing new to upload: all 2 photos in this folder are already in the gallery.')).toBeInTheDocument()
+    expect(screen.getByText('All done')).toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('upload-links'))).toEqual([])
   })
 
   it('draws progress as a wave, then a flat track', () => {
