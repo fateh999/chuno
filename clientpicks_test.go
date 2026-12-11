@@ -249,7 +249,7 @@ func TestAlbumLimit(t *testing.T) {
 
 	// Three picks for two places: the third is refused and stays unseen.
 	sel := a.sendPicks(token, picksBody(phoneA, 0, change(one, pickPicked, t0), change(two, pickPicked, t0), change(three, pickPicked, t0)), nil)
-	if sel.Picks != 2 || len(sel.Refused) != 1 || sel.Refused[0] != three {
+	if sel.Picks != 2 || sel.AlbumLimit != 2 || len(sel.Refused) != 1 || sel.Refused[0] != three {
 		t.Fatalf("over the limit: %+v", sel)
 	}
 	if got := a.swipePage(token, v.Functions[1].ID, 0, nil).Photos[0].Status; got != pickUnseen {
@@ -326,7 +326,7 @@ func TestPicksSync(t *testing.T) {
 
 	// The first ask has no changes, only the selection and a cursor.
 	first := a.syncPicks(token, phoneA, "")
-	if len(first.Changes) != 0 || first.Cursor == "" || first.Picks != 0 || first.Phones != 0 {
+	if len(first.Changes) != 0 || first.Cursor == "" || first.Picks != 0 || first.Phones != 0 || first.AlbumLimit == 0 {
 		t.Fatalf("first sync = %+v", first)
 	}
 	// Phones count once they start selecting and while they check in.

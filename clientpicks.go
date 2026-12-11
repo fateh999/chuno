@@ -145,6 +145,9 @@ type picksResponse struct {
 	Seen map[string]int64 `json:"seen"`
 	// Phones is how many phones are picking now, this one included.
 	Phones int64 `json:"phones"`
+	// AlbumLimit is the gallery's limit now: the photographer can change it
+	// while the family picks.
+	AlbumLimit int32 `json:"albumLimit"`
 	// Refused lists photos not picked because the album was full. Their
 	// saved status is unchanged.
 	Refused []string `json:"refused,omitempty"`
@@ -260,7 +263,7 @@ func (c *clientAPI) savePicks(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		resp, err := selection(r.Context(), q, row.ID)
-		resp.Refused = refused
+		resp.Refused, resp.AlbumLimit = refused, row.AlbumLimit
 		return resp, err
 	})
 }
@@ -313,6 +316,7 @@ func (c *clientAPI) syncPicks(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		resp.picksResponse, err = selection(r.Context(), q, row.ID)
+		resp.AlbumLimit = row.AlbumLimit
 		return resp, err
 	})
 }
