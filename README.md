@@ -102,74 +102,19 @@ One install = one studio.
 
 ## Need help setting it up?
 
-- **Free:** ask in GitHub Discussions.
-- **Paid setup:** we set Chuno up for you, on your own server account. We connect your bucket and your domain (for example `photos.yourstudio.com`), check that backups run, and finish with a short handover call. One-time fee, and you own everything. [Request setup](#)
+- **Free:** ask in [GitHub Discussions](https://github.com/fateh999/chuno/discussions).
+- **Paid setup:** we set Chuno up for you, on your own server account. We connect your bucket and your domain (for example `photos.yourstudio.com`), check that backups run, and finish with a short handover call. One-time fee, and you own everything. To ask for it, start a discussion titled "Paid setup".
 
 Setup help covers the install only. After that, updates and running the server are up to you.
 
-## Settings
+## Docs
 
-Every setting is an environment variable. A bad or missing required value stops the app with a one-line message. Each one is in [docs/settings.md](docs/settings.md).
-
-## Storage
-
-Photos live in your own private S3-compatible bucket. They never pass through the Chuno server: browsers upload straight to the bucket and phones load straight from it, with signed links.
-
-- Set the bucket with the `S3_*` variables, or connect it in **Settings → Storage**. The connection test writes, reads and deletes a small file under `STORAGE_PREFIX`, and refuses a bucket anyone can read.
-- `S3_ENDPOINT` is the bucket's S3 API address, with no bucket or path after it. Links are always signed on it.
-- Keep the bucket private. There is no public-link option.
-- Give the access key read, write and delete on that bucket only.
-- Browsers upload with `PUT` straight to the bucket, so the bucket must allow your `BASE_URL` origin. See [Bucket CORS](#bucket-cors).
-- Keys entered in the app are encrypted with `SECRET_KEY`. If you change `SECRET_KEY`, enter them again.
-- Changing storage only affects new galleries. Older galleries keep using the bucket they were made with.
-
-### Bucket CORS
-
-Browsers upload straight to the bucket (the logo now, photos later), so the bucket must allow requests from your Chuno address. Set this CORS rule on the bucket, with your `BASE_URL` as the origin:
-
-```json
-[
-  {
-    "AllowedOrigins": ["https://photos.example.com"],
-    "AllowedMethods": ["PUT", "GET", "HEAD"],
-    "AllowedHeaders": ["Content-Type"],
-    "ExposeHeaders": ["ETag"],
-    "MaxAgeSeconds": 3600
-  }
-]
-```
-
-Cloudflare R2 and Amazon S3 take this JSON in the bucket's CORS settings. MinIO has no per-bucket CORS: set `MINIO_API_CORS_ALLOW_ORIGIN` to your `BASE_URL` instead (`docker-compose.yml` does this for local development). Without the rule, uploads fail in the browser with a CORS error.
-
-## Branding
-
-**Settings → Branding** (owner only) sets the studio name, logo, theme colour, WhatsApp number for "Message studio" buttons, and whether the dashboard uses the theme too. The client link address is `BASE_URL`.
-
-- The logo (PNG or SVG, up to 1 MB) is kept in your bucket, so it needs storage. The browser uploads it straight to the bucket; on save the server reads it back once to check it. SVGs with scripts, event handlers, embedded pages or outside links are refused.
-- The app only shows the logo as an image, where an SVG can't run code, and its signed link makes the bucket send it as a download if someone opens it on its own.
-- One colour builds the whole theme. Colours too light for white text (like pure yellow or white) are darkened just enough to stay readable.
-
-## Owner forgot the password
-
-1. On the login page, choose **Owner? Recover with your setup code**.
-2. Choose **Print a new setup code**. A new code appears in the server logs as a `WARN` line with `setup_code`. It works once, for 15 minutes. Asking again prints another code without cancelling earlier ones, so someone else pressing the button can't lock you out; use any code from the last 15 minutes. At most 20 codes wait at once.
-3. Enter the code and a new password. Every device signed in as the owner is logged out, and every other waiting code stops working.
-
-The recovery link only shows when `SETUP_CODE_ENABLED` is `true`. If you set it to `false`, recover like this: set `SETUP_CODE_ENABLED=true`, restart, follow the steps above, then set it back to `false` and restart. Once an owner exists, turning it on only opens recovery; it never allows a second setup.
-
-Team members who forget their password ask the owner for a reset link.
-
-## Updating
-
-- Pull the new image and restart. Database migrations run automatically. Steps for each host: [docs/deploy.md](docs/deploy.md#how-to-update).
-- Migrations only add, so the old and new versions both work during an update.
-- Owners see a banner in the app when a new version is out.
-- Versions: `v1.3.1` = fixes, `v1.4.0` = new features, `v2.0.0` = breaking changes (release notes say what to do).
-
-## Backups
-
-- Chuno saves a backup of your data to your bucket every night and keeps the last 14.
-- Restore from **Settings → Backups**, or on a fresh install.
+- [Deploy](docs/deploy.md): Railway, DigitalOcean or your own server, and the R2 bucket.
+- [Storage](docs/storage.md): what the bucket needs, CORS, and changing storage.
+- [Settings](docs/settings.md): every environment variable.
+- [Backups and restore](docs/backups.md): nightly backups, undoing a mistake, moving servers.
+- [Updating](docs/updating.md): new versions, and how to update on each host.
+- [Running your studio](docs/studio.md): team roles, branding, watermark, and owner password recovery.
 
 ---
 
