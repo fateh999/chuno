@@ -1,0 +1,173 @@
+# Deploy Chuno
+
+Chuno is one Docker image (`ghcr.io/fateh999/chuno`) plus Postgres and a private S3-compatible bucket for photos. Pick one way to run it:
+
+| Path | Good for | Database | HTTPS |
+|---|---|---|---|
+| [Railway](#railway) | The fewest steps. The Hobby plan is enough for one studio. | Railway Postgres | Included |
+| [DigitalOcean App Platform](#digitalocean-app-platform) | A managed app on DigitalOcean | Dev database (no backups of its own, see below) | Included |
+| [Your own server (VPS)](#your-own-server-vps) | Any server with Docker, including a DigitalOcean Droplet | Postgres in Docker | Caddy, automatic |
+
+Every path runs the same image. Database updates (migrations) run automatically each time Chuno starts. Background jobs run inside the same app: there is no separate worker and no Redis.
+
+Then, on every path:
+
+1. [Set up the bucket](#1-set-up-the-bucket) (before or after deploying).
+2. Deploy.
+3. [Create the owner account](#first-run-the-setup-code) with the setup code from the logs.
+
+## 1. Set up the bucket
+
+Photos go straight from browsers to your bucket and never through the Chuno server. Cloudflare R2 is recommended because it has no download fees. Any S3-compatible bucket works.
+
+### Cloudflare R2
+
+1. In the Cloudflare dashboard, open **R2 object storage** and choose **Create bucket**. Give it a name, like `chuno-photos`.
+2. Keep the bucket private. Leave **Public Development URL** off and don't connect a custom domain. Chuno refuses a bucket anyone can read; it gives every photo its own signed link instead.
+3. Make a key that can reach only this bucket. On the R2 **Overview** page, next to **API Tokens**, choose **Manage**, then **Create Account API token**:
+   - **Permissions:** Object Read & Write.
+   - **Specify bucket(s):** Apply to specific buckets only, and pick the bucket from step 1.
+   - Choose **Create Account API token**.
+4. Copy these from the confirmation page. The secret is shown only once.
+
+   | Chuno setting | Where it comes from |
+   |---|---|
+   | `S3_ENDPOINT` | The S3 endpoint, `https://<account-id>.r2.cloudflarestorage.com`, with no bucket name after it |
+   | `S3_BUCKET` | The bucket name from step 1 |
+   | `S3_ACCESS_KEY_ID` | Access Key ID |
+   | `S3_SECRET_ACCESS_KEY` | Secret Access Key |
+
+5. Add the CORS rule from the README's [Bucket CORS](../README.md#bucket-cors) section, with your Chuno address as the origin. Browsers upload with it; without it uploads fail. On Railway and App Platform you get the address after deploying, so add the rule then.
+
+You can give Chuno the four values as settings while deploying, or leave them empty and enter them later in **Settings → Storage**. Keys entered in the app are encrypted with `SECRET_KEY`.
+
+## Railway
+
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=chuno)
+
+1. Choose **Deploy on Railway** and sign in. The template adds two services: **Chuno** (the image) and **Postgres**.
+2. Fill in the S3 settings from [step 1](#1-set-up-the-bucket), or leave them empty and connect storage in the app. Everything else is filled in for you, including a random `SECRET_KEY`.
+3. Choose **Deploy**. When Chuno is running, open its public address (on the Chuno service, under **Settings → Networking**).
+4. [Create the owner account](#first-run-the-setup-code). The setup code is in the Chuno service's **Deploy Logs**.
+
+To use your own domain, add it under **Settings → Networking → Custom Domain** (target port 8080), then set `BASE_URL` to `https://` plus that domain and update the bucket's CORS rule to match.
+
+## DigitalOcean App Platform
+
+[![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/fateh999/chuno/tree/main)
+
+The button reads [`.do/deploy.template.yaml`](../.do/deploy.template.yaml): the Chuno service from the image, a dev Postgres database, and a job that updates the database before each deploy.
+
+1. Choose **Deploy to DigitalOcean** and sign in.
+2. Under the environment variables, set `SECRET_KEY` to a random value of at least 32 characters. Make one with `openssl rand -hex 32`. Keep it: if it changes, keys saved in the app must be entered again.
+3. Fill in the S3 settings from [step 1](#1-set-up-the-bucket), or leave them empty and connect storage in the app.
+4. Pick a region and choose **Create App**. `BASE_URL` and `DATABASE_URL` are set for you.
+5. [Create the owner account](#first-run-the-setup-code). The setup code is in the app's **Runtime Logs**.
+
+> [!IMPORTANT]
+> **The dev database is not backed up by DigitalOcean.** Chuno's [nightly backups](../README.md#backups) cover it: every night Chuno saves your data to the bucket's `backups/` folder and keeps the last 14. Keep `BACKUPS_ENABLED` on (it is by default) and connect a bucket. If the database is lost, start a fresh install and restore from a backup on the Setup screen. To have DigitalOcean back it up as well, upgrade the dev database to a managed database in the app's settings.
+
+To use your own domain, add it in the app's **Settings → Domains**. `BASE_URL` follows the app's primary domain. Update the bucket's CORS rule to match.
+
+## Your own server (VPS)
+
+Any Linux server with Docker and the Compose plugin works, including a DigitalOcean Droplet. 1 GB of memory is enough. The files are in [`deploy/vps`](../deploy/vps): Chuno, Postgres and [Caddy](https://caddyserver.com), which gets and renews the HTTPS certificate by itself. Postgres is never reachable from outside the server.
+
+1. Point your domain (like `photos.yourstudio.com`) at the server with an A (or AAAA) DNS record, and open ports 80 and 443 in the firewall.
+2. On the server, get the files:
+
+   ```bash
+   mkdir chuno && cd chuno
+   base=https://raw.githubusercontent.com/fateh999/chuno/main/deploy/vps
+   curl -fsSL -O "$base/docker-compose.yml" -O "$base/Caddyfile"
+   curl -fsSL "$base/.env.example" -o .env
+   ```
+
+3. Fill in `.env`: `DOMAIN`, `POSTGRES_PASSWORD` (`openssl rand -hex 24`), `SECRET_KEY` (`openssl rand -hex 32`) and, if you have them, the S3 settings from [step 1](#1-set-up-the-bucket). Any other setting from [`.env.example`](../.env.example) can go there too.
+4. Start it:
+
+   ```bash
+   docker compose up -d
+   docker compose logs chuno   # the setup code is here
+   ```
+
+5. Open `https://` plus your domain and [create the owner account](#first-run-the-setup-code).
+
+Check that it's healthy with `curl https://photos.yourstudio.com/healthz`. It answers `{"ok":true,...}` when Chuno and its database are up.
+
+## First run: the setup code
+
+The first time Chuno starts with an empty database, it prints a one-time setup code in its logs, as a `WARN` line like this:
+
+```json
+{"level":"WARN","msg":"no owner yet: open https://photos.yourstudio.com/setup and enter this setup code","setup_code":"ABCD-EFGH-JKLM"}
+```
+
+Open your Chuno address. It shows the Setup screen. Enter the code, your studio name, your email and a password. This account becomes the owner. Then connect your bucket in **Settings → Storage** if you didn't set the S3 settings.
+
+- Moving from another install, or starting over after losing the database? Choose **Restore from a backup** on the Setup screen instead of creating an owner. See [Backups](../README.md#backups).
+- Forgot the owner password later? See [Owner forgot the password](../README.md#owner-forgot-the-password).
+
+## How to update
+
+Owners see a banner in the app when a new version is out; its **How to update** button shows these same steps. Database updates run automatically when the new version starts, and galleries, picks and settings stay as they are. Read the release notes first: a major version (like 2.0.0) says what to do before you update.
+
+- **Railway:** open your Chuno service, then **Settings**. Under **Source**, press the update button, or redeploy the service.
+- **DigitalOcean App Platform:** open your app, then **Settings**. Edit the **Source**, pick the new tag (like `v1.4.0`) and save. If the source is `latest`, redeploy instead to get the newest version. On a Droplet, follow the VPS steps.
+- **VPS:** in the folder with your `docker-compose.yml`, run:
+
+  ```bash
+  docker compose pull && docker compose up -d
+  ```
+
+  If the file pins a version, change the image to the new tag (like `ghcr.io/fateh999/chuno:v1.4.0`) first.
+
+## If something goes wrong
+
+- **Chuno stops right after starting.** A setting is missing or wrong. The last log line names it, like `SECRET_KEY is required`.
+- **Uploads fail with a CORS error in the browser.** The bucket's CORS rule doesn't list your Chuno address. See [Bucket CORS](../README.md#bucket-cors).
+- **No setup code in the logs.** An owner already exists, or `SETUP_CODE_ENABLED` is `false`.
+
+---
+
+## For maintainers
+
+### Before the buttons work
+
+- **A release.** Tag a version (like `v1.0.0`); the release workflow pushes `ghcr.io/fateh999/chuno:v1.0.0` and `:latest`.
+- **A public image.** On GitHub, open the `chuno` package (Your profile → Packages → chuno → Package settings) and set its visibility to **Public**. Railway, App Platform and `docker compose pull` pull it without credentials.
+- **A public repository.** The DigitalOcean button reads `.do/deploy.template.yaml` from the repository, and the VPS steps download files from it.
+- **The Railway template**, published as below, with its code in the Railway button links (this file and the README).
+
+### Publishing the Railway template
+
+Railway templates are made in Railway's dashboard, not from a file in the repository. Do this once, signed in to the Railway account that should own the template:
+
+1. Open **Workspace settings → Templates** and choose **New Template**. The template composer opens.
+2. Add the database: **Add New → Database → PostgreSQL**. Keep its name, `Postgres`.
+3. Add Chuno: **Add New → Docker Image**, image `ghcr.io/fateh999/chuno:latest`. Name the service `Chuno`.
+4. On the Chuno service, **Variables** tab, add these. Give each the description shown; the person deploying sees it.
+
+   | Variable | Value | Description |
+   |---|---|---|
+   | `BASE_URL` | `https://${{RAILWAY_PUBLIC_DOMAIN}}` | Public address of Chuno. Change it if you add your own domain. |
+   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` | Postgres connection, over Railway's private network. |
+   | `SECRET_KEY` | `${{secret(64, "abcdef0123456789")}}` | Encrypts stored keys and signs sessions. Generated for you; keep it. |
+   | `TRUSTED_PROXY` | `true` | Chuno runs behind Railway's proxy. |
+   | `PORT` | `8080` | The port Chuno listens on. Railway's health check uses it. |
+   | `S3_ENDPOINT` | (empty) | Optional. Bucket S3 address, like `https://<account-id>.r2.cloudflarestorage.com`. Leave the four S3 values empty to connect storage in the app. |
+   | `S3_BUCKET` | (empty) | Optional. Bucket name. |
+   | `S3_ACCESS_KEY_ID` | (empty) | Optional. Access key for that bucket only. |
+   | `S3_SECRET_ACCESS_KEY` | (empty) | Optional. Secret for that key. |
+
+   Every other setting keeps its default (see `.env.example`).
+
+5. On the Chuno service, **Settings** tab:
+   - **Networking → Public Networking:** enable HTTP, target port `8080`.
+   - **Deploy → Healthcheck Path:** `/healthz`.
+   - **Deploy → Restart Policy:** On Failure.
+   - Leave the start command empty. The image starts `chuno serve`, which updates the database first, so no pre-deploy command is needed.
+6. Choose **Create Template**. Railway opens the Templates page.
+7. Copy the template's link, `https://railway.com/new/template/<code>`. Replace `TEMPLATE_CODE` with that code in the Railway buttons in this file and in the README. The link works as it is; publishing is only needed to list Chuno in Railway's marketplace.
+8. Optional: choose **Publish** next to the template. Name: `Chuno`. Description: "Photo selection for wedding photographers: families swipe to pick album photos." Category: Other. Add the README text if asked (the first lines of this repository's README work).
+9. Test it: deploy the template into a new project, open the address and check that the Setup screen shows and the setup code is in the **Deploy Logs**. Then delete the test project.
