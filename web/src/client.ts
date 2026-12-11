@@ -71,6 +71,11 @@ export const enterPin = (token: string, pin: string): Promise<ApiResult<ClientVi
 export const startSelecting = (token: string): Promise<ApiResult<Partial<ClientView>>> =>
   requestJSON(api(token, 'start'), { deviceId: deviceId() })
 
+/** The function to continue with: the first not seen to the end. */
+export function currentFunction(fns: ClientFunction[]): ClientFunction | undefined {
+  return fns.find((f) => f.seen < f.photos) ?? fns[0]
+}
+
 /** A chat with the studio's WhatsApp number, or null when Branding has none. */
 export function studioChat(whatsapp: string): string | null {
   const digits = whatsapp.replace(/\D/g, '')
@@ -97,8 +102,12 @@ export const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-G
 
 export { n as formatCount }
 
-/** Where a client link goes after Start selecting. Swiping (#18) lives there. */
-export const pickPath = (token: string) => `/s/${token}/pick`
+/**
+ * Where a client link goes after Start selecting, optionally at one function.
+ * Swiping (#18) lives there.
+ */
+export const pickPath = (token: string, functionId?: string) =>
+  `/s/${token}/pick` + (functionId ? `?function=${encodeURIComponent(functionId)}` : '')
 
 /** Client pages always wear the studio's branding, whatever the dashboard uses. */
 export function useClientTheme(title: string) {
