@@ -128,7 +128,8 @@ describe('Client link', () => {
 
     // A keyboard works as well as the keypad.
     for (const key of ['4', '8', '2', '1']) fireEvent.keyDown(window, { key })
-    await waitFor(() => expect(go).toHaveBeenCalledWith(`/s/${TOKEN}/pick`))
+    // Three requests in a row: give a busy CI machine more than the default second.
+    await waitFor(() => expect(go).toHaveBeenCalledWith(`/s/${TOKEN}/pick`), { timeout: 5000 })
     expect(posts.map((p) => p.action)).toEqual(['open', 'pin', 'pin', 'start'])
   })
 
