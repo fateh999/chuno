@@ -304,13 +304,14 @@ func TestServeAndGracefulShutdown(t *testing.T) {
 	done := make(chan int, 1)
 	go func() { done <- run(ctx, nil, env, io.Discard, io.Discard, Options{}) }()
 
+	// Start-up runs every migration first: give a busy CI machine time.
 	var resp *http.Response
-	for i := 0; i < 50; i++ {
+	for deadline := time.Now().Add(15 * time.Second); ; {
 		resp, err = http.Get("http://" + addr + "/healthz")
-		if err == nil {
+		if err == nil || time.Now().After(deadline) {
 			break
 		}
-		time.Sleep(20 * time.Millisecond)
+		time.Sleep(50 * time.Millisecond)
 	}
 	if err != nil {
 		t.Fatalf("server never answered: %v", err)
