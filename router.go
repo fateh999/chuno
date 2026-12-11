@@ -54,6 +54,7 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, queue *jobs.Qu
 	galleries := &galleriesAPI{storageAPI: s, queue: queue}
 	if queue != nil {
 		galleries.jobs(queue)
+		galleries.cleanupJobs(queue)
 	}
 	if cfg.BackupsEnabled {
 		backups := newBackupsAPI(s, queue)
