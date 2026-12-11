@@ -196,6 +196,14 @@ type StudioSetting struct {
 	BackupFailedAt    pgtype.Timestamptz
 }
 
+type UpdateCheck struct {
+	ID               bool
+	LatestVersion    string
+	ReleaseUrl       string
+	CheckedAt        pgtype.Timestamptz
+	DismissedVersion string
+}
+
 type User struct {
 	ID           pgtype.UUID
 	Name         string
