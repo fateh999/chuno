@@ -62,6 +62,7 @@ func (c *clientAPI) routes(r chi.Router) {
 		r.Post("/start", c.start)
 		r.Get("/photos", c.swipePhotos)
 		r.Get("/picks", c.syncPicks)
+		r.Get("/review", c.review)
 		r.Post("/picks", c.savePicks)
 	})
 }
