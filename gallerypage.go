@@ -85,10 +85,31 @@ type galleryPage struct {
 	Devices int64 `json:"devices"`
 	// Submission is the sent selection, nil until the family sends it.
 	Submission *gallerySubmission `json:"submission"`
+	// Progress is how far the family has got, while the link is shared and
+	// they haven't sent their picks. Nil otherwise.
+	Progress *galleryProgress `json:"progress"`
 }
 
 // latestPicks is how many of the newest picks the submitted card shows.
 const latestPicks = 8
+
+// latestProgressPicks is how many the card shows while the family picks:
+// two rows of 8.
+const latestProgressPicks = 16
+
+// galleryProgress is the gallery page's Selection card while the family
+// picks. The picks themselves are the gallery's Picks.
+type galleryProgress struct {
+	// Maybe is how many photos are in Maybe.
+	Maybe int64 `json:"maybe"`
+	// Seen is how many photos any phone swiped.
+	Seen int64 `json:"seen"`
+	// LastActivityAt is when a phone on the link was last heard from, nil
+	// before any opened it.
+	LastActivityAt *time.Time `json:"lastActivityAt"`
+	// Latest are the newest picks' thumbnails, as in gallerySubmission.
+	Latest []thumbnail `json:"latest"`
+}
 
 // gallerySubmission is the gallery page's Selection card once the family
 // sent their picks.
@@ -127,8 +148,13 @@ func (g *galleriesAPI) page(r *http.Request, q *dbgen.Queries, row dbgen.Gallery
 	if p.Devices, err = q.CountClientDevices(r.Context(), row.ID); err != nil {
 		return galleryPage{}, err
 	}
-	if p.SubmittedAt != nil {
+	switch {
+	case p.SubmittedAt != nil:
 		if p.Submission, err = g.submission(r, q, row, now); err != nil {
+			return galleryPage{}, err
+		}
+	case p.State == stateNotStarted || p.State == stateInProgress:
+		if p.Progress, err = g.progress(r, q, row, now); err != nil {
 			return galleryPage{}, err
 		}
 	}
@@ -169,13 +195,41 @@ func (g *galleriesAPI) submission(r *http.Request, q *dbgen.Queries, row dbgen.G
 	if err != nil {
 		return nil, err
 	}
-	s := &gallerySubmission{Seconds: st.Seconds, Latest: []thumbnail{}}
+	latest, err := g.latestThumbnails(r, q, row, latestPicks, now)
+	if err != nil {
+		return nil, err
+	}
+	return &gallerySubmission{Seconds: st.Seconds, Latest: latest}, nil
+}
+
+// progress loads the Selection card for row while the family picks.
+func (g *galleriesAPI) progress(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, now time.Time) (*galleryProgress, error) {
+	st, err := q.SelectionProgress(r.Context(), row.ID)
+	if err != nil {
+		return nil, err
+	}
+	p := &galleryProgress{Maybe: st.Maybe, Seen: st.Seen}
+	if st.LastActivity.Valid {
+		t := st.LastActivity.Time.UTC()
+		p.LastActivityAt = &t
+	}
+	if p.Latest, err = g.latestThumbnails(r, q, row, latestProgressPicks, now); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// latestThumbnails are row's count newest picks. Empty when the gallery's
+// storage can't be used; filenames only, with no URL, once the photos are
+// removed.
+func (g *galleriesAPI) latestThumbnails(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, count int32, now time.Time) ([]thumbnail, error) {
+	out := []thumbnail{}
 	if photosRemoved(row) {
-		rows, err := q.LatestPicks(r.Context(), dbgen.LatestPicksParams{GalleryID: row.ID, Count: latestPicks})
+		rows, err := q.LatestPicks(r.Context(), dbgen.LatestPicksParams{GalleryID: row.ID, Count: count})
 		for _, p := range rows {
-			s.Latest = append(s.Latest, thumbnail{ID: p.ID.String(), Filename: p.Filename})
+			out = append(out, thumbnail{ID: p.ID.String(), Filename: p.Filename})
 		}
-		return s, err
+		return out, err
 	}
 	sc, err := q.GetStorageConfig(r.Context(), row.StorageConfigID)
 	if err != nil {
@@ -184,9 +238,9 @@ func (g *galleriesAPI) submission(r *http.Request, q *dbgen.Queries, row dbgen.G
 	bucket, err := g.bucketFor(&sc)
 	if err != nil {
 		g.logger.WarnContext(r.Context(), "gallery storage unusable", "gallery_id", row.ID.String(), "err", err)
-		return s, nil
+		return out, nil
 	}
-	rows, err := q.LatestPicks(r.Context(), dbgen.LatestPicksParams{GalleryID: row.ID, Count: latestPicks})
+	rows, err := q.LatestPicks(r.Context(), dbgen.LatestPicksParams{GalleryID: row.ID, Count: count})
 	if err != nil {
 		return nil, err
 	}
@@ -196,9 +250,9 @@ func (g *galleriesAPI) submission(r *http.Request, q *dbgen.Queries, row dbgen.G
 			return nil, err
 		}
 		w, h := copySize(int(p.Width), int(p.Height), sizeGrid)
-		s.Latest = append(s.Latest, thumbnail{ID: p.ID.String(), Filename: p.Filename, URL: u, Width: w, Height: h})
+		out = append(out, thumbnail{ID: p.ID.String(), Filename: p.Filename, URL: u, Width: w, Height: h})
 	}
-	return s, nil
+	return out, nil
 }
 
 // errConflict refuses a change for a reason the user can act on.

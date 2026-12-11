@@ -13,6 +13,8 @@ import {
   expiryLine,
   expiryValue,
   isoDay,
+  progressFoot,
+  seenPercent,
   shortDate,
   type GalleryPage as Page,
   type PhotosPage,
@@ -150,6 +152,63 @@ function PhotosCard({ page, canUpload }: { page: Page; canUpload: boolean }) {
 const sentAt = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/ (am|pm)$/i, (m) => m.toUpperCase())
 
+/** The newest picks: thumbnails with a check, or their filenames once the photos are removed. */
+function LatestPicks({ latest, removed, dense = false }: { latest: Thumbnail[]; removed: boolean; dense?: boolean }) {
+  if (latest.length === 0) return null
+  if (removed) {
+    return (
+      <ul className="selection-names" aria-label="Latest picks">
+        {latest.map((p) => (
+          <li key={p.id}>{p.filename}</li>
+        ))}
+      </ul>
+    )
+  }
+  return (
+    <ul className={`selection-latest${dense ? ' selection-latest-dense' : ''}`} aria-label="Latest picks">
+      {latest.map((p) => (
+        <li key={p.id}>
+          <img src={p.url} alt={p.filename} title={p.filename} width={p.width} height={p.height} loading="lazy" decoding="async" />
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 100 100">
+            <path d={COOKIE_PATH} fill="var(--md-primary)" />
+            <path d="M33 51l11 11 23-24" fill="none" stroke="#fff" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The family is picking: picked of the limit, Maybe, how much they've seen, the latest picks and when a phone was last on the link. */
+function ProgressCard({ page }: { page: Page }) {
+  const g = page.progress!
+  const started = page.state === 'in_progress'
+  return (
+    <section className="card selection-card" aria-labelledby="selection-title">
+      <div className="selection-head">
+        <h2 id="selection-title">Selection</h2>
+        <Chip tone={started ? 'primary' : 'neutral'}>{started ? 'In progress' : 'Not started'}</Chip>
+      </div>
+      <dl className="selection-stats">
+        <div className="selection-stat-primary">
+          <dd>{n(page.picks)}</dd>
+          <dt>picked of {n(page.albumLimit)}</dt>
+        </div>
+        <div className="selection-stat-secondary">
+          <dd>{n(g.maybe)}</dd>
+          <dt>in Maybe</dt>
+        </div>
+        <div className="selection-stat-tertiary">
+          <dd>{seenPercent(g.seen, page.photos)}%</dd>
+          <dt>of photos seen</dt>
+        </div>
+      </dl>
+      <LatestPicks latest={g.latest} removed={!!page.photosRemovedAt} dense />
+      <span className="selection-foot">{progressFoot(g)}</span>
+    </section>
+  )
+}
+
 /** The family sent their picks: the numbers, the latest picks and Reopen. */
 function SubmittedCard({ page, canManage, onReopen }: { page: Page; canManage: boolean; onReopen: () => Promise<string> }) {
   const [busy, setBusy] = useState(false)
@@ -180,26 +239,7 @@ function SubmittedCard({ page, canManage, onReopen }: { page: Page; canManage: b
           <dt>total time</dt>
         </div>
       </dl>
-      {s.latest.length > 0 && page.photosRemovedAt && (
-        <ul className="selection-names" aria-label="Latest picks">
-          {s.latest.map((p) => (
-            <li key={p.id}>{p.filename}</li>
-          ))}
-        </ul>
-      )}
-      {s.latest.length > 0 && !page.photosRemovedAt && (
-        <ul className="selection-latest" aria-label="Latest picks">
-          {s.latest.map((p) => (
-            <li key={p.id}>
-              <img src={p.url} alt={p.filename} title={p.filename} width={p.width} height={p.height} loading="lazy" decoding="async" />
-              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 100 100">
-                <path d={COOKIE_PATH} fill="var(--md-primary)" />
-                <path d="M33 51l11 11 23-24" fill="none" stroke="#fff" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </li>
-          ))}
-        </ul>
-      )}
+      <LatestPicks latest={s.latest} removed={!!page.photosRemovedAt} />
       {canManage && !page.photosRemovedAt && (
         <div className="selection-reopen">
           <span>
@@ -414,6 +454,7 @@ export function GalleryPage({ id, onLogout }: { id: string; onLogout: () => void
         <div className="split">
           <div className="split-main">
             <PhotosCard page={page} canUpload={canUpload} />
+            {page.progress && <ProgressCard page={page} />}
             {page.submission && <SubmittedCard page={page} canManage={canManage} onReopen={() => change('reopen')} />}
             {canExport && page.state !== 'draft' && <ExportCard page={page} />}
           </div>

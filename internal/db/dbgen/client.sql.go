@@ -549,6 +549,28 @@ func (q *Queries) ReviewPhotos(ctx context.Context, arg ReviewPhotosParams) ([]R
 	return items, nil
 }
 
+const selectionProgress = `-- name: SelectionProgress :one
+SELECT
+    (SELECT count(*) FROM picks k WHERE k.gallery_id = $1 AND k.status = 'maybe')::bigint AS maybe,
+    (SELECT count(DISTINCT v.photo_id) FROM photo_views v WHERE v.gallery_id = $1)::bigint AS seen,
+    (SELECT max(d.last_seen_at) FROM client_devices d WHERE d.gallery_id = $1)::timestamptz AS last_activity
+`
+
+type SelectionProgressRow struct {
+	Maybe        int64
+	Seen         int64
+	LastActivity pgtype.Timestamptz
+}
+
+// For the gallery page while the family picks: photos in Maybe, photos any
+// phone swiped, and when a phone was last heard from (null before any).
+func (q *Queries) SelectionProgress(ctx context.Context, galleryID pgtype.UUID) (SelectionProgressRow, error) {
+	row := q.db.QueryRow(ctx, selectionProgress, galleryID)
+	var i SelectionProgressRow
+	err := row.Scan(&i.Maybe, &i.Seen, &i.LastActivity)
+	return i, err
+}
+
 const setPick = `-- name: SetPick :execrows
 INSERT INTO picks (photo_id, gallery_id, status, set_at, device_id)
 SELECT p.id, p.gallery_id, $1, $2, $3

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import { FALLBACK_CONFIG } from '../config'
-import { clientLinkMessage, expiryLine, expiryValue, type GalleryPage, type PhotosPage } from '../galleries'
+import { clientLinkMessage, expiryLine, expiryValue, progressFoot, seenPercent, type GalleryPage, type PhotosPage } from '../galleries'
 import { nav, type Session } from '../session'
 import type { UploadStatus } from '../upload/api'
 
@@ -54,6 +54,7 @@ const draft: GalleryPage = {
   submittedAt: null,
   new: false,
   submission: null,
+  progress: null,
   functions: [
     { id: 'f1', name: 'Haldi', photos: 420 },
     { id: 'f2', name: 'Wedding', photos: 1980 },
@@ -136,6 +137,56 @@ describe('Submitted selection', () => {
     open(uploader)
     const card = await screen.findByRole('region', { name: 'Selection' })
     expect(within(card).queryByRole('button', { name: 'Reopen for changes' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Selection progress', () => {
+  const picking: GalleryPage = {
+    ...shared,
+    state: 'in_progress',
+    picks: 212,
+    devices: 3,
+    progress: { maybe: 18, seen: 1536, lastActivityAt: new Date(Date.now() - 2 * 3_600_000 - 60_000).toISOString(), latest: thumbs('P', 16).photos },
+  }
+
+  it('shows picked of the limit, Maybe, the share seen, the latest picks and the last activity', async () => {
+    serve(picking)
+    open(editor)
+    const card = await screen.findByRole('region', { name: 'Selection' })
+    expect(within(card).getByText('In progress')).toBeInTheDocument()
+    expect(within(card).getByText('picked of 300').previousSibling).toHaveTextContent('212')
+    expect(within(card).getByText('in Maybe').previousSibling).toHaveTextContent('18')
+    expect(within(card).getByText('of photos seen').previousSibling).toHaveTextContent('64%')
+    expect(within(within(card).getByRole('list', { name: 'Latest picks' })).getAllByRole('img')).toHaveLength(16)
+    expect(within(card).getByText('Latest picks · last activity 2 hours ago')).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Reopen for changes' })).not.toBeInTheDocument()
+  })
+
+  it('says Not started until the family picks', async () => {
+    serve({ ...shared, progress: { maybe: 0, seen: 0, lastActivityAt: null, latest: [] } })
+    open(editor)
+    const card = await screen.findByRole('region', { name: 'Selection' })
+    expect(within(card).getByText('Not started')).toBeInTheDocument()
+    expect(within(card).getByText('of photos seen').previousSibling).toHaveTextContent('0%')
+    expect(within(card).queryByRole('list', { name: 'Latest picks' })).not.toBeInTheDocument()
+    expect(within(card).getByText('No one has opened the link yet.')).toBeInTheDocument()
+  })
+})
+
+describe('Progress wording', () => {
+  it('rounds the share seen down, so 100% means every photo', () => {
+    expect(seenPercent(0, 0)).toBe(0)
+    expect(seenPercent(2399, 2400)).toBe(99)
+    expect(seenPercent(2400, 2400)).toBe(100)
+    expect(seenPercent(1, 3)).toBe(33)
+  })
+
+  it('says when a phone was last on the link', () => {
+    const now = Date.parse('2026-12-12T12:00:00Z')
+    const at = (min: number) => new Date(now - min * 60_000).toISOString()
+    expect(progressFoot({ maybe: 0, seen: 0, lastActivityAt: null, latest: [] }, now)).toBe('No one has opened the link yet.')
+    expect(progressFoot({ maybe: 0, seen: 4, lastActivityAt: at(5), latest: [] }, now)).toBe('No picks yet · last activity 5 minutes ago')
+    expect(progressFoot({ maybe: 0, seen: 4, lastActivityAt: at(0), latest: thumbs('P', 1).photos }, now)).toBe('Latest picks · last activity now')
   })
 })
 

@@ -1,4 +1,5 @@
 // Types and formatting for galleries (galleries.go).
+import { timeAgo } from './time'
 
 export type EventType = 'wedding' | 'engagement' | 'pre_wedding' | 'other'
 
@@ -171,6 +172,29 @@ export interface GalleryPage extends Gallery {
   pinCode: string
   /** The sent selection; null until the family sends it. */
   submission: { seconds: number; latest: Thumbnail[] } | null
+  /** How far the family has got, while the link is shared and nothing is sent; null otherwise. */
+  progress: Progress | null
+}
+
+/** The Selection card while the family picks (gallerypage.go). The picks are the gallery's picks. */
+export interface Progress {
+  maybe: number
+  /** Photos any phone swiped. */
+  seen: number
+  /** When a phone on the link was last heard from; null before any opened it. */
+  lastActivityAt: string | null
+  /** The newest picks, newest first. */
+  latest: Thumbnail[]
+}
+
+/** How much of the gallery the family has seen, rounded down so 100% means every photo. */
+export const seenPercent = (seen: number, photos: number) => (photos > 0 ? Math.min(100, Math.floor((seen / photos) * 100)) : 0)
+
+/** "Latest picks · last activity 2 hours ago" under the progress card. */
+export function progressFoot(g: Progress, now = Date.now()): string {
+  if (!g.lastActivityAt) return 'No one has opened the link yet.'
+  const last = `last activity ${timeAgo(g.lastActivityAt, now)}`
+  return g.latest.length > 0 ? `Latest picks · ${last}` : `No picks yet · ${last}`
 }
 
 /** A 400 px copy, from GET /api/galleries/{id}/photos. */

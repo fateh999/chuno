@@ -49,6 +49,7 @@ const removed: GalleryPage = {
       { id: 'p2', filename: 'DSC_0007.JPG', url: '', width: 400, height: 267 },
     ],
   },
+  progress: null,
   functions: [{ id: 'f1', name: 'Haldi', photos: 2400 }],
   link: `http://localhost:8080/s/${TOKEN}`,
   devices: 3,
