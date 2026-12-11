@@ -18,6 +18,7 @@ import { COOKIE_PATH } from '../components/cookie'
 import { Icon } from '../components/Icon'
 import { WatermarkedPhoto } from '../components/WatermarkedPhoto'
 import { nav, type ApiError } from '../session'
+import { ClientResume } from './ClientResume'
 
 /** The studio's logo as an <img>, or the default mark in the studio colour. */
 function ClientMark({ size }: { size: number }) {
@@ -119,7 +120,17 @@ const STEPS = ['Swipe right to keep, left to skip', 'Not sure? Tap Maybe', "Revi
 const STEP_TONES = ['primary', 'secondary', 'tertiary']
 
 /** The branded welcome. Before the PIN it shows nothing about the photos. */
-export function ClientWelcome({ view, onStart, busy }: { view: ClientView; onStart: () => void; busy?: boolean }) {
+export function ClientWelcome({
+  view,
+  token,
+  onStart,
+  busy,
+}: {
+  view: ClientView
+  token: string
+  onStart: () => void
+  busy?: boolean
+}) {
   const { branding } = useConfig()
   const studio = branding.studioName
   const chat = studioChat(branding.whatsapp)
@@ -179,7 +190,8 @@ export function ClientWelcome({ view, onStart, busy }: { view: ClientView; onSta
         )}
         <p className="client-privacy">
           Photos shared privately by {studio}.{' '}
-          {branding.showMadeWith ? 'Chuno hosts this gallery for them and saves only your picks.' : 'This gallery saves only your picks.'}
+          {branding.showMadeWith ? 'Chuno hosts this gallery for them and saves only your picks.' : 'This gallery saves only your picks.'}{' '}
+          <a href={`/s/${token}/privacy`}>Privacy</a>
         </p>
         {branding.showMadeWith && <span className="client-made">Made with Chuno</span>}
       </div>
@@ -324,11 +336,11 @@ export function ClientLink({ token, page }: { token: string; page?: 'pick' }) {
   }, [token])
   useEffect(fetchView, [fetchView])
 
-  const start = async () => {
+  const start = async (functionId?: string) => {
     setBusy(true)
     const res = await startSelecting(token)
     setBusy(false)
-    if (res.status === 204) nav.go(pickPath(token))
+    if (res.status === 204) nav.go(pickPath(token, functionId))
     else if (res.data?.state) setLoad({ view: res.data as ClientView })
     else if (res.status === 403) setAskPin(true)
     else if (res.error) setLoad({ error: res.error })
@@ -369,5 +381,6 @@ export function ClientLink({ token, page }: { token: string; page?: 'pick' }) {
   if (v.state === 'closed') return <ClientClosed />
   if (v.state === 'pin' && askPin) return <ClientPin view={v} token={token} onOpen={onUnlocked} />
   if (page === 'pick' && v.state === 'open') return <ClientStart view={v} />
-  return <ClientWelcome view={v} busy={busy} onStart={v.state === 'pin' ? () => setAskPin(true) : () => void start()} />
+  if (v.state === 'open' && v.returning) return <ClientResume view={v} busy={busy} onContinue={(fn) => void start(fn)} />
+  return <ClientWelcome view={v} token={token} busy={busy} onStart={v.state === 'pin' ? () => setAskPin(true) : () => void start()} />
 }

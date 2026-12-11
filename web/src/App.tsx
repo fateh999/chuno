@@ -3,6 +3,7 @@ import { applyDashboardTheme, ConfigContext, loadConfig, ReloadConfigContext, ty
 import { SiteNotice } from './components/ui'
 import { nav, postJSON, redirectFor, SessionContext, SIGNED_OUT, type Session } from './session'
 import { ClientLink } from './screens/ClientLink'
+import { ClientPrivacy } from './screens/ClientPrivacy'
 import { Dashboard } from './screens/Dashboard'
 import type { SettingsTab } from './components/navigation'
 import { GalleryPage } from './screens/GalleryPage'
@@ -28,7 +29,8 @@ async function logout() {
 }
 
 function Page({ path, session }: { path: string; session: Session }) {
-  const client = /^\/s\/([^/]+)(\/pick)?$/.exec(path)
+  const client = /^\/s\/([^/]+)(?:\/(pick|privacy))?$/.exec(path)
+  if (client?.[2] === 'privacy') return <ClientPrivacy token={client[1]} />
   if (client) return <ClientLink token={client[1]} page={client[2] ? 'pick' : undefined} />
   if (path.startsWith('/join/')) return <Join token={path.slice('/join/'.length)} />
   if (path.startsWith('/reset/')) return <Reset token={path.slice('/reset/'.length)} />
