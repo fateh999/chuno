@@ -1,0 +1,73 @@
+# "Deploy to DigitalOcean" button: Chuno from its public image on GHCR, with a
+# dev Postgres database. Guide: docs/deploy.md.
+#
+# The dev database has no backups of its own. Chuno's nightly backups to the
+# bucket (BACKUPS_ENABLED, on by default) cover it.
+spec:
+  name: chuno
+  services:
+    - name: chuno
+      image:
+        registry_type: GHCR
+        registry: fateh999
+        repository: chuno
+        # latest is the newest release. To update later, edit the source and
+        # pick the new tag (like v1.4.0), or redeploy to pull latest again.
+        tag: latest
+      http_port: 8080
+      instance_count: 1
+      instance_size_slug: apps-s-1vcpu-0.5gb
+      health_check:
+        http_path: /healthz
+
+  jobs:
+    # Updates the database before each deploy. Chuno also does this when it
+    # starts, so a failed job never leaves the app on an old database.
+    - name: migrate
+      kind: PRE_DEPLOY
+      image:
+        registry_type: GHCR
+        registry: fateh999
+        repository: chuno
+        tag: latest
+      # Replaces the image's entrypoint, so the binary is named in full.
+      run_command: /chuno migrate
+      instance_count: 1
+      instance_size_slug: apps-s-1vcpu-0.5gb
+
+  databases:
+    - name: db
+      engine: PG
+      version: "17"
+      production: false
+
+  # App-wide, so the service and the migrate job read the same settings.
+  envs:
+    - key: BASE_URL
+      scope: RUN_TIME
+      value: ${APP_URL}
+    - key: DATABASE_URL
+      scope: RUN_TIME
+      value: ${db.DATABASE_URL}
+    # Required. Make one with: openssl rand -hex 32 (at least 32 characters).
+    - key: SECRET_KEY
+      scope: RUN_TIME
+      type: SECRET
+    # App Platform's load balancer is the proxy in front of Chuno.
+    - key: TRUSTED_PROXY
+      scope: RUN_TIME
+      value: "true"
+    # Photo storage. Fill in all four, or leave them all empty and connect
+    # storage in the app. Cloudflare R2: https://<account-id>.r2.cloudflarestorage.com
+    - key: S3_ENDPOINT
+      scope: RUN_TIME
+      type: SECRET
+    - key: S3_BUCKET
+      scope: RUN_TIME
+      type: SECRET
+    - key: S3_ACCESS_KEY_ID
+      scope: RUN_TIME
+      type: SECRET
+    - key: S3_SECRET_ACCESS_KEY
+      scope: RUN_TIME
+      type: SECRET
