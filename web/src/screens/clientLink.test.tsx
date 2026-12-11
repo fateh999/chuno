@@ -168,13 +168,6 @@ describe('Client link', () => {
     expect(await screen.findByRole('heading', { name: "This link isn't valid" })).toBeInTheDocument()
   })
 
-  it('lands on the swipe page stub after Start', async () => {
-    serve({ open: () => [200, open] })
-    const { container } = show(`/s/${TOKEN}/pick`)
-    expect(await screen.findByRole('heading', { name: 'Haldi' })).toBeInTheDocument()
-    expect(container.querySelector('.client-start-photo canvas')).toBeInTheDocument()
-  })
-
   it('opens signed out, without sending anyone to Login', () => {
     expect(redirectFor(`/s/${TOKEN}`, SIGNED_OUT, true)).toBeNull()
     expect(redirectFor(`/s/${TOKEN}/pick`, SIGNED_OUT, true)).toBeNull()

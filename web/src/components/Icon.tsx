@@ -1,5 +1,11 @@
 const PATHS = {
   plus: <path d="M12 5v14M5 12h14" />,
+  undo: (
+    <>
+      <path d="M9 14L4 9l5-5" />
+      <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+    </>
+  ),
   galleries: (
     <>
       <rect x="3" y="3" width="18" height="18" rx="4" />
