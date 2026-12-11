@@ -187,7 +187,7 @@ func serve(ctx context.Context, cfg *config.Config, opts Options, database *db.D
 		return err
 	}
 	srv := &http.Server{
-		Handler:           newRouter(cfg, opts, database, logger, setup),
+		Handler:           newRouter(cfg, opts, database, queue, logger, setup),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),

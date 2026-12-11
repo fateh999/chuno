@@ -53,6 +53,9 @@ type galleryPage struct {
 	Functions []galleryFunction `json:"functions"`
 	// Link is the client link, "" for people who can't share it.
 	Link string `json:"link"`
+	// PINCode is the link's PIN, shown in plain text in the settings; ""
+	// for people who can't manage the gallery, or when there is none.
+	PINCode string `json:"pinCode"`
 	// Devices is how many phones have opened the link. Phones get device IDs
 	// in #17; until then it is 0.
 	Devices int64 `json:"devices"`
@@ -78,6 +81,9 @@ func (g *galleriesAPI) page(r *http.Request, q *dbgen.Queries, row dbgen.Gallery
 	p.gallery = toGallery(row, photos, 0, time.Now())
 	if u := userOf(r); u != nil && auth.Can(u.Role, auth.PermGalleriesManage) {
 		p.Link = g.clientLink(row.LinkToken)
+		if row.Pin != nil {
+			p.PINCode = *row.Pin
+		}
 	}
 	return p, nil
 }
@@ -105,6 +111,11 @@ type errConflict string
 
 func (e errConflict) Error() string { return string(e) }
 
+// errInvalid refuses a change for a bad field.
+type errInvalid struct{ field, msg string }
+
+func (e errInvalid) Error() string { return e.field + ": " + e.msg }
+
 // change runs fn on an open gallery and answers with its page.
 func (g *galleriesAPI) change(w http.ResponseWriter, r *http.Request, fn func(q *dbgen.Queries, row dbgen.Gallery) (dbgen.Gallery, error)) {
 	id, ok := galleryID(w, r)
@@ -131,7 +142,10 @@ func (g *galleriesAPI) change(w http.ResponseWriter, r *http.Request, fn func(q 
 
 func (g *galleriesAPI) writePage(w http.ResponseWriter, r *http.Request, p galleryPage, err error) {
 	var conflict errConflict
+	var invalid errInvalid
 	switch {
+	case errors.As(err, &invalid):
+		writeJSON(w, http.StatusBadRequest, apiError{invalid.msg, invalid.field})
 	case errors.Is(err, pgx.ErrNoRows):
 		writeJSON(w, http.StatusNotFound, apiError{Error: msgNotFound})
 	case errors.As(err, &conflict):

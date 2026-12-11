@@ -280,7 +280,7 @@ func TestGalleryLimitsHook(t *testing.T) {
 	opts := Options{Limits: func(*http.Request) (Limits, error) {
 		return Limits{MaxActiveGalleries: 1}, nil
 	}}
-	h := newRouter(a.cfg, opts, a.db, quietLogger, a.setup)
+	h := newRouter(a.cfg, opts, a.db, nil, quietLogger, a.setup)
 	a.galleries(owner) // makes the install's storage row first
 	var wg sync.WaitGroup
 	codes := make(chan int, 30)

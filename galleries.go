@@ -15,6 +15,7 @@ import (
 
 	"github.com/fateh999/chuno/internal/auth"
 	"github.com/fateh999/chuno/internal/db/dbgen"
+	"github.com/fateh999/chuno/internal/jobs"
 )
 
 // Messages on the New gallery form.
@@ -97,6 +98,8 @@ func galleryState(status string, firstShared *time.Time, expiryDays int, picks i
 // galleriesAPI serves the dashboard and the New gallery form.
 type galleriesAPI struct {
 	*storageAPI
+	// queue runs the jobs the routes enqueue; nil in tests that run none.
+	queue *jobs.Queue
 }
 
 func (g *galleriesAPI) routes(r chi.Router) {
@@ -120,6 +123,7 @@ type gallery struct {
 	FirstSharedAt *time.Time `json:"firstSharedAt"`
 	ExpiresAt     *time.Time `json:"expiresAt"`
 	PIN           bool       `json:"pin"`
+	AllowMaybe    bool       `json:"allowMaybe"`
 	Watermark     bool       `json:"watermark"`
 	FullQuality   bool       `json:"fullQuality"`
 	Downloads     string     `json:"downloads"`
@@ -142,7 +146,7 @@ func toGallery(g dbgen.Gallery, photos, picks int64, now time.Time) gallery {
 	return gallery{
 		ID: g.ID.String(), Name: g.Name, EventType: g.EventType, EventDate: g.EventDate.Time.Format(time.DateOnly),
 		AlbumLimit: int(g.AlbumLimit), ExpiryDays: days, FirstSharedAt: shared, ExpiresAt: expiresAt(shared, days),
-		PIN: g.PinEnabled, Watermark: g.Watermark, FullQuality: g.FullQuality, Downloads: g.Downloads,
+		PIN: g.PinEnabled, AllowMaybe: g.AllowMaybe, Watermark: g.Watermark, FullQuality: g.FullQuality, Downloads: g.Downloads,
 		Status: g.Status, State: galleryState(g.Status, shared, days, picks, now),
 		Photos: photos, Picks: picks, CreatedAt: g.CreatedAt.Time,
 		Uploading: g.LastUploadAt.Valid && now.Sub(g.LastUploadAt.Time) < uploadingFor,

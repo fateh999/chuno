@@ -14,10 +14,13 @@ import (
 	"github.com/fateh999/chuno/internal/auth"
 	"github.com/fateh999/chuno/internal/config"
 	"github.com/fateh999/chuno/internal/db"
+	"github.com/fateh999/chuno/internal/jobs"
 	"github.com/fateh999/chuno/internal/version"
 )
 
-func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.Logger, setup *auth.SetupCode) http.Handler {
+// queue gets the handlers for jobs the routes enqueue; nil in tests that
+// run no jobs.
+func newRouter(cfg *config.Config, opts Options, database *db.DB, queue *jobs.Queue, logger *slog.Logger, setup *auth.SetupCode) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(clientIP(cfg.TrustedProxy))
@@ -48,10 +51,14 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, logger *slog.L
 	a.teamRoutes(r)
 	a.resetRoutes(r)
 	s.routes(r)
-	galleries := &galleriesAPI{s}
+	galleries := &galleriesAPI{storageAPI: s, queue: queue}
+	if queue != nil {
+		galleries.jobs(queue)
+	}
 	galleries.routes(r)
 	galleries.uploadRoutes(r)
 	galleries.pageRoutes(r)
+	galleries.settingsRoutes(r)
 	br.routes(r)
 	br.watermarkRoutes(r)
 

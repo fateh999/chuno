@@ -265,7 +265,7 @@ func TestTokenPagesHideToken(t *testing.T) {
 		}
 	}
 	withWebApp(t, fstest.MapFS{"index.html": {Data: []byte("<!doctype html>app")}})
-	h := newRouter(testConfig(t, nil), Options{}, nil, quietLogger, nil)
+	h := newRouter(testConfig(t, nil), Options{}, nil, nil, quietLogger, nil)
 	for _, p := range []string{"/join/k3J9xQ7mPq2", "/reset/k3J9xQ7mPq2"} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))

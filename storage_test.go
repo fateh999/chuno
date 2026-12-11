@@ -251,7 +251,7 @@ func newAuthTestRouter(a *authTest, env map[string]string) http.Handler {
 	for k, v := range env {
 		overrides[k] = v
 	}
-	return newRouter(testConfig(a.t, overrides), Options{}, a.db, quietLogger, a.setup)
+	return newRouter(testConfig(a.t, overrides), Options{}, a.db, nil, quietLogger, a.setup)
 }
 
 func (a *authTest) storageWith(h http.Handler, ck *http.Cookie) storageStatus {
