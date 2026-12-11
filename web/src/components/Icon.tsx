@@ -1,5 +1,22 @@
 const PATHS = {
   plus: <path d="M12 5v14M5 12h14" />,
+  grid: (
+    <>
+      <rect x="4" y="4" width="7" height="7" rx="2" />
+      <rect x="13" y="4" width="7" height="7" rx="2" />
+      <rect x="4" y="13" width="7" height="7" rx="2" />
+      <rect x="13" y="13" width="7" height="7" rx="2" />
+    </>
+  ),
+  wifiOff: (
+    <>
+      <path d="M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5.1A15 15 0 0 1 22 8.8" />
+      <path d="M5 12.5a10 10 0 0 1 5.2-2.7M16.8 11a10 10 0 0 1 2.2 1.5" />
+      <path d="M8.5 16a5 5 0 0 1 7 0" />
+      <path d="M12 20h.01" />
+      <path d="M3 3l18 18" />
+    </>
+  ),
   undo: (
     <>
       <path d="M9 14L4 9l5-5" />

@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import type { ClientView } from '../client'
@@ -6,6 +7,7 @@ import * as photoCache from '../components/photoCache'
 import { FALLBACK_CONFIG, type AppConfig } from '../config'
 import { firstUnseen, pickDelta, queueChange, type PickChange, type SwipePhoto, type SwipePhotos } from '../picks'
 import { SIGNED_OUT } from '../session'
+import { POLL_MS } from '../usePickSync'
 
 const reply = (status: number, body?: unknown) => Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status }))
 
@@ -46,16 +48,24 @@ const pages: Record<string, SwipePhotos> = {
 
 let sent: { changes: PickChange[]; seconds: number }[]
 let picksReply: () => Promise<Response>
+let syncReply: () => Promise<Response>
 let preload: ReturnType<typeof vi.spyOn>
+/** Fails every request to the picks API, as with no internet. */
+let noInternet: boolean
 beforeEach(() => {
   sent = []
-  picksReply = () => reply(200, { picks: 49, seen: {} })
+  noInternet = false
+  picksReply = () => reply(200, { picks: 49, seen: {}, phones: 1 })
+  syncReply = () => reply(200, { picks: 48, seen: {}, phones: 1, changes: [], cursor: 'c1' })
+  vi.stubGlobal('indexedDB', new IDBFactory())
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
       if (url === `/api/client/${TOKEN}/open`) return reply(200, view)
       const photos = /\/photos\?function=(\w+)&offset=0$/.exec(url)
       if (photos) return reply(200, pages[photos[1]])
+      if (url.startsWith(`/api/client/${TOKEN}/picks`) && noInternet) return Promise.reject(new TypeError('Failed to fetch'))
+      if (url.startsWith(`/api/client/${TOKEN}/picks?`)) return syncReply()
       if (url === `/api/client/${TOKEN}/picks`) {
         sent.push(JSON.parse(init!.body as string))
         return picksReply()
@@ -182,7 +192,7 @@ describe('Swipe to pick', () => {
       await open()
       fireEvent.click(screen.getByRole('button', { name: 'Select photo' }))
       expect(await screen.findByText('Not saved yet. Trying again…')).toBeInTheDocument()
-      picksReply = () => reply(200, { picks: 49, seen: {} })
+      picksReply = () => reply(200, { picks: 49, seen: {}, phones: 1 })
       await act(() => vi.advanceTimersByTimeAsync(5000))
       expect(await screen.findByText('Saved')).toBeInTheDocument()
       expect(changes()).toEqual(['H2:picked', 'H2:picked'])
@@ -196,6 +206,106 @@ describe('Swipe to pick', () => {
   })
 })
 
+describe('Picking together and offline', () => {
+  it('keeps picking with no internet, and sends the picks when back online', async () => {
+    noInternet = true
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Select photo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Skip photo' }))
+    expect(await screen.findByText('No internet. Keep picking.')).toBeInTheDocument()
+    expect(screen.getByText('2 picks saved on this phone. They’ll sync when you’re back online.')).toBeInTheDocument()
+    expect(await screen.findByText('Saved on this phone')).toBeInTheDocument()
+    expect(document.querySelector('.swipe-counts > span')).toHaveTextContent('49 / 300 selected')
+
+    noInternet = false
+    act(() => void window.dispatchEvent(new Event('online')))
+    await waitFor(() => expect(changes()).toEqual(['H2:picked', 'H3:skipped']))
+    await waitFor(() => expect(screen.queryByText('No internet. Keep picking.')).toBeNull())
+    expect(screen.getByText('Saved')).toBeInTheDocument()
+  })
+
+  it('keeps unsent picks on the phone through a reload', async () => {
+    noInternet = true
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Select photo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Select photo' }))
+    await screen.findByText('2 picks saved on this phone. They’ll sync when you’re back online.')
+    cleanup()
+
+    // Reopened, still offline: the two picks show, and it goes on from H4.
+    await open()
+    expect(shown()).toBe('H4.JPG')
+    expect(document.querySelector('.swipe-counts > span')).toHaveTextContent('50 / 300 selected')
+    noInternet = false
+    act(() => void window.dispatchEvent(new Event('online')))
+    await waitFor(() => expect(final()).toEqual({ H2: 'picked', H3: 'picked' }))
+  })
+
+  it('shows what other phones pick, and how many are picking', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const asks: string[] = []
+      syncReply = () => {
+        asks.push('ask')
+        // The first ask only has the selection; later ones what changed since.
+        return asks.length === 1
+          ? reply(200, { picks: 48, seen: {}, phones: 1, changes: [], cursor: 'c1' })
+          : reply(200, { picks: 50, seen: {}, phones: 3, changes: [{ photoId: 'H3', status: 'picked' }], cursor: 'c2' })
+      }
+      await open()
+      expect(screen.queryByText('phones picking together', { exact: false })).toBeNull()
+      await act(() => vi.advanceTimersByTimeAsync(POLL_MS))
+      expect(await screen.findByText('3 phones picking together')).toBeInTheDocument()
+      expect(document.querySelector('.swipe-counts > span')).toHaveTextContent('50 / 300 selected')
+      expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/picks\?device=[\w-]+&since=c1$/), expect.anything())
+      fireEvent.click(screen.getByRole('button', { name: 'Skip photo' }))
+      // H3 was picked on another phone.
+      expect(shown()).toBe('H3.JPG')
+      expect(screen.getByText('Selected', { selector: '.swipe-stamp' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops at the album limit, counting every phone, and allows skipping', async () => {
+    const limit = { ...view, picks: 300 }
+    vi.mocked(fetch).mockImplementation(((url: string, init?: RequestInit) => {
+      if (url === `/api/client/${TOKEN}/open`) return reply(200, limit)
+      if (url.includes('/photos?')) return reply(200, pages.f1)
+      if (url.includes('/picks?')) return reply(200, { picks: 300, seen: {}, phones: 2, changes: [], cursor: 'c' })
+      sent.push(JSON.parse(init!.body as string))
+      return reply(200, { picks: 300, seen: {}, phones: 2 })
+    }) as typeof fetch)
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Select photo' }))
+    const sheet = screen.getByRole('dialog', { name: 'Album is full' })
+    expect(sheet).toHaveTextContent('Your family has picked 300 of 300, across all phones.')
+    expect(sheet).toBeVisible()
+    expect(shown()).toBe('H2.JPG')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Keep looking (skip only)' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip photo' }))
+    expect(shown()).toBe('H3.JPG')
+    await waitFor(() => expect(changes()).toEqual(['H2:skipped']))
+  })
+
+  it('puts a photo back when another phone took the last place first', async () => {
+    // The photographer also lowered the limit meanwhile.
+    picksReply = () => reply(200, { picks: 250, seen: {}, phones: 2, albumLimit: 250, refused: ['H2'] })
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Select photo' }))
+    expect(await screen.findByRole('dialog', { name: 'Album is full' })).toBeInTheDocument()
+    expect(document.querySelector('.swipe-counts > span')).toHaveTextContent('250 / 250 selected')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Your family has picked 250 of 250')
+    // H2 is back on screen, unseen, as the server kept it.
+    expect(shown()).toBe('H2.JPG')
+    expect(document.querySelector('.swipe-card:not(.swipe-leave) .swipe-stamp')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep looking (skip only)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Skip photo' }))
+    expect(shown()).toBe('H3.JPG')
+  })
+})
+
 describe('picks helpers', () => {
   it('counts picks, finds the start and keeps one queued change per photo', () => {
     expect(pickDelta('unseen', 'picked')).toBe(1)
@@ -203,7 +313,7 @@ describe('picks helpers', () => {
     expect(pickDelta('maybe', 'skipped')).toBe(0)
     expect(firstUnseen([photo('a', 'picked'), photo('b')])).toBe(1)
     expect(firstUnseen([photo('a', 'picked')])).toBe(-1)
-    const q = queueChange(queueChange([], { photoId: 'a', status: 'picked', at: '1' }), { photoId: 'b', status: 'skipped', at: '2' })
+    const q = queueChange(queueChange<PickChange>([], { photoId: 'a', status: 'picked', at: '1' }), { photoId: 'b', status: 'skipped', at: '2' })
     expect(queueChange(q, { photoId: 'a', status: 'unseen', at: '3' }).map((c) => `${c.photoId}:${c.status}`)).toEqual(['b:skipped', 'a:unseen'])
   })
 })
