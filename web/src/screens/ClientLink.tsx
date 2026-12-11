@@ -19,6 +19,7 @@ import { Icon } from '../components/Icon'
 import { WatermarkedPhoto } from '../components/WatermarkedPhoto'
 import { nav, type ApiError } from '../session'
 import { ClientResume } from './ClientResume'
+import { ClientReview } from './ClientReview'
 import { ClientSwipe } from './ClientSwipe'
 
 /** The studio's logo as an <img>, or the default mark in the studio colour. */
@@ -296,9 +297,9 @@ export function ClientPin({ view, token, onOpen }: { view: ClientView; token: st
 type Load = { view: ClientView } | { error: ApiError } | { notFound: true } | null
 
 /** /s/<token> and /s/<token>/pick: the family's link. */
-export function ClientLink({ token, page }: { token: string; page?: 'pick' }) {
+export function ClientLink({ token, page }: { token: string; page?: 'pick' | 'review' }) {
   const [load, setLoad] = useState<Load>(null)
-  const [askPin, setAskPin] = useState(page === 'pick')
+  const [askPin, setAskPin] = useState(!!page)
   const [busy, setBusy] = useState(false)
   const view = load && 'view' in load ? load.view : null
   useClientTheme(view?.name ?? '')
@@ -330,7 +331,7 @@ export function ClientLink({ token, page }: { token: string; page?: 'pick' }) {
   const onUnlocked = useCallback(
     (v: ClientView) => {
       setLoad({ view: v })
-      if (v.state === 'open' && page !== 'pick') {
+      if (v.state === 'open' && !page) {
         void startSelecting(token).then(() => nav.go(pickPath(token)))
       }
     },
@@ -361,6 +362,7 @@ export function ClientLink({ token, page }: { token: string; page?: 'pick' }) {
   if (v.state === 'expired') return <ClientExpired view={v} />
   if (v.state === 'closed') return <ClientClosed />
   if (v.state === 'pin' && askPin) return <ClientPin view={v} token={token} onOpen={onUnlocked} />
+  if (page === 'review' && v.state === 'open') return <ClientReview token={token} view={v} />
   if (page === 'pick' && v.state === 'open') {
     return <ClientSwipe token={token} view={v} startFunction={new URLSearchParams(window.location.search).get('function') ?? undefined} />
   }

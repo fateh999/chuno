@@ -13,6 +13,8 @@ export interface SwipePhoto {
   url: string
   width: number
   height: number
+  /** Signed link to the 3000 px copy, only when the gallery has full-quality view on and the copy exists. */
+  hdUrl?: string
   status: PickStatus
 }
 
@@ -52,6 +54,27 @@ export interface SelectionSync extends Selection {
 }
 
 const api = (token: string, action: string) => `/api/client/${encodeURIComponent(token)}/${action}`
+
+export type ReviewFilter = 'picked' | 'maybe' | 'all'
+
+/** A photo in the review grid, from GET /api/client/<token>/review. */
+export interface ReviewPhoto extends SwipePhoto {
+  functionId: string
+  /** Signed link to the 400 px copy, for the grid. */
+  thumb: string
+}
+
+export interface ReviewPage {
+  photos: ReviewPhoto[]
+  total: number
+  /** Offset of the next page; 0 when this is the last. */
+  next: number
+  picks: number
+  maybe: number
+}
+
+export const fetchReview = (token: string, filter: ReviewFilter, offset: number) =>
+  getJSON<ReviewPage>(`${api(token, 'review')}?filter=${filter}&offset=${offset}`)
 
 export const fetchSwipePhotos = (token: string, functionId: string, offset: number) =>
   getJSON<SwipePhotos>(`${api(token, 'photos')}?function=${encodeURIComponent(functionId)}&offset=${offset}`)

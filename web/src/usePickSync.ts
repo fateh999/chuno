@@ -202,7 +202,7 @@ export function usePickSync(token: string, start: { picks: number; albumLimit: n
 
   /** Photos as the server sent them, with this phone's unsent changes on top. */
   const overlay = useCallback(
-    (photos: SwipePhoto[]) =>
+    <P extends SwipePhoto>(photos: P[]): P[] =>
       photos.map((p) => {
         const mine = queue.current.find((q) => q.photoId === p.id)
         return mine ? { ...p, status: mine.status } : p

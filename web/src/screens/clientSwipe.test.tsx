@@ -94,6 +94,7 @@ const final = () => Object.fromEntries(sent.flatMap((s) => s.changes.map((c) => 
 describe('Swipe to pick', () => {
   it('starts at the first photo nobody has swiped, with the picks so far', async () => {
     await open()
+    expect(screen.getByRole('link', { name: 'Review picks' })).toHaveAttribute('href', `/s/${TOKEN}/review`)
     expect(shown()).toBe('H2.JPG')
     expect(screen.getByText('Riya & Kabir')).toBeInTheDocument()
     expect(screen.getByText('6 days left')).toBeInTheDocument()
@@ -282,6 +283,7 @@ describe('Picking together and offline', () => {
     expect(sheet).toHaveTextContent('Your family has picked 300 of 300, across all phones.')
     expect(sheet).toBeVisible()
     expect(shown()).toBe('H2.JPG')
+    expect(within(sheet).getByRole('button', { name: 'Review picks and swap' })).toBeInTheDocument()
     fireEvent.click(within(sheet).getByRole('button', { name: 'Keep looking (skip only)' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Skip photo' }))
