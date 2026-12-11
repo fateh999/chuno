@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefOb
 import { COOKIE_PATH } from '../components/cookie'
 import { Icon } from '../components/Icon'
 import { Button, Card, Chip, Field } from '../components/ui'
-import { useConfig } from '../config'
+import { useConfig, useFeature } from '../config'
 import { getJSON, nav, requestJSON, type ApiError } from '../session'
+import { BackupsCard } from './Backups'
 import { gigabytes, shortDateTime, type Provider, type StorageStatus, type StorageTest } from '../storage'
 
 type Connection = NonNullable<StorageStatus['connection']>
@@ -309,6 +310,7 @@ export function Storage() {
   const [testError, setTestError] = useState<string | null>(null)
   const [values, setValues] = useState<FormValues>(EMPTY)
   const formRef = useRef<HTMLFormElement>(null)
+  const backups = useFeature('backups')
 
   const runTest = async () => {
     setTesting(true)
@@ -400,7 +402,7 @@ export function Storage() {
             are kept.
           </span>
         </Card>
-        {/* The Backups card arrives with #26. */}
+        {backups && <BackupsCard />}
       </aside>
     </div>
   )

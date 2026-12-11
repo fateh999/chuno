@@ -611,6 +611,20 @@ a.auth-link { text-decoration: none; }
 .storage-save { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .btn-save { height: 52px; }
 .storage-how { font-size: 14px; line-height: 1.5; color: var(--md-on-surface-variant); }
+.split-side .backups-card { gap: 14px; }
+/* Two joined rows: rounded outer corners, 2 px apart. */
+.backup-facts { display: flex; flex-direction: column; gap: 2px; }
+.backup-facts > div {
+  background: var(--md-surface-low);
+  border-radius: 6px;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.backup-facts > div:first-child { border-radius: 16px 16px 6px 6px; }
+.backup-facts > div:last-child { border-radius: 6px 6px 16px 16px; }
 
 /* New gallery */
 .page-back {
