@@ -116,6 +116,14 @@ WHERE p.gallery_id = @gallery_id
 -- name: CountMaybe :one
 SELECT count(*) FROM picks WHERE gallery_id = $1 AND status = 'maybe';
 
+-- name: SelectionProgress :one
+-- For the gallery page while the family picks: photos in Maybe, photos any
+-- phone swiped, and when a phone was last heard from (null before any).
+SELECT
+    (SELECT count(*) FROM picks k WHERE k.gallery_id = @gallery_id AND k.status = 'maybe')::bigint AS maybe,
+    (SELECT count(DISTINCT v.photo_id) FROM photo_views v WHERE v.gallery_id = @gallery_id)::bigint AS seen,
+    (SELECT max(d.last_seen_at) FROM client_devices d WHERE d.gallery_id = @gallery_id)::timestamptz AS last_activity;
+
 -- name: SubmitGallery :one
 -- The family sends the selection: it can't change until the studio
 -- reopens it.

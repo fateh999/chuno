@@ -7,7 +7,7 @@ Chuno is a photo selection tool for wedding photographers. You upload a wedding,
 Self-hosted, open source (AGPL), one Docker image. One install = one studio.
 
 > [!NOTE]
-> **Chuno isn't released yet.** Most of v1 is built; the last pieces are listed under [Coming in v1](#coming-in-v1). The deploy buttons and the Docker image work once v1 ships. Follow progress in [ROADMAP.md](ROADMAP.md).
+> **Chuno isn't released yet.** The deploy buttons and the Docker image work once v1 ships. Follow progress in [ROADMAP.md](ROADMAP.md).
 
 <p>
   <img src="docs/images/client-welcome-390.webp" alt="The family opens the link: the studio's logo, the couple's names and Start selecting" width="32%">
@@ -28,7 +28,7 @@ Self-hosted, open source (AGPL), one Docker image. One install = one studio.
 - Send the client link on WhatsApp. Add a PIN if you like. Links expire, and you can extend them.
 - Your logo, colours and WhatsApp number on every client link.
 - An on-screen watermark over every photo. The files stay clean.
-- See how many photos each family has picked, and a **New** badge when they submit.
+- See how far each family has got: picked, in Maybe, how much they've seen, their latest picks and last activity. A **New** badge when they submit.
 - Reopen a selection if the family wants changes.
 - Preview a gallery as the family sees it. Your swipes aren't saved.
 - Let the family download clean photos, their picks or all of them, if you allow it. Their phone zips them itself.
@@ -46,12 +46,6 @@ Self-hosted, open source (AGPL), one Docker image. One install = one studio.
 - The album limit counts everyone's picks.
 - Picks save on the phone first, so bad internet never loses them.
 - Review picks in a grid, zoom in full screen, then submit.
-
-### Coming in v1
-
-These are planned for v1 and not built yet:
-
-- Selection progress for each family: picked, maybe, how much they've seen, last activity.
 
 ## How it works
 

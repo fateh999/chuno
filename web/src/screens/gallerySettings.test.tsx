@@ -52,6 +52,7 @@ const draft: GalleryPage = {
   submittedAt: null,
   new: false,
   submission: null,
+  progress: null,
   functions: [],
   link: 'http://localhost:8080/s/r7Kq2mAbCdEfGhIjKlMnOp',
   devices: 0,

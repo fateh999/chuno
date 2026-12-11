@@ -1659,6 +1659,8 @@ a.auth-link { text-decoration: none; }
 .selection-stat-primary { background: var(--md-primary-container); color: var(--md-on-primary-container); }
 .selection-stat-neutral { background: var(--md-surface-highest); color: var(--md-on-surface); }
 .selection-stat-tertiary { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
+.selection-stat-secondary { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.selection-foot { font-size: 12px; color: var(--md-on-surface-variant); }
 .selection-latest { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
 .selection-latest > li { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--md-surface-high); }
 .selection-latest img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -1674,6 +1676,10 @@ a.auth-link { text-decoration: none; }
   .selection-stats > div { padding: 12px; }
   .selection-stats dd { font-size: 22px; }
   .selection-latest { grid-template-columns: repeat(4, 1fr); }
+  /* While the family picks: 16 small ones, two rows of 8 as in the design. */
+  .selection-latest-dense { grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  .selection-latest-dense > li { border-radius: 8px; }
+  .selection-latest-dense svg { top: 2px; right: 2px; width: 14px; height: 14px; }
   .selection-reopen { flex-direction: column; align-items: stretch; }
 }
 
