@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { daysLeftLabel, formatCount, type ClientView } from '../client'
-import { COOKIE_PATH } from '../components/cookie'
+import { daysLeftLabel, formatCount, reviewPath, type ClientView } from '../client'
 import { Icon } from '../components/Icon'
 import { preloadPhoto } from '../components/photoCache'
 import { WatermarkedPhoto } from '../components/WatermarkedPhoto'
 import { useConfig } from '../config'
 import { fetchSwipePhotos, firstUnseen, stampOf, type PickStatus, type SwipePhoto } from '../picks'
 import { usePickSync } from '../usePickSync'
+import { nav } from '../session'
+import { AlbumFullSheet } from './AlbumFullSheet'
 import { ClientMark } from './ClientLink'
 
 const WAVE_WIDTH = 350
@@ -378,29 +379,12 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
           <Icon name="undo" size={20} />
           Undo
         </button>
+        <a href={reviewPath(token)} className="swipe-review">
+          <Icon name="grid" size={20} />
+          Review picks
+        </a>
       </div>
-      {fullSheet && (
-        <div className="swipe-sheet-backdrop" onClick={() => setFullSheet(false)}>
-          <div className="swipe-sheet" role="dialog" aria-modal="true" aria-labelledby="album-full" onClick={(e) => e.stopPropagation()}>
-            <svg aria-hidden="true" width="56" height="56" viewBox="0 0 100 100">
-              <path d={COOKIE_PATH} fill="var(--md-primary-container)" />
-              <g transform="translate(29 29) scale(1.75)" fill="none" stroke="var(--md-on-primary-container)" strokeWidth="2">
-                <rect x="4" y="4" width="7" height="7" rx="2" />
-                <rect x="13" y="4" width="7" height="7" rx="2" />
-                <rect x="4" y="13" width="7" height="7" rx="2" />
-                <rect x="13" y="13" width="7" height="7" rx="2" />
-              </g>
-            </svg>
-            <h2 id="album-full">Album is full</h2>
-            <p>
-              Your family has picked {formatCount(albumLimit)} of {formatCount(albumLimit)}, across all phones. To add this photo, remove one you like less.
-            </p>
-            <button type="button" className="btn btn-text" autoFocus onClick={() => setFullSheet(false)}>
-              Keep looking (skip only)
-            </button>
-          </div>
-        </div>
-      )}
+      {fullSheet && <AlbumFullSheet limit={albumLimit} onReview={() => nav.go(reviewPath(token))} onClose={() => setFullSheet(false)} />}
     </main>
   )
 }

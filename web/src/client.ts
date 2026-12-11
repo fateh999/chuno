@@ -104,12 +104,12 @@ export const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-G
 
 export { n as formatCount }
 
-/**
- * Where a client link goes after Start selecting, optionally at one function.
- * Swiping (#18) lives there.
- */
+/** Where a client link goes after Start selecting, optionally at one function: swiping. */
 export const pickPath = (token: string, functionId?: string) =>
   `/s/${token}/pick` + (functionId ? `?function=${encodeURIComponent(functionId)}` : '')
+
+/** The review grid of a client link. */
+export const reviewPath = (token: string) => `/s/${token}/review`
 
 /** Client pages always wear the studio's branding, whatever the dashboard uses. */
 export function useClientTheme(title: string) {

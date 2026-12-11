@@ -1472,3 +1472,29 @@ a.auth-link { text-decoration: none; }
 .swipe-sheet > .btn { align-self: center; }
 @keyframes swipe-sheet-in { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .swipe-sheet { animation: none; } }
+.swipe-more > .swipe-review { height: 48px; padding: 0 18px; border-radius: 999px; background: var(--md-primary-container); color: var(--md-on-primary-container); font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 8px; text-decoration: none; }
+.swipe-sheet > .swipe-sheet-main { height: 56px; border-radius: 999px; font-size: 16px; align-self: stretch; }
+
+/* Review your picks (ClientGrid) */
+.client-page.review-page { height: 100vh; height: 100dvh; min-height: 0; padding: 12px 16px 16px; gap: 14px; overflow: hidden; }
+.review-head { display: flex; align-items: center; gap: 8px; }
+.review-back { width: 48px; height: 48px; flex-shrink: 0; border-radius: 999px; background: var(--md-surface-high); color: var(--md-on-surface); display: flex; align-items: center; justify-content: center; }
+.review-head > span { display: flex; flex-direction: column; gap: 2px; }
+.review-head h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.4px; }
+.review-head > span > span { font-size: 13px; color: var(--md-on-surface-variant); }
+.review-filters { display: flex; gap: 2px; flex-shrink: 0; }
+.review-filters > button { height: 44px; padding: 0 16px; border: none; border-radius: 8px; background: var(--md-surface-high); color: var(--md-on-surface); font-size: 14px; font-weight: 650; flex: 1 1 0; cursor: pointer; white-space: nowrap; }
+.review-filters > button:first-child { border-radius: 999px 8px 8px 999px; }
+.review-filters > button:last-child { border-radius: 8px 999px 999px 8px; flex: 0 0 auto; }
+.review-filters > button[aria-pressed='true'] { background: var(--md-primary); color: var(--md-on-primary); }
+.review-scroll { flex-grow: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.review-grid { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.review-cell { position: relative; display: block; width: 100%; aspect-ratio: 1; border: none; padding: 0; border-radius: 8px; overflow: hidden; background: var(--md-surface-high); cursor: pointer; transition: border-radius 0.15s; }
+.review-cell-picked { border-radius: 24px; }
+.review-cell-skipped, .review-cell-unseen { opacity: 0.45; }
+.review-photo { position: absolute; inset: 0; }
+.review-badge { position: absolute; top: 6px; right: 6px; }
+.review-maybe { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+.review-empty { margin: 48px 16px; text-align: center; color: var(--md-on-surface-variant); }
+.review-more { align-self: center; }
+.review-foot { flex-shrink: 0; padding: 0 4px; }

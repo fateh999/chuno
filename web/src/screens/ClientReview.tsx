@@ -1,0 +1,185 @@
+import { useEffect, useRef, useState } from 'react'
+import { formatCount, pickPath, type ClientView } from '../client'
+import { COOKIE_PATH } from '../components/cookie'
+import { Icon } from '../components/Icon'
+import { WatermarkedPhoto } from '../components/WatermarkedPhoto'
+import { fetchReview, type PickStatus, type ReviewFilter, type ReviewPhoto } from '../picks'
+import { usePickSync } from '../usePickSync'
+import { AlbumFullSheet } from './AlbumFullSheet'
+
+interface Loaded {
+  filter: ReviewFilter
+  photos: ReviewPhoto[]
+  next: number
+}
+
+const isMaybe = (s: PickStatus) => (s === 'maybe' ? 1 : 0)
+
+/** One photo in the grid: tap to pick it, or to take it out. */
+function ReviewCell({ photo, watermark, onToggle }: { photo: ReviewPhoto; watermark: boolean; onToggle: () => void }) {
+  const picked = photo.status === 'picked'
+  const label = `${photo.filename}, ${picked ? 'selected' : photo.status === 'maybe' ? 'maybe' : 'not selected'}`
+  return (
+    <button type="button" className={`review-cell review-cell-${photo.status}`} aria-label={label} aria-pressed={picked} onClick={onToggle}>
+      <WatermarkedPhoto src={photo.thumb} alt="" watermark={watermark} className="review-photo" />
+      {picked ? (
+        <svg className="review-badge" aria-hidden="true" width="26" height="26" viewBox="0 0 100 100">
+          <path d={COOKIE_PATH} fill="var(--md-primary)" />
+          <path d="M33 51l11 11 23-24" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : photo.status === 'maybe' ? (
+        <span className="review-badge review-maybe">Maybe</span>
+      ) : null}
+    </button>
+  )
+}
+
+/** /s/<token>/review: the family's picks, to look over and change. */
+export function ClientReview({ token, view }: { token: string; view: ClientView }) {
+  const [filter, setFilter] = useState<ReviewFilter>('picked')
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const [maybe, setMaybe] = useState(0)
+  const [error, setError] = useState('')
+  const [fullSheet, setFullSheet] = useState(false)
+  const loading = useRef(false)
+  const more = useRef<HTMLButtonElement>(null)
+  const watermark = view.watermark ?? true
+
+  // The photos shown, for the sync's callbacks, which run outside a render.
+  const shown = useRef<ReviewPhoto[]>([])
+  useEffect(() => {
+    shown.current = loaded?.photos ?? []
+  })
+  /** Sets photos' statuses where they're loaded, keeping the Maybe count right. */
+  const setStatuses = (statuses: Map<string, PickStatus>) => {
+    const dMaybe = shown.current.reduce((n, p) => {
+      const s = statuses.get(p.id)
+      return s ? n + isMaybe(s) - isMaybe(p.status) : n
+    }, 0)
+    if (dMaybe) setMaybe((n) => n + dMaybe)
+    setLoaded((had) => (had ? { ...had, photos: had.photos.map((p) => (statuses.has(p.id) ? { ...p, status: statuses.get(p.id)! } : p)) } : had))
+  }
+  const sync = usePickSync(token, { picks: view.picks ?? 0, albumLimit: view.albumLimit }, {
+    onRemote: (changes) => setStatuses(new Map(changes.map((c) => [c.photoId, c.status]))),
+    onFull: (changes) => {
+      setStatuses(new Map(changes.map((c) => [c.photoId, c.before])))
+      setFullSheet(true)
+    },
+  })
+  const { picks, albumLimit, overlay } = sync
+
+  // The filter's first page. Photos stay listed when their status changes,
+  // so a mistaken tap can be tapped back; the next filter change tidies up.
+  useEffect(() => {
+    if (!sync.loaded) return
+    let live = true
+    loading.current = true
+    void fetchReview(token, filter, 0).then((res) => {
+      if (!live) return
+      loading.current = false
+      if ('error' in res) return setError(res.error.error)
+      setError('')
+      const photos = overlay(res.data.photos)
+      setLoaded({ filter, photos, next: res.data.next })
+      // The server's count, with this phone's unsent changes on top.
+      setMaybe(res.data.maybe + photos.reduce((n, p, i) => n + isMaybe(p.status) - isMaybe(res.data.photos[i].status), 0))
+    })
+    return () => {
+      live = false
+    }
+  }, [token, filter, sync.loaded, overlay])
+
+  const loadMore = () => {
+    if (!loaded?.next || loading.current) return
+    loading.current = true
+    const { filter: f, next } = loaded
+    void fetchReview(token, f, next).then((res) => {
+      loading.current = false
+      if ('error' in res) return setError(res.error.error)
+      setLoaded((had) => (had && had.filter === f ? { ...had, photos: [...had.photos, ...overlay(res.data.photos)], next: res.data.next } : had))
+    })
+  }
+
+  // More photos load as the end of the grid scrolls into view.
+  useEffect(() => {
+    const el = more.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && loadMore(), { rootMargin: '800px' })
+    io.observe(el)
+    return () => io.disconnect()
+  })
+
+  const toggle = (photo: ReviewPhoto) => {
+    const after: PickStatus = photo.status === 'picked' ? 'skipped' : 'picked'
+    if (after === 'picked' && picks >= albumLimit) return setFullSheet(true)
+    sync.record(photo.id, photo.status, after)
+    setStatuses(new Map([[photo.id, after]]))
+  }
+
+  const photos = loaded?.filter === filter ? loaded.photos : null
+  const filters: [ReviewFilter, string][] = [
+    ['picked', `Selected · ${formatCount(picks)}`],
+    ['maybe', `Maybe · ${formatCount(maybe)}`],
+    ['all', 'All'],
+  ]
+  const empty = { picked: 'Nothing selected yet. Swipe right on the photos you love.', maybe: 'No photos set aside as Maybe.', all: 'No photos yet.' }[filter]
+
+  return (
+    <main className="client-page review-page">
+      <header className="review-head">
+        <a href={pickPath(token)} className="review-back" aria-label="Back to swiping">
+          <Icon name="back" size={22} />
+        </a>
+        <span>
+          <h1>Review your picks</h1>
+          <span>Tap a photo to change your mind</span>
+        </span>
+      </header>
+
+      <div className="review-filters" role="group" aria-label="Show">
+        {filters.map(([key, label]) => (
+          <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="review-scroll" aria-busy={!photos}>
+        {error && (
+          <p role="alert" className="form-notice">
+            {error}
+          </p>
+        )}
+        {photos && !photos.length && !error && <p className="review-empty">{empty}</p>}
+        {photos && photos.length > 0 && (
+          <ul className="review-grid" aria-label="Photos">
+            {photos.map((p) => (
+              <li key={p.id}>
+                <ReviewCell photo={p} watermark={watermark} onToggle={() => toggle(p)} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {!!loaded?.next && (
+          <button ref={more} type="button" className="btn btn-text review-more" onClick={loadMore}>
+            Show more photos
+          </button>
+        )}
+      </div>
+
+      <div className="review-foot">
+        <div className="swipe-counts">
+          <span>
+            <b>{formatCount(picks)}</b> / {formatCount(albumLimit)} selected
+          </span>
+          <span className="muted-inline" role="status">
+            {sync.offline ? 'Saved on this phone' : sync.save === 'retrying' ? 'Not saved yet. Trying again…' : 'Saved automatically'}
+          </span>
+        </div>
+      </div>
+
+      {fullSheet && <AlbumFullSheet limit={albumLimit} onClose={() => setFullSheet(false)} />}
+    </main>
+  )
+}
+

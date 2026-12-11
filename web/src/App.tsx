@@ -29,9 +29,9 @@ async function logout() {
 }
 
 function Page({ path, session }: { path: string; session: Session }) {
-  const client = /^\/s\/([^/]+)(?:\/(pick|privacy))?$/.exec(path)
+  const client = /^\/s\/([^/]+)(?:\/(pick|review|privacy))?$/.exec(path)
   if (client?.[2] === 'privacy') return <ClientPrivacy token={client[1]} />
-  if (client) return <ClientLink token={client[1]} page={client[2] ? 'pick' : undefined} />
+  if (client) return <ClientLink token={client[1]} page={client[2] as 'pick' | 'review' | undefined} />
   if (path.startsWith('/join/')) return <Join token={path.slice('/join/'.length)} />
   if (path.startsWith('/reset/')) return <Reset token={path.slice('/reset/'.length)} />
   if (path === '/setup') return <Setup />
