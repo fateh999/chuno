@@ -750,6 +750,19 @@ a.auth-link { text-decoration: none; }
 .restore-dialog-mark > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900; color: var(--md-on-error-container); }
 .restore-dialog .dialog-actions .btn { height: 48px; font-size: 15px; }
 
+/* Setup → Restore your studio */
+.auth-card-restore { max-width: 480px; gap: 18px; }
+.auth-title-restore { font-size: 32px; }
+.field-row-tight { gap: 12px; }
+.field-row-tight > .field { flex-basis: 180px; }
+.setup-found { background: var(--md-surface-card); border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.setup-found-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.setup-found-head > b { font-size: 15px; }
+.setup-found-latest { display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.45; }
+.setup-found-latest > svg { flex-shrink: 0; }
+.setup-found-more { align-self: flex-start; padding: 4px 0; }
+.auth-foot { font-size: 13px; text-align: center; color: var(--md-on-surface-variant); }
+
 /* New gallery */
 .page-back {
   align-self: flex-start;
