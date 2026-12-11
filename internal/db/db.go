@@ -72,6 +72,12 @@ func (d *DB) Tx(r *http.Request, fn func(q *dbgen.Queries) error) error {
 	return InSchema(r.Context(), d.pool, schema, fn)
 }
 
+// InSchema runs fn in one transaction in schema, for work outside a
+// request such as background jobs.
+func (d *DB) InSchema(ctx context.Context, schema string, fn func(q *dbgen.Queries) error) error {
+	return InSchema(ctx, d.pool, schema, fn)
+}
+
 // InSchema runs fn in one transaction with search_path set to schema only.
 // SET LOCAL ends with the transaction, so the pooled connection goes back
 // clean.

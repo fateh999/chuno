@@ -146,6 +146,23 @@ func (b *Bucket) objectURL(key string) (*url.URL, error) {
 	return u, nil
 }
 
+// bucketURL is the bucket's own address on the S3 API, for listing.
+func (b *Bucket) bucketURL() (*url.URL, error) {
+	u, err := url.Parse(b.Endpoint)
+	if err != nil {
+		return nil, err
+	}
+	path := "/"
+	if b.virtualHosted() {
+		u.Host = b.Name + "." + u.Host
+	} else {
+		path = "/" + b.Name
+	}
+	u.Path = path
+	u.RawPath = escapePath(path)
+	return u, nil
+}
+
 // escapePath encodes every byte except unreserved characters and slashes, as
 // SigV4 for S3 requires.
 func escapePath(p string) string {
