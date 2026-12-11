@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import { FALLBACK_CONFIG } from '../config'
@@ -136,6 +136,49 @@ describe('Submitted selection', () => {
     open(uploader)
     const card = await screen.findByRole('region', { name: 'Selection' })
     expect(within(card).queryByRole('button', { name: 'Reopen for changes' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Export for album design', () => {
+  it('downloads the CSV and copies the AI instructions for the computer chosen', async () => {
+    const writeText = vi.fn((_text: string) => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, userAgent: 'Mozilla/5.0 (Macintosh)', clipboard: { writeText } })
+    serve(submitted)
+    open(editor)
+    const card = await screen.findByRole('region', { name: 'Export for album design' })
+    expect(within(card).getByRole('link', { name: 'Download CSV' })).toHaveAttribute('href', '/api/galleries/g1/export.csv')
+    expect(within(card).queryByText(/hasn't sent their selection yet/)).not.toBeInTheDocument()
+    fireEvent.click(within(card).getByRole('button', { name: 'Instructions for Mac. Switch to Windows' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Copy AI instructions' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledOnce())
+    expect(writeText.mock.calls[0][0]).toContain('PowerShell on my Windows computer')
+    expect(writeText.mock.calls[0][0]).toContain('"Riya & Kabir - album picks"')
+    expect(await within(card).findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+  })
+
+  it('says when the family has not sent yet, and when there is nothing to export', async () => {
+    serve({ ...shared, state: 'in_progress', picks: 212 })
+    open(editor)
+    const card = await screen.findByRole('region', { name: 'Export for album design' })
+    expect(within(card).getByText("The family hasn't sent their selection yet. The export has their 212 picks so far.")).toBeInTheDocument()
+    cleanup()
+    serve(shared)
+    open(editor)
+    const empty = await screen.findByRole('region', { name: 'Export for album design' })
+    expect(within(empty).getByText('No picks yet. The export fills up as the family picks.')).toBeInTheDocument()
+    expect(within(empty).getByRole('button', { name: 'Download CSV' })).toBeDisabled()
+  })
+
+  it('is hidden on drafts and from people who cannot export', async () => {
+    serve(draft)
+    open(editor)
+    await screen.findByRole('heading', { name: 'Riya & Kabir' })
+    expect(screen.queryByRole('region', { name: 'Export for album design' })).not.toBeInTheDocument()
+    cleanup()
+    serve({ ...submitted, link: '' })
+    open(uploader)
+    await screen.findByRole('region', { name: 'Selection' })
+    expect(screen.queryByRole('region', { name: 'Export for album design' })).not.toBeInTheDocument()
   })
 })
 
