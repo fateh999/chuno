@@ -57,6 +57,38 @@ func (b *Bucket) ReadSmall(ctx context.Context, client *http.Client, key string,
 	return data, nil
 }
 
+// Open streams a file the server reads itself, like a backup to restore.
+// Photos never come through here. It fails with ErrNotFound when key isn't
+// there and ErrTooLarge when the bucket says it is over limit bytes. ctx
+// bounds the whole read; close the body when done.
+func (b *Bucket) Open(ctx context.Context, client *http.Client, key string, limit int64) (io.ReadCloser, error) {
+	link, err := b.presign(ctx, http.MethodGet, key, "", time.Now(), PutValidity, nil)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, errors.New(scrub(err.Error()))
+	}
+	switch {
+	case resp.StatusCode == http.StatusNotFound:
+		err = ErrNotFound
+	case resp.StatusCode != http.StatusOK:
+		err = fmt.Errorf("storage: read %s: %d", key, resp.StatusCode)
+	case resp.ContentLength > limit:
+		err = ErrTooLarge
+	}
+	if err != nil {
+		_ = resp.Body.Close()
+		return nil, err
+	}
+	return resp.Body, nil
+}
+
 // Delete removes key. A key that is already gone is not an error.
 func (b *Bucket) Delete(ctx context.Context, client *http.Client, key string) error {
 	f, detail := b.do(ctx, client, http.MethodDelete, key, nil)

@@ -4,6 +4,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -31,6 +32,16 @@ func FileName(key string) string { return path.Base(key) }
 // IsKey reports whether key is a backup Chuno made. Other files in the
 // folder are never touched.
 func IsKey(key string) bool { return keyPattern.MatchString(key) }
+
+// TimeOf returns when the backup at key was made, from its name.
+func TimeOf(key string) (time.Time, bool) {
+	if !IsKey(key) {
+		return time.Time{}, false
+	}
+	name := strings.TrimSuffix(strings.TrimPrefix(path.Base(key), "chuno-backup-"), ".json.gz")
+	t, err := time.Parse(nameTime, name)
+	return t, err == nil
+}
 
 // Latest returns the newest backup key in keys, or "" when there is none.
 func Latest(keys []string) string {
