@@ -1,0 +1,76 @@
+# Settings
+
+Every install-wide setting is an environment variable. There are no config files.
+
+- Chuno checks every setting when it starts. A bad or missing value stops it with a one-line message that names the setting, like `SECRET_KEY is required`.
+- [`.env.example`](../.env.example) has the same list, with a comment on each. Copy it to `.env` for local development.
+- Studio settings (name, logo, colours, watermark, team) are not here. They are set in the app and kept in the database.
+
+How you set them depends on the host: Railway's **Variables** tab, App Platform's environment variables, or the `.env` file next to `docker-compose.yml` on a VPS. See [Deploy](deploy.md).
+
+## Required
+
+| Variable | Default | What it does |
+|---|---|---|
+| `BASE_URL` | none | Public address of the install, like `https://photos.yourstudio.com`. `http` or `https`, with no path. Client links are made from it. |
+| `DATABASE_URL` | none | Postgres connection: a `postgres://` address, or `key=value` settings. |
+| `SECRET_KEY` | none | Encrypts storage keys saved in the app and signs sessions. At least 32 characters: make one with `openssl rand -hex 32`. Keep it. If it changes, everyone signs in again and storage keys saved in the app must be entered again. |
+
+## Storage
+
+Photo storage in a private S3-compatible bucket. Set all four `S3_` values, or none and connect storage in the app instead. Setup steps: [Storage](storage.md).
+
+| Variable | Default | What it does |
+|---|---|---|
+| `S3_ENDPOINT` | empty | The bucket's S3 API address, with no bucket or path after it. For Cloudflare R2: `https://<account-id>.r2.cloudflarestorage.com`. |
+| `S3_BUCKET` | empty | The bucket name. |
+| `S3_ACCESS_KEY_ID` | empty | Access key for that bucket only. |
+| `S3_SECRET_ACCESS_KEY` | empty | The key's secret. |
+| `STORAGE_PREFIX` | empty | A folder inside the bucket for all Chuno files. Empty means the bucket root. Useful when the bucket holds other things too. |
+| `STORAGE_SETTINGS_EDITABLE` | `true` | Show storage settings in the app. Set `false` to fix storage to the `S3_` values, so nobody can change it in the app. |
+
+## Features
+
+| Variable | Default | What it does |
+|---|---|---|
+| `UPDATE_CHECK` | `true` | Ask GitHub once a day for the newest Chuno release, and show the owner a banner when one is out. It sends only the app name and version, nothing about your studio. See [Updating](updating.md). |
+| `BACKUPS_ENABLED` | `true` | Save a backup of the data to the bucket every night at 2 AM server time, and keep the last 14. `false` hides the Backups card and stops the nightly job. See [Backups and restore](backups.md). |
+| `SETUP_CODE_ENABLED` | `true` | Allow first-run owner setup, and owner password recovery, with a one-time code from the logs. See [Owner forgot the password](studio.md#owner-forgot-the-password). |
+| `SITE_NOTICE` | empty | A banner shown at the top of every page, like `Demo install, data resets nightly`. Empty means no banner. |
+
+## Limits
+
+Empty means no limit. Each must be a whole number above 0.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `MAX_ACTIVE_GALLERIES` | empty | Most galleries open at once. Making one more asks you to close one first. |
+| `MAX_STORAGE_GB` | empty | Most photo storage, in GB. Uploads that would go over it are refused. |
+
+## Network and database
+
+| Variable | Default | What it does |
+|---|---|---|
+| `TRUSTED_PROXY` | `false` | Trust `X-Forwarded-*` headers for the visitor's address. Set `true` only behind a proxy you control: Railway, App Platform and the VPS setup set it for you. When `true`, a `CF-IPCity` header from the proxy also shows each signed-in device's city on the Account page. |
+| `DB_SCHEMA` | `public` | Postgres schema to use. Lowercase letters, digits and `_`, up to 63. Change it only to keep Chuno apart from other tables in the same database. |
+
+Chuno always listens on port 8080 inside its container.
+
+The nightly backup runs at 2 AM in the server's time zone. Set the standard `TZ` variable, like `TZ=Asia/Kolkata`, to change it. Without `TZ`, containers use UTC.
+
+## Development and tests only
+
+These are not app settings. Leave them out on a real install.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DEV_RELEASES_API` | GitHub's API | Where the update check asks for the newest release. Point it at a fake server to try the "new version" banner. It must answer `GET /repos/fateh999/chuno/releases/latest` like GitHub does. |
+| `TEST_DATABASE_URL` | empty | A throwaway Postgres for `make test`. The database tests are skipped when it is empty. They create and drop schemas. |
+| `TEST_S3_ENDPOINT` | empty | A private bucket for the storage tests, which are skipped when it is empty. They write under `chuno-test/`. |
+| `TEST_S3_BUCKET` | empty | The test bucket's name. |
+| `TEST_S3_ACCESS_KEY_ID` | empty | Access key for the test bucket. |
+| `TEST_S3_SECRET_ACCESS_KEY` | empty | The test key's secret. |
+
+---
+
+This page and `.env.example` list the same variables. `make test` fails if they drift apart (`docs_test.go`).

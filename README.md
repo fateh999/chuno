@@ -109,7 +109,7 @@ Setup help covers the install only. After that, updates and running the server a
 
 ## Settings
 
-Every setting is an environment variable. A bad or missing required value stops the app with a one-line message. See `.env.example` for a comment on each.
+Every setting is an environment variable. A bad or missing required value stops the app with a one-line message. Each one is in [docs/settings.md](docs/settings.md).
 
 ## Storage
 
@@ -148,23 +148,6 @@ Cloudflare R2 and Amazon S3 take this JSON in the bucket's CORS settings. MinIO 
 - The logo (PNG or SVG, up to 1 MB) is kept in your bucket, so it needs storage. The browser uploads it straight to the bucket; on save the server reads it back once to check it. SVGs with scripts, event handlers, embedded pages or outside links are refused.
 - The app only shows the logo as an image, where an SVG can't run code, and its signed link makes the bucket send it as a download if someone opens it on its own.
 - One colour builds the whole theme. Colours too light for white text (like pure yellow or white) are darkened just enough to stay readable.
-
-| Variable | Default | What it does |
-|---|---|---|
-| `BASE_URL` | required | Public address of the install |
-| `DATABASE_URL` | required | Postgres connection |
-| `SECRET_KEY` | required | Encrypts stored keys and signs sessions |
-| `DB_SCHEMA` | `public` | Postgres schema to use |
-| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | — | Photo storage (can also be set in the app) |
-| `STORAGE_PREFIX` | empty | Folder inside the bucket |
-| `STORAGE_SETTINGS_EDITABLE` | `true` | Show storage settings in the app |
-| `UPDATE_CHECK` | `true` | Check for new versions daily |
-| `BACKUPS_ENABLED` | `true` | Nightly backups to the bucket |
-| `SETUP_CODE_ENABLED` | `true` | First-run owner setup and owner recovery with a code from the logs |
-| `MAX_ACTIVE_GALLERIES` | no limit | Limit on open galleries |
-| `MAX_STORAGE_GB` | no limit | Limit on stored photos |
-| `TRUSTED_PROXY` | `false` | Trust `X-Forwarded-*` headers (behind a proxy) |
-| `SITE_NOTICE` | empty | Banner text shown on every page |
 
 ## Owner forgot the password
 
