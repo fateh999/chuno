@@ -30,6 +30,9 @@ type Gallery struct {
 	UpdatedAt       pgtype.Timestamptz
 	LastUploadAt    pgtype.Timestamptz
 	LinkToken       string
+	AllowMaybe      bool
+	Pin             *string
+	DeletedAt       pgtype.Timestamptz
 }
 
 type GalleryFunction struct {

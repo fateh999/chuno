@@ -1,8 +1,10 @@
 package chuno
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"math/big"
 	"net/http"
 	"strings"
 	"time"
@@ -297,6 +299,22 @@ func (req *galleryRequest) check() (date time.Time, field, msg string) {
 	return date, "", ""
 }
 
+// newPIN is a random 4-digit PIN for the client link.
+func newPIN() string {
+	n, _ := rand.Int(rand.Reader, big.NewInt(10000)) // crypto/rand never fails
+	return fmt.Sprintf("%04d", n.Int64())
+}
+
+// pinFor is a new gallery's PIN: one when the PIN is on, so a gallery with
+// the PIN on always has a code.
+func pinFor(on bool) *string {
+	if !on {
+		return nil
+	}
+	p := newPIN()
+	return &p
+}
+
 // errBlocked stops a creation for a reason the user can act on.
 type errBlocked string
 
@@ -340,7 +358,7 @@ func (g *galleriesAPI) create(w http.ResponseWriter, r *http.Request) {
 			Name: req.Name, EventType: req.EventType, EventDate: pgtype.Date{Time: date, Valid: true},
 			AlbumLimit: int32(req.AlbumLimit), ExpiryDays: int32(req.ExpiryDays), //nolint:gosec // G115: checked above
 			PinEnabled: req.PIN, Watermark: req.Watermark, FullQuality: req.FullQuality, Downloads: req.Downloads,
-			StorageConfigID: cur.ID, CreatedBy: createdBy,
+			StorageConfigID: cur.ID, CreatedBy: createdBy, Pin: pinFor(req.PIN),
 		})
 		return err
 	})

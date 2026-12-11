@@ -38,4 +38,4 @@ RETURNING *;
 SELECT
     (SELECT coalesce(sum(bytes_400 + bytes_1600 + coalesce(bytes_3000, 0)), 0) FROM photos)::bigint AS bytes,
     (SELECT count(*) FROM photos)::bigint AS photos,
-    (SELECT count(*) FROM galleries WHERE status <> 'closed')::bigint AS galleries;
+    (SELECT count(*) FROM galleries WHERE status <> 'closed' AND deleted_at IS NULL)::bigint AS galleries;
