@@ -9,7 +9,9 @@
 // Pausing stops new work and lets what's under way finish. A request that
 // fails for a passing reason (no connection, the server busy) is tried again
 // after 1, 4 and 15 seconds before the photo fails as "connection lost";
-// Retry failed sends failed photos round again. Links last 15 minutes: older
+// Retry failed sends failed photos round again. When a request gets no
+// answer even after that, the connection is down: every photo not uploaded
+// yet fails as "connection lost" at once rather than each waiting its turn. Links last 15 minutes: older
 // than 12, or refused by the bucket, they are asked for again with the same
 // photo id, so the copies land in the same place.
 import type { ScannedPhoto } from './scan'
@@ -114,6 +116,8 @@ export interface QueueOptions {
   linkMs?: number
   /** Match keys of photos already in the gallery: they are skipped. */
   uploaded?: Iterable<string>
+  /** Photo ids handed out before the tab closed, by match key: reused so the copies land in the same place. */
+  ids?: Map<string, string>
   onChange?: () => void
 }
 
@@ -143,7 +147,7 @@ export interface Progress {
 
 export class UploadQueue {
   readonly items: QueueItem[]
-  private readonly o: Required<Omit<QueueOptions, 'onChange' | 'uploaded'>> & Pick<QueueOptions, 'onChange'>
+  private readonly o: Required<Omit<QueueOptions, 'onChange' | 'uploaded' | 'ids'>> & Pick<QueueOptions, 'onChange'>
   private resizing = 0
   private linking = false
   private putting = 0
@@ -152,6 +156,8 @@ export class UploadQueue {
   private firstUploadedAt = 0
   private blocked = ''
   private paused = false
+  /** A request got no answer after its retries: nothing new starts until a retry. */
+  private offline = false
   private settle: (() => void) | undefined
 
   constructor(photos: ScannedPhoto[], options: QueueOptions) {
@@ -161,9 +167,9 @@ export class UploadQueue {
       const key = photoMatchKey(photo)
       const skipped = seen.has(key)
       seen.add(key)
-      return skipped ? { photo, state: 'done', skipped, bytes: 0 } : { photo, state: 'waiting', bytes: 0 }
+      return skipped ? { photo, state: 'done', skipped, bytes: 0 } : { photo, state: 'waiting', id: options.ids?.get(key), bytes: 0 }
     })
-    const { uploaded: _, ...rest } = options
+    const { uploaded: _, ids: __, ...rest } = options
     this.o = { workers: 2, parallel: 4, batch: 25, ahead: 40, flushMs: 2000, retryMs: RETRY_MS, linkMs: 12 * 60_000, ...rest }
   }
 
@@ -185,6 +191,7 @@ export class UploadQueue {
   resume(): Promise<void> {
     this.paused = false
     this.blocked = ''
+    this.offline = false
     return this.run()
   }
 
@@ -193,6 +200,7 @@ export class UploadQueue {
    * now has (by match key) are done instead. Returns how many go round again.
    */
   retry(uploaded: Iterable<string> = []): number {
+    this.offline = false
     const there = new Set(uploaded)
     let n = 0
     for (const i of this.items) {
@@ -243,6 +251,15 @@ export class UploadQueue {
     item.resized = undefined
   }
 
+  /** The connection is down: photos not under way fail now, the rest fail as their requests do. */
+  private lost(e: unknown) {
+    if (!(e instanceof RequestError) || e.status !== 0) return
+    this.offline = true
+    for (const i of this.items) {
+      if (i.state === 'waiting' || i.state === 'ready' || ((i.state === 'linked' || i.state === 'uploading') && !i.inflight)) this.fail(i, 'connection')
+    }
+  }
+
   private block(message: string) {
     this.blocked = message
     // Resized photos without links wait to be resized again: their copies hold memory.
@@ -252,7 +269,7 @@ export class UploadQueue {
   /** Starts whatever work can start, and finishes when nothing is left. */
   private pump = () => {
     const o = this.o
-    const go = !this.blocked && !this.paused
+    const go = !this.blocked && !this.paused && !this.offline
     // Links that are about to expire are asked for again before their copies go up.
     for (const i of this.items) {
       if ((i.state === 'linked' || i.state === 'uploading') && !i.inflight && i.linkedAt && Date.now() - i.linkedAt > o.linkMs) this.relink(i)
@@ -268,7 +285,7 @@ export class UploadQueue {
     const more = this.count('waiting', 'resizing') > 0
     if (go && !this.linking && ready > 0 && (ready >= o.batch || this.putting === 0 || !more)) this.link(this.take('ready', o.batch))
     // PUT copies, a few at a time, in order. Photos with links finish even after a block (they were let in), not after a pause.
-    while (!this.paused && this.putting < o.parallel) {
+    while (!this.paused && !this.offline && this.putting < o.parallel) {
       if (!this.putNext()) break
     }
     // Register a full batch, the rest at the end, and whatever is uploaded every flushMs.
@@ -298,6 +315,7 @@ export class UploadQueue {
       .resize(item.photo.file, this.o.sizes)
       .then(
         (r) => {
+          if (this.offline) return this.fail(item, 'connection')
           if (this.blocked) {
             item.state = 'waiting'
             return
@@ -332,7 +350,10 @@ export class UploadQueue {
             // Not these photos' fault: they wait with the others.
             for (const i of batch) i.state = 'ready'
             this.block(e.message)
-          } else for (const i of batch) this.fail(i, 'connection')
+          } else {
+            for (const i of batch) this.fail(i, 'connection')
+            this.lost(e)
+          }
         },
       )
       .finally(() => {
@@ -367,7 +388,10 @@ export class UploadQueue {
           if (e instanceof RequestError && e.status === 403 && !item.relinks) {
             item.relinks = 1
             this.relink(item)
-          } else this.fail(item, 'connection')
+          } else {
+            this.fail(item, 'connection')
+            this.lost(e)
+          }
         },
       )
       .finally(() => {
@@ -408,6 +432,7 @@ export class UploadQueue {
         (e: unknown) => {
           if (e instanceof BlockedError) this.block(e.message)
           for (const i of batch) this.fail(i, 'connection')
+          this.lost(e)
         },
       )
       .finally(() => {

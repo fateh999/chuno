@@ -29,7 +29,10 @@ async function call<T>(path: string, body: unknown): Promise<T> {
   throw new RequestError(res.status, res.status === 403 ? GENERIC : res.error.error || GENERIC)
 }
 
-export function uploadApi(galleryId: string, fetchFn: typeof fetch = fetch): UploadApi {
+/** A copy is a few hundred KB: a PUT this slow is a stalled connection, and is tried again. */
+const PUT_TIMEOUT_MS = 60_000
+
+export function uploadApi(galleryId: string, fetchFn: typeof fetch = fetch, putTimeoutMs = PUT_TIMEOUT_MS): UploadApi {
   const base = `/api/galleries/${encodeURIComponent(galleryId)}`
   return {
     async links(photos) {
@@ -38,8 +41,9 @@ export function uploadApi(galleryId: string, fetchFn: typeof fetch = fetch): Upl
     },
     async put(url, blob, contentType) {
       // Straight to the bucket. The link is signed with this content type.
-      // No answer at all (offline, connection dropped) is status 0.
-      const res = await fetchFn(url, { method: 'PUT', body: blob, headers: { 'Content-Type': contentType }, credentials: 'omit' }).catch(() => {
+      // No answer at all (offline, connection dropped, timed out) is status 0.
+      const signal = AbortSignal.timeout(putTimeoutMs)
+      const res = await fetchFn(url, { method: 'PUT', body: blob, headers: { 'Content-Type': contentType }, credentials: 'omit', signal }).catch(() => {
         throw new RequestError(0)
       })
       if (!res.ok) throw new RequestError(res.status)

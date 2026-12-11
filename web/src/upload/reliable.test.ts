@@ -112,6 +112,17 @@ describe('pause, resume and retry', () => {
     expect(new Set(sent.registered.map((r) => r.id)).size).toBe(12)
   })
 
+  it('fails everything left at once when the connection is down', async () => {
+    const { api, net } = flakyApi()
+    net.offline = true
+    const links = vi.spyOn(api, 'links')
+    const q = new UploadQueue(photos(30), { ...quick, api })
+    await q.run()
+    expect(q.progress().failed).toHaveLength(30)
+    // One batch tried three times, not every batch in turn.
+    expect(links).toHaveBeenCalledTimes(3)
+  })
+
   it('counts failed photos the server already has as done on retry', async () => {
     const { api, net } = flakyApi()
     net.offline = true
@@ -170,6 +181,8 @@ describe('upload API errors', () => {
   it('says whether a PUT got no answer or a refusal', async () => {
     const offline = uploadApi('g1', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))))
     await expect(offline.put('https://bucket/x', new Blob(['x']), 'image/webp')).rejects.toMatchObject({ status: 0 })
+    const stalled = uploadApi('g1', (_url, init) => new Promise((_ok, fail) => init!.signal!.addEventListener('abort', () => fail(new DOMException('timeout')))), 5)
+    await expect(stalled.put('https://bucket/x', new Blob(['x']), 'image/webp')).rejects.toMatchObject({ status: 0 })
     const refused = uploadApi('g1', vi.fn(async () => new Response('', { status: 403 })))
     await expect(refused.put('https://bucket/x', new Blob(['x']), 'image/webp')).rejects.toMatchObject({ status: 403 })
   })
