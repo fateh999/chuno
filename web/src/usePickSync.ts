@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { idbPickQueue, type PickQueue, type QueuedChange } from './pickQueue'
+import { idbPickQueue, sessionPickQueue, type PickQueue, type QueuedChange } from './pickQueue'
 import { fetchSelection, MAX_CHANGES, pickDelta, queueChange, sendPicks, type PickStatus, type SwipePhoto } from './picks'
 
 /** Failed sends try again after this long. */
@@ -19,6 +19,8 @@ export interface PickSyncEvents {
   onFull(changes: { photoId: string; before: PickStatus }[]): void
 }
 
+const previewQueue = sessionPickQueue()
+
 // One queue per IndexedDB (tests swap it for a fresh one).
 let shared: { idb: IDBFactory | undefined; queue: PickQueue } | undefined
 function defaultQueue() {
@@ -33,8 +35,17 @@ function defaultQueue() {
  * online sends at once. While open, the phone asks every few seconds what
  * other phones changed. Picks show at once; the server's count replaces the
  * local one whenever nothing is waiting.
+ *
+ * In a preview (start.preview) swipes stay in this tab and are never sent:
+ * the studio sees the family's selection, and changes nothing.
  */
-export function usePickSync(token: string, start: { picks: number; albumLimit: number }, events: PickSyncEvents, store: PickQueue = defaultQueue()) {
+export function usePickSync(
+  token: string,
+  start: { picks: number; albumLimit: number; preview?: boolean },
+  events: PickSyncEvents,
+  store: PickQueue = start.preview ? previewQueue : defaultQueue(),
+) {
+  const preview = !!start.preview
   const queue = useRef<QueuedChange[]>([])
   const seconds = useRef(0)
   const busy = useRef(false)
@@ -70,7 +81,7 @@ export function usePickSync(token: string, start: { picks: number; albumLimit: n
   }, [])
 
   const flush = useCallback(async () => {
-    if (busy.current) return
+    if (busy.current || preview) return
     busy.current = true
     try {
       while (queue.current.length || seconds.current >= 1) {
@@ -108,7 +119,7 @@ export function usePickSync(token: string, start: { picks: number; albumLimit: n
     } finally {
       busy.current = false
     }
-  }, [token, store, lost, found])
+  }, [token, store, lost, found, preview])
 
   const poll = useCallback(async () => {
     if (polling.current || document.visibilityState !== 'visible') return
@@ -144,14 +155,14 @@ export function usePickSync(token: string, start: { picks: number; albumLimit: n
       }
       // The server's count doesn't have these yet.
       if (delta) setPicks((n) => n + delta)
-      setPending(queue.current.length)
+      if (!preview) setPending(queue.current.length)
       setLoaded(true)
       void flush()
     })
     return () => {
       live = false
     }
-  }, [token, store, flush])
+  }, [token, store, flush, preview])
 
   useEffect(() => {
     if (retryTick) void flush()
@@ -196,11 +207,12 @@ export function usePickSync(token: string, start: { picks: number; albumLimit: n
       const first = queue.current.find((q) => q.photoId === photoId)?.before ?? before
       const change: QueuedChange = { photoId, status: after, at: new Date().toISOString(), before: first }
       queue.current = queueChange(queue.current, change)
-      setPending(queue.current.length)
+      // A preview's swipes never wait to be sent.
+      if (!preview) setPending(queue.current.length)
       setPicks((n) => n + pickDelta(before, after))
       void store.put(token, change).then(() => flush())
     },
-    [token, store, flush],
+    [token, store, flush, preview],
   )
 
   /** Photos as the server sent them, with this phone's unsent changes on top. */

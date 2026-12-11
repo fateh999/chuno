@@ -291,6 +291,9 @@ function ExportCard({ page }: { page: Page }) {
 }
 
 /** One link for the family, with Send on WhatsApp and Copy. Either one counts as sharing it. */
+/** "Preview as client": the server sends the new tab on to the client link with a token that works for an hour. */
+const previewURL = (id: string) => `/api/galleries/${encodeURIComponent(id)}/preview`
+
 function ClientLinkCard({ page, onShare }: { page: Page; onShare: () => Promise<string> }) {
   const { branding } = useConfig()
   const { copied, copy } = useCopy()
@@ -350,6 +353,14 @@ function ClientLinkCard({ page, onShare }: { page: Page; onShare: () => Promise<
           </b>
         </li>
       </ul>
+      {!page.photosRemovedAt && (
+        <>
+          <a className="btn btn-outlined client-link-preview" href={previewURL(page.id)} target="_blank" rel="noopener">
+            Preview as client
+          </a>
+          <span className="client-link-preview-note">See exactly what the family sees. Your swipes aren't saved.</span>
+        </>
+      )}
     </aside>
   )
 }

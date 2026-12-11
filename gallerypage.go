@@ -40,7 +40,29 @@ func (g *galleriesAPI) pageRoutes(r chi.Router) {
 		r.Post("/api/galleries/{id}/share", g.share)
 		r.Post("/api/galleries/{id}/extend", g.extend)
 		r.Post("/api/galleries/{id}/reopen", g.reopen)
+		r.Get("/api/galleries/{id}/preview", g.preview)
 	})
+}
+
+// GET /api/galleries/{id}/preview: "Preview as client". Sends the browser to
+// the client link with a preview token that works for an hour, so the studio
+// sees exactly what the family sees. Nothing it does there is saved.
+func (g *galleriesAPI) preview(w http.ResponseWriter, r *http.Request) {
+	id, ok := galleryID(w, r)
+	if !ok {
+		return
+	}
+	err := g.db.Tx(r, func(q *dbgen.Queries) error {
+		_, err := q.GetGallery(r.Context(), id)
+		return err
+	})
+	if err != nil {
+		g.writePage(w, r, galleryPage{}, err)
+		return
+	}
+	token := auth.NewPreviewTokens(g.cfg.SecretKey).Make(id.Bytes, time.Now().Add(auth.PreviewLifetime))
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, clientLinkPath+token, http.StatusSeeOther)
 }
 
 type galleryFunction struct {

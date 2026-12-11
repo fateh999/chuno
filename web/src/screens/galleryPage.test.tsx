@@ -343,3 +343,21 @@ describe('Share links on the upload page', () => {
     expect(screen.queryByRole('button', { name: 'Share links' })).toBeNull()
   })
 })
+
+describe('Preview as client', () => {
+  it('opens the client link in a new tab, through a short-lived preview token', async () => {
+    serve(submitted)
+    open(editor)
+    const link = await screen.findByRole('link', { name: 'Preview as client' })
+    expect(link).toHaveAttribute('href', '/api/galleries/g1/preview')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(screen.getByText("See exactly what the family sees. Your swipes aren't saved.")).toBeInTheDocument()
+  })
+
+  it('is gone once the photos are removed', async () => {
+    serve({ ...submitted, photosRemovedAt: '2026-12-10T03:00:00Z' })
+    open(editor)
+    await screen.findByRole('region', { name: 'Selection' })
+    expect(screen.queryByRole('link', { name: 'Preview as client' })).not.toBeInTheDocument()
+  })
+})

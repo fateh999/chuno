@@ -45,6 +45,8 @@ const (
 type clientAPI struct {
 	*galleriesAPI
 	cookies *auth.ClientCookies
+	// previews checks "Preview as client" tokens.
+	previews *auth.PreviewTokens
 	// PIN attempts per IP and per link.
 	pinIP, pinLink *auth.Limiter
 }
@@ -53,6 +55,7 @@ func newClientAPI(g *galleriesAPI) *clientAPI {
 	return &clientAPI{
 		galleriesAPI: g,
 		cookies:      auth.NewClientCookies(g.cfg.SecretKey, g.cfg.TrustedProxy),
+		previews:     auth.NewPreviewTokens(g.cfg.SecretKey),
 		pinIP:        auth.NewLimiter(auth.PINAttemptsPerIP, auth.PINWindow),
 		pinLink:      auth.NewLimiter(auth.PINAttemptsPerLink, auth.PINWindow),
 	}
@@ -62,13 +65,13 @@ func (c *clientAPI) routes(r chi.Router) {
 	r.Route(clientAPIPath+"{token}", func(r chi.Router) {
 		r.Use(noStore)
 		r.Post("/open", c.open)
-		r.Post("/pin", c.pin)
-		r.Post("/start", c.start)
+		r.With(noPreview).Post("/pin", c.pin)
+		r.With(noPreview).Post("/start", c.start)
 		r.Get("/photos", c.swipePhotos)
 		r.Get("/picks", c.syncPicks)
 		r.Get("/review", c.review)
-		r.Post("/picks", c.savePicks)
-		r.Post("/submit", c.submit)
+		r.With(noPreview).Post("/picks", c.savePicks)
+		r.With(noPreview).Post("/submit", c.submit)
 		r.Get("/downloads", c.downloads)
 		r.Get("/downloads/{photo}", c.download)
 	})
@@ -129,6 +132,10 @@ type clientView struct {
 	// visit: it gets Welcome back.
 	Returning bool `json:"returning,omitempty"`
 
+	// Preview is true for "Preview as client": the phone shows a banner and
+	// saves nothing.
+	Preview bool `json:"preview,omitempty"`
+
 	// Only when State is submitted.
 	Submission *clientSubmission `json:"submission,omitempty"`
 
@@ -167,8 +174,31 @@ func pinProtected(row dbgen.Gallery) (string, bool) {
 	return *row.Pin, true
 }
 
-// unlocked reports whether this phone may see the gallery's photos.
+// msgPreview refuses a write from "Preview as client".
+const msgPreview = "Preview: your swipes aren't saved."
+
+// previewing reports whether the request comes from "Preview as client":
+// the studio sees the family's screens, and nothing it does is saved or
+// counted. withGallery has checked the token.
+func previewing(r *http.Request) bool { return auth.IsPreview(chi.URLParam(r, "token")) }
+
+// noPreview refuses the routes that write: a preview changes nothing.
+func noPreview(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if previewing(r) {
+			writeJSON(w, http.StatusForbidden, apiError{Error: msgPreview})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// unlocked reports whether this phone may see the gallery's photos. A
+// preview skips the PIN: the studio knows it.
 func (c *clientAPI) unlocked(r *http.Request, row dbgen.Gallery, now time.Time) bool {
+	if previewing(r) {
+		return true
+	}
 	pin, ok := pinProtected(row)
 	return !ok || c.cookies.Read(r, row.ID.Bytes, pin, now)
 }
@@ -235,7 +265,8 @@ func (c *clientAPI) view(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, u
 		v.Functions = append(v.Functions, clientFunction{ID: id, Name: f.Name, Photos: f.Photos, Seen: sel.Seen[id]})
 		v.Photos += f.Photos
 	}
-	if device.Valid {
+	v.Preview = previewing(r)
+	if device.Valid && !v.Preview {
 		if v.Returning, err = q.OpenClientDevice(r.Context(), dbgen.OpenClientDeviceParams{GalleryID: row.ID, DeviceID: device}); err != nil {
 			return v, err
 		}
@@ -305,6 +336,20 @@ func deviceOf(w http.ResponseWriter, req clientRequest) (pgtype.UUID, bool) {
 	return id, true
 }
 
+// galleryOf is the gallery a client link token opens: a family's link, or a
+// preview token that hasn't expired. A bad or expired preview is a link that
+// doesn't exist.
+func (c *clientAPI) galleryOf(r *http.Request, q *dbgen.Queries, token string, now time.Time) (dbgen.Gallery, error) {
+	if !auth.IsPreview(token) {
+		return q.GalleryByLinkToken(r.Context(), token)
+	}
+	id, ok := c.previews.Parse(token, now)
+	if !ok {
+		return dbgen.Gallery{}, pgx.ErrNoRows
+	}
+	return q.GetGallery(r.Context(), pgtype.UUID{Bytes: id, Valid: true})
+}
+
 // withGallery runs fn on the link's gallery in one transaction and answers
 // with its view, or the error's status.
 //
@@ -314,7 +359,7 @@ func (c *clientAPI) withGallery(w http.ResponseWriter, r *http.Request, fn func(
 	now := time.Now()
 	var v any
 	err := c.db.Tx(r, func(q *dbgen.Queries) error {
-		row, err := q.GalleryByLinkToken(r.Context(), token)
+		row, err := c.galleryOf(r, q, token, now)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errNoGallery
 		}
