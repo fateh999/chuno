@@ -4,6 +4,7 @@ import { SiteNotice } from './components/ui'
 import { nav, postJSON, redirectFor, SessionContext, SIGNED_OUT, type Session } from './session'
 import { ClientLink } from './screens/ClientLink'
 import { ClientPrivacy } from './screens/ClientPrivacy'
+import { CopyPicks } from './screens/CopyPicks'
 import { Dashboard } from './screens/Dashboard'
 import type { SettingsTab } from './components/navigation'
 import { GalleryPage } from './screens/GalleryPage'
@@ -53,6 +54,8 @@ function Page({ path, session }: { path: string; session: Session }) {
   if (upload) return <GalleryUpload id={upload[1]} onLogout={logout} />
   const settings = /^\/galleries\/([^/]+)\/settings$/.exec(path)
   if (settings) return <GallerySettings id={settings[1]} onLogout={logout} />
+  const copy = /^\/galleries\/([^/]+)\/copy$/.exec(path)
+  if (copy) return <CopyPicks id={copy[1]} onLogout={logout} />
   const gallery = /^\/galleries\/([^/]+)$/.exec(path)
   if (gallery) return <GalleryPage id={gallery[1]} onLogout={logout} />
   // Real screens for the other paths arrive with later issues.

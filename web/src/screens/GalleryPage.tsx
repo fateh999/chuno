@@ -4,6 +4,7 @@ import { AppShell } from '../components/navigation'
 import { COOKIE_PATH } from '../components/cookie'
 import { Button, Card, Chip } from '../components/ui'
 import { minutesLabel } from '../client'
+import { canCopyToFolder } from '../copyPicks'
 import { aiInstructions, exportURL, guessOS, type ComputerOS } from '../export'
 import { useConfig } from '../config'
 import {
@@ -19,6 +20,7 @@ import {
 } from '../galleries'
 import { getJSON, requestJSON, useCan } from '../session'
 import { shortLink, whatsAppURL } from '../team'
+import { UNSUPPORTED_NOTE } from './CopyPicks'
 import { GalleryHead } from './NewGallery'
 import { useCopy } from './teamHooks'
 
@@ -220,17 +222,23 @@ function SubmittedCard({ page, canManage, onReopen }: { page: Page; canManage: b
   )
 }
 
-/** Export for album design: the CSV of picks and the AI instructions to copy the originals with it. */
+/**
+ * Export for album design: copy the picked originals to a folder (Chrome and
+ * Edge on a computer), or the CSV of picks and the AI instructions to copy
+ * them with it.
+ */
 function ExportCard({ page }: { page: Page }) {
   const [os, setOS] = useState<ComputerOS>(guessOS)
   const { copied, copy } = useCopy()
   const none = page.picks === 0
+  const toFolder = canCopyToFolder()
   return (
     <section className="card export-card" aria-labelledby="export-title">
       <h2 id="export-title">Export for album design</h2>
       <span className="muted">
-        Download the picks as a CSV, then copy the picked originals from your event folder into a new folder. Paste the AI instructions into Claude or
-        ChatGPT with the CSV and it writes the copy commands for you. Your originals are never changed.
+        {toFolder
+          ? 'Copy the picked originals from your event folder into a new folder, right here in the browser. Nothing is uploaded and your originals are never changed.'
+          : 'Download the picks as a CSV, then copy the picked originals from your event folder into a new folder. Paste the AI instructions into Claude or ChatGPT with the CSV and it writes the copy commands for you. Your originals are never changed.'}
       </span>
       {page.state !== 'submitted' && (
         <p className="export-note">
@@ -240,6 +248,16 @@ function ExportCard({ page }: { page: Page }) {
         </p>
       )}
       <div className="export-actions">
+        {toFolder &&
+          (none ? (
+            <Button className="export-copy" icon="folder" disabled>
+              Copy picks to a folder
+            </Button>
+          ) : (
+            <Button className="export-copy" icon="folder" href={`/galleries/${page.id}/copy`}>
+              Copy picks to a folder
+            </Button>
+          ))}
         {none ? (
           <Button variant="outlined" disabled>
             Download CSV
@@ -263,6 +281,11 @@ function ExportCard({ page }: { page: Page }) {
           </button>
         </div>
       </div>
+      <span className="export-foot">
+        {toFolder
+          ? 'Copying to a folder works in Chrome and Edge on a computer. In other browsers the button is hidden: use the CSV and AI instructions.'
+          : UNSUPPORTED_NOTE}
+      </span>
     </section>
   )
 }
