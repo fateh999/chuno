@@ -1131,6 +1131,10 @@ a.auth-link { text-decoration: none; }
   color: var(--md-on-secondary-container);
   display: flex; align-items: center; justify-content: center;
 }
+/* Photos removed by the automatic cleanup (#29). */
+.photos-removed { display: flex; align-items: center; gap: 14px; padding: 20px; border-radius: 20px; background: var(--md-surface-high); }
+.photos-removed > div { display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.fn-chips-static { list-style: none; margin: 0; padding: 0; }
 .fn-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .fn-chip {
   border: none;
@@ -1610,6 +1614,7 @@ a.auth-link { text-decoration: none; }
 .sent-done .sent-badge { align-self: center; }
 .sent-done .sent-body > h1 { font-size: 40px; }
 .sent-done .client-ask, .sent-done .client-made { align-self: center; }
+.client-removed { margin: 0; align-self: center; text-align: center; font-size: 14px; color: var(--md-on-surface-variant); }
 .sent-other { gap: 12px; }
 .sent-other .sent-body { justify-content: center; }
 .sent-other .sent-body > h1 { font-size: 34px; }
@@ -1639,6 +1644,9 @@ a.auth-link { text-decoration: none; }
 .selection-latest > li { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--md-surface-high); }
 .selection-latest img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .selection-latest svg { position: absolute; top: 5px; right: 5px; }
+/* The latest picks' names once their photos were removed. */
+.selection-names { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.selection-names > li { padding: 6px 12px; border-radius: 10px; background: var(--md-surface-high); font-size: 13px; font-weight: 600; }
 .selection-reopen { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border-radius: 16px; background: var(--md-surface-low); }
 .selection-reopen > span { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--md-on-surface-variant); }
 .selection-reopen b { font-size: 15px; color: var(--md-on-surface); }

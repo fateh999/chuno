@@ -20,6 +20,15 @@ function SentBadge({ size, filled }: { size: number; filled: boolean }) {
   )
 }
 
+/** In place of the selection's link once the photos were removed (#29): the picks are kept, the photos are not. */
+function PhotosRemovedNote({ at, studio }: { at: string; studio: string }) {
+  return (
+    <p className="client-removed">
+      Photos removed on {shortDate(at)}. Your picks are saved with {studio}.
+    </p>
+  )
+}
+
 /** Selection sent: this phone sent the family's picks. */
 export function ClientDone({ token, view }: { token: string; view: ClientView }) {
   const { branding } = useConfig()
@@ -32,7 +41,8 @@ export function ClientDone({ token, view }: { token: string; view: ClientView })
         <SentBadge size={120} filled />
         <h1>Selection sent</h1>
         <p>
-          {studio} has your picks and will start designing the album. Need changes later? Ask them to reopen it.
+          {studio} has your picks and will start designing the album.
+          {!view.photosRemovedAt && ' Need changes later? Ask them to reopen it.'}
         </p>
         <dl className="sent-stats">
           <div className="sent-stat-primary">
@@ -53,9 +63,13 @@ export function ClientDone({ token, view }: { token: string; view: ClientView })
             Tell {studio} on WhatsApp
           </a>
         )}
-        <a className="client-ask" href={reviewPath(token)}>
-          View my selection
-        </a>
+        {view.photosRemovedAt ? (
+          <PhotosRemovedNote at={view.photosRemovedAt} studio={studio} />
+        ) : (
+          <a className="client-ask" href={reviewPath(token)}>
+            View my selection
+          </a>
+        )}
         {branding.showMadeWith && <span className="client-made">Made with Chuno</span>}
       </div>
     </main>
@@ -77,16 +91,20 @@ export function ClientSentOther({ token, view }: { token: string; view: ClientVi
           {photosLabel(view.picks ?? 0)} {view.picks === 1 ? 'was' : 'were'} sent to {studio} from another phone on{' '}
           {shortDate(view.submission!.at)}. Your picks on this phone were included.
         </p>
-        <p>Want to change something? Ask the studio to reopen the selection.</p>
+        {!view.photosRemovedAt && <p>Want to change something? Ask the studio to reopen the selection.</p>}
       </div>
       {chat && (
         <a className="btn btn-filled client-message" href={chat} target="_blank" rel="noreferrer">
           Message {studio}
         </a>
       )}
-      <a className="client-ask" href={reviewPath(token)}>
-        View the selection
-      </a>
+      {view.photosRemovedAt ? (
+        <PhotosRemovedNote at={view.photosRemovedAt} studio={studio} />
+      ) : (
+        <a className="client-ask" href={reviewPath(token)}>
+          View the selection
+        </a>
+      )}
     </main>
   )
 }
