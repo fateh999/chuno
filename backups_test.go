@@ -57,6 +57,8 @@ func TestBackupsOwnerOnly(t *testing.T) {
 		{http.MethodPut, "/api/backups"},
 		{http.MethodPost, "/api/backups/run"},
 		{http.MethodGet, "/api/backups/latest"},
+		{http.MethodGet, "/api/backups/files"},
+		{http.MethodPost, "/api/backups/restore"},
 	} {
 		for who, ck := range map[string]*http.Cookie{"editor": editor, "uploader": uploader} {
 			if rec := a.send(c.method, c.path, `{"on":false}`, ck); rec.Code != http.StatusForbidden {
@@ -81,6 +83,8 @@ func TestBackupsDisabledByEnv(t *testing.T) {
 		{http.MethodPut, "/api/backups"},
 		{http.MethodPost, "/api/backups/run"},
 		{http.MethodGet, "/api/backups/latest"},
+		{http.MethodGet, "/api/backups/files"},
+		{http.MethodPost, "/api/backups/restore"},
 	} {
 		if rec := a.send(c.method, c.path, `{"on":true}`, owner); rec.Code != http.StatusNotFound {
 			t.Errorf("%s %s = %d, want 404", c.method, c.path, rec.Code)

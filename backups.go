@@ -77,6 +77,8 @@ func (b *backupsAPI) routes(r chi.Router) {
 		r.Put("/api/backups", b.save)
 		r.Post("/api/backups/run", b.run)
 		r.Get("/api/backups/latest", b.latest)
+		r.Get("/api/backups/files", b.files)
+		r.Post("/api/backups/restore", b.restore)
 	})
 }
 
@@ -156,23 +158,8 @@ type backupDownload struct {
 // GET /api/backups/latest: a link to the newest backup in the current
 // bucket. The file comes straight from the bucket, never through us.
 func (b *backupsAPI) latest(w http.ResponseWriter, r *http.Request) {
-	var cur *dbgen.StorageConfig
-	err := b.storageTx(r, func(q *dbgen.Queries) error {
-		var err error
-		cur, err = b.current(r, q)
-		return err
-	})
-	if err != nil {
-		b.serverError(w, r, err)
-		return
-	}
-	if cur == nil {
-		writeJSON(w, http.StatusConflict, apiError{Error: msgNoStorage})
-		return
-	}
-	bucket, err := b.bucketFor(cur)
-	if err != nil {
-		writeJSON(w, http.StatusConflict, apiError{Error: msgBackupKeys})
+	bucket := b.currentBucket(w, r)
+	if bucket == nil {
 		return
 	}
 	objects, err := bucket.List(r.Context(), b.client, backup.Folder)
@@ -205,12 +192,43 @@ func (b *backupsAPI) latest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-// nightlyJob backs up unless the card's switch is off.
+// currentBucket is the bucket backups go to. When there is none it answers
+// the request and returns nil.
+func (b *backupsAPI) currentBucket(w http.ResponseWriter, r *http.Request) *storage.Bucket {
+	var cur *dbgen.StorageConfig
+	err := b.storageTx(r, func(q *dbgen.Queries) error {
+		var err error
+		cur, err = b.current(r, q)
+		return err
+	})
+	if err != nil {
+		b.serverError(w, r, err)
+		return nil
+	}
+	if cur == nil {
+		writeJSON(w, http.StatusConflict, apiError{Error: msgNoStorage})
+		return nil
+	}
+	bucket, err := b.bucketFor(cur)
+	if err != nil {
+		writeJSON(w, http.StatusConflict, apiError{Error: msgBackupKeys})
+		return nil
+	}
+	return bucket
+}
+
+// nightlyJob backs up unless the card's switch is off. A studio with no
+// owner yet is skipped: a fresh install pointed at an old bucket must not
+// push empty backups over the real ones before it is restored.
 func (b *backupsAPI) nightlyJob(ctx context.Context, j jobs.Job) error {
 	var on bool
 	err := b.db.InSchema(ctx, j.Schema, func(q *dbgen.Queries) error {
 		s, err := q.GetStudioSettings(ctx)
-		on = s.BackupsOn
+		if err != nil {
+			return err
+		}
+		users, err := q.CountUsers(ctx)
+		on = s.BackupsOn && users > 0
 		return err
 	})
 	if err != nil || !on {

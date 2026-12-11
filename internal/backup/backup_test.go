@@ -26,6 +26,12 @@ import (
 func TestKeys(t *testing.T) {
 	at := time.Date(2026, 12, 11, 2, 0, 0, 123e6, time.FixedZone("IST", 5*3600+1800))
 	k := Key(at)
+	if got, ok := TimeOf(k); !ok || !got.Equal(at) {
+		t.Errorf("TimeOf(%q) = %v, %v", k, got, ok)
+	}
+	if _, ok := TimeOf("backups/notes.txt"); ok {
+		t.Error("TimeOf of another file")
+	}
 	if k != "backups/chuno-backup-20261210T203000.123Z.json.gz" || !IsKey(k) || FileName(k) != "chuno-backup-20261210T203000.123Z.json.gz" {
 		t.Errorf("Key = %q", k)
 	}
