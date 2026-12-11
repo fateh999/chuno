@@ -56,6 +56,7 @@ function gallery(id: string, name: string, state: GalleryState, extra: Partial<G
     firstSharedAt: state === 'draft' ? null : '2026-11-30T10:00:00Z',
     expiresAt: state === 'draft' ? null : inDays(6),
     pin: false,
+    allowMaybe: true,
     watermark: true,
     fullQuality: false,
     downloads: 'off',

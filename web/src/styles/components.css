@@ -1027,3 +1027,25 @@ a.auth-link { text-decoration: none; }
 .client-link-copy { flex: 1 1 0; border-radius: 8px 999px 999px 8px; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .client-link-rows > li:first-child { border-radius: 20px 20px 6px 6px; }
 .client-link-rows > li:last-child { border-radius: 6px 6px 20px 20px; }
+
+/* Gallery settings */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.settings-cards { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+/* A field with a button beside it, lined up with the input. */
+.field-action { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.field-action > .field { flex: 1 1 200px; min-width: 0; }
+.field-action > .btn { height: 56px; }
+.field-action-pin > .field { flex: 0 1 160px; }
+.field-action:has(.field-hint) > .btn { margin-bottom: 25px; }
+.card-link { align-self: flex-start; font-size: 14px; font-weight: 650; }
+.form-notice-info { background: var(--md-secondary-container); color: var(--md-on-secondary-container); margin: 0; }
+.settings-cards .segment { height: 44px; }
+.danger-action { display: flex; flex-direction: column; gap: 6px; }
+.danger-action > b { font-size: 15px; }
+.danger-action .btn-compact { height: 44px; }
+.danger-confirm { display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 600; }
+.btn-outlined.btn-compact { padding: 0 24px; }
+/* The PIN is read-only but shown like any field, as designed. */
+.field-action-pin .field > input[readonly] { background: transparent; color: var(--md-on-surface); border-color: var(--md-outline); }
+.settings-cards .switch-text > .muted,
+.danger-action > .muted { line-height: normal; }

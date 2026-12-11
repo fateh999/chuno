@@ -41,6 +41,8 @@ const draft: GalleryPage = {
   firstSharedAt: null,
   expiresAt: null,
   pin: false,
+  pinCode: '',
+  allowMaybe: true,
   watermark: true,
   fullQuality: false,
   downloads: 'off',
@@ -114,6 +116,7 @@ describe('Gallery page', () => {
     await waitFor(() => expect(within(screen.getByRole('list', { name: 'Photos' })).getAllByRole('img')).toHaveLength(1))
     expect(screen.getByAltText('W_1.JPG')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Choose folder' })).toHaveAttribute('href', '/galleries/g1/upload')
+    expect(screen.getByRole('link', { name: 'Gallery settings' })).toHaveAttribute('href', '/galleries/g1/settings')
   })
 
   it('shares the link on Copy, which starts the expiry clock', async () => {
@@ -162,6 +165,7 @@ describe('Gallery page', () => {
     await screen.findByRole('heading', { name: 'Riya & Kabir' })
     expect(screen.queryByRole('heading', { name: 'Client link' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Extend 7 days' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Gallery settings' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Choose folder' })).toBeInTheDocument()
   })
 

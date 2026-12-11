@@ -196,10 +196,17 @@ export function GalleryPage({ id, onLogout }: { id: string; onLogout: () => void
     <AppShell active="galleries" onLogout={onLogout}>
       <div className="page-head-row">
         <GalleryHead title={page?.name ?? (error ? 'Gallery not found' : '')} sub={page ? headSub(page) : undefined} />
-        {page && canManage && page.status !== 'closed' && (
-          <Button variant="tonal" className="btn-medium" onClick={() => void change('extend').then(setNotice)}>
-            Extend 7 days
-          </Button>
+        {page && canManage && (
+          <div className="page-head-actions">
+            {page.status !== 'closed' && (
+              <Button variant="tonal" className="btn-medium" onClick={() => void change('extend').then(setNotice)}>
+                Extend 7 days
+              </Button>
+            )}
+            <Button variant="outlined" className="btn-medium" icon="settings" href={`/galleries/${page.id}/settings`}>
+              Gallery settings
+            </Button>
+          </div>
         )}
       </div>
       {notice && (

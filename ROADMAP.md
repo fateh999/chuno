@@ -32,7 +32,7 @@ Self-hosted photo selection for wedding photographers. Go + Postgres + S3-compat
 - [x] **#11 Upload photos from a folder.** Folder scan, browser resize, direct upload, progress. _(after #10)_
 - [x] **#12 Reliable uploads: pause, resume and retry.** Pause, resume after tab close, retry, add more photos. _(after #11)_
 - [x] **#13 Gallery page and the client link.** Gallery page, share link, expiry from first share, seed data. _(after #11)_
-- [ ] **#14 Gallery settings and background jobs.** Job queue, gallery settings, close and delete. _(after #13)_
+- [x] **#14 Gallery settings and background jobs.** Job queue, gallery settings, close and delete. _(after #13)_
 
 ## M4 · Branding and watermark
 

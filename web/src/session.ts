@@ -83,12 +83,16 @@ export async function postJSON(path: string, body: unknown = {}): Promise<ApiErr
 export type ApiResult<T> = { data: T; error?: undefined; status: number } | { data?: undefined; error: ApiError; status: number }
 
 /** POSTs JSON (or GETs, without a body) and reads the JSON answer. */
-export async function requestJSON<T = unknown>(path: string, body?: unknown, method: 'GET' | 'POST' = 'POST'): Promise<ApiResult<T>> {
+export async function requestJSON<T = unknown>(
+  path: string,
+  body?: unknown,
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'POST',
+): Promise<ApiResult<T>> {
   try {
     const res = await fetch(path, {
       method,
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}),
+      ...(method === 'POST' || method === 'PUT' ? { body: JSON.stringify(body ?? {}) } : {}),
     })
     if (!res.ok) return { error: await errorOf(res), status: res.status }
     return { data: (await res.json().catch(() => ({}))) as T, status: res.status }
