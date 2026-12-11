@@ -157,7 +157,7 @@ describe('upload queue', () => {
       if (f.name === 'DSC_0004.JPG') throw new ResizeError('unsupported')
       return resized(sizes)
     }
-    const q = new UploadQueue(photos(6), { sizes: [400, 1600, 3000], resize, api, batch: 25, flushMs: 5 })
+    const q = new UploadQueue(photos(6), { sizes: [400, 1600, 3000], resize, api, batch: 25, flushMs: 5, retryMs: [1] })
     await q.run()
     const p = q.progress()
     expect(p.done).toBe(3)

@@ -899,6 +899,7 @@ a.auth-link { text-decoration: none; }
   justify-content: center;
   font-weight: 850;
 }
+.btn-retry { height: 44px; }
 .failed-list { display: flex; flex-direction: column; font-size: 13px; line-height: 1.7; color: var(--md-on-surface-variant); font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
 .split-side .card-tight { gap: 12px; }
 .storage-added { font-size: 14px; }
