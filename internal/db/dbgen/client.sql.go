@@ -105,6 +105,105 @@ func (q *Queries) DatabaseNow(ctx context.Context) (pgtype.Timestamptz, error) {
 	return now, err
 }
 
+const downloadPhoto = `-- name: DownloadPhoto :one
+SELECT p.id, p.filename, p.format, p.key_1600, p.bytes_1600, p.key_3000, p.bytes_3000,
+    coalesce(k.status, 'unseen')::text AS status
+FROM photos p
+LEFT JOIN picks k ON k.photo_id = p.id
+WHERE p.id = $1 AND p.gallery_id = $2
+`
+
+type DownloadPhotoParams struct {
+	PhotoID   pgtype.UUID
+	GalleryID pgtype.UUID
+}
+
+type DownloadPhotoRow struct {
+	ID        pgtype.UUID
+	Filename  string
+	Format    string
+	Key1600   string
+	Bytes1600 int64
+	Key3000   *string
+	Bytes3000 *int64
+	Status    string
+}
+
+// One photo to download, with whether it's picked.
+func (q *Queries) DownloadPhoto(ctx context.Context, arg DownloadPhotoParams) (DownloadPhotoRow, error) {
+	row := q.db.QueryRow(ctx, downloadPhoto, arg.PhotoID, arg.GalleryID)
+	var i DownloadPhotoRow
+	err := row.Scan(
+		&i.ID,
+		&i.Filename,
+		&i.Format,
+		&i.Key1600,
+		&i.Bytes1600,
+		&i.Key3000,
+		&i.Bytes3000,
+		&i.Status,
+	)
+	return i, err
+}
+
+const downloadPhotos = `-- name: DownloadPhotos :many
+SELECT p.id, f.name AS function, f.position, p.filename, p.format,
+    p.key_1600, p.bytes_1600, p.key_3000, p.bytes_3000
+FROM photos p
+JOIN gallery_functions f ON f.id = p.function_id
+LEFT JOIN picks k ON k.photo_id = p.id
+WHERE p.gallery_id = $1 AND (NOT $2::boolean OR k.status = 'picked')
+`
+
+type DownloadPhotosParams struct {
+	GalleryID pgtype.UUID
+	PicksOnly bool
+}
+
+type DownloadPhotosRow struct {
+	ID        pgtype.UUID
+	Function  string
+	Position  int32
+	Filename  string
+	Format    string
+	Key1600   string
+	Bytes1600 int64
+	Key3000   *string
+	Bytes3000 *int64
+}
+
+// What the family may download: every photo, or only the picked ones. The
+// caller sorts them by function, then filename in natural order.
+func (q *Queries) DownloadPhotos(ctx context.Context, arg DownloadPhotosParams) ([]DownloadPhotosRow, error) {
+	rows, err := q.db.Query(ctx, downloadPhotos, arg.GalleryID, arg.PicksOnly)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DownloadPhotosRow
+	for rows.Next() {
+		var i DownloadPhotosRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Function,
+			&i.Position,
+			&i.Filename,
+			&i.Format,
+			&i.Key1600,
+			&i.Bytes1600,
+			&i.Key3000,
+			&i.Bytes3000,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportPicks = `-- name: ExportPicks :many
 SELECT f.name AS function, f.position, p.filename, k.status, k.set_at
 FROM picks k

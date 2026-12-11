@@ -2,6 +2,7 @@ import { formatCount, minutesLabel, photosLabel, reviewPath, sentMessage, shortD
 import { useConfig } from '../config'
 import { COOKIE_PATH } from '../components/cookie'
 import { ClientHeader } from './ClientLink'
+import { DownloadAll } from './DownloadAll'
 
 /** The cookie badge with a check: filled on Selection sent, quiet on the other phones. */
 function SentBadge({ size, filled }: { size: number; filled: boolean }) {
@@ -63,6 +64,7 @@ export function ClientDone({ token, view }: { token: string; view: ClientView })
             Tell {studio} on WhatsApp
           </a>
         )}
+        {view.downloads && <DownloadAll token={token} view={view} />}
         {view.photosRemovedAt ? (
           <PhotosRemovedNote at={view.photosRemovedAt} studio={studio} />
         ) : (
@@ -98,6 +100,7 @@ export function ClientSentOther({ token, view }: { token: string; view: ClientVi
           Message {studio}
         </a>
       )}
+      {view.downloads && <DownloadAll token={token} view={view} />}
       {view.photosRemovedAt ? (
         <PhotosRemovedNote at={view.photosRemovedAt} studio={studio} />
       ) : (

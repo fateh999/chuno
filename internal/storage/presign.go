@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -55,9 +56,33 @@ func (b *Bucket) PresignGetFile(ctx context.Context, key, contentType string, no
 func (b *Bucket) PresignDownload(ctx context.Context, key, filename, contentType string, now time.Time, valid time.Duration) (string, error) {
 	override := url.Values{
 		"response-content-type":        {contentType},
-		"response-content-disposition": {`attachment; filename="` + strings.ReplaceAll(filename, `"`, "") + `"`},
+		"response-content-disposition": {attachment(filename)},
 	}
 	return b.presign(ctx, http.MethodGet, key, "", now, valid, override)
+}
+
+// attachment is a Content-Disposition that saves the file as filename. A
+// name beyond ASCII, like a Hindi one, also goes in filename* (RFC 6266),
+// with an ASCII stand-in for old browsers.
+func attachment(filename string) string {
+	plain := strings.Map(func(c rune) rune {
+		if c < ' ' || c > '~' || c == '"' || c == '\\' {
+			return '_'
+		}
+		return c
+	}, filename)
+	if plain == filename {
+		return `attachment; filename="` + plain + `"`
+	}
+	var enc strings.Builder
+	for _, c := range []byte(filename) {
+		if 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || strings.IndexByte("!#$&+-.^_`|~", c) >= 0 {
+			enc.WriteByte(c)
+		} else {
+			fmt.Fprintf(&enc, "%%%02X", c)
+		}
+	}
+	return `attachment; filename="` + plain + `"; filename*=UTF-8''` + enc.String()
 }
 
 // PresignPut returns a link the browser uploads key to. The browser must send

@@ -149,3 +149,21 @@ FROM picks k
 JOIN photos p ON p.id = k.photo_id
 JOIN gallery_functions f ON f.id = p.function_id
 WHERE k.gallery_id = @gallery_id AND k.status IN ('picked', 'maybe');
+
+-- name: DownloadPhotos :many
+-- What the family may download: every photo, or only the picked ones. The
+-- caller sorts them by function, then filename in natural order.
+SELECT p.id, f.name AS function, f.position, p.filename, p.format,
+    p.key_1600, p.bytes_1600, p.key_3000, p.bytes_3000
+FROM photos p
+JOIN gallery_functions f ON f.id = p.function_id
+LEFT JOIN picks k ON k.photo_id = p.id
+WHERE p.gallery_id = @gallery_id AND (NOT @picks_only::boolean OR k.status = 'picked');
+
+-- name: DownloadPhoto :one
+-- One photo to download, with whether it's picked.
+SELECT p.id, p.filename, p.format, p.key_1600, p.bytes_1600, p.key_3000, p.bytes_3000,
+    coalesce(k.status, 'unseen')::text AS status
+FROM photos p
+LEFT JOIN picks k ON k.photo_id = p.id
+WHERE p.id = @photo_id AND p.gallery_id = @gallery_id;

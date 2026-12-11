@@ -22,7 +22,7 @@ Either way, Chuno tests the bucket before using it: it writes, reads and deletes
 
 ## Bucket CORS
 
-Browsers upload straight to the bucket (the logo and photos), so the bucket must allow requests from your Chuno address. Set this CORS rule on the bucket, with your `BASE_URL` as the origin:
+Browsers upload straight to the bucket (the logo and photos), and families' phones read photos from it to build a zip when you allow downloads, so the bucket must allow requests from your Chuno address. Set this CORS rule on the bucket, with your `BASE_URL` as the origin:
 
 ```json
 [

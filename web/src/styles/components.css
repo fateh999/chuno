@@ -1614,6 +1614,14 @@ a.auth-link { text-decoration: none; }
 .sent-done .sent-badge { align-self: center; }
 .sent-done .sent-body > h1 { font-size: 40px; }
 .sent-done .client-ask, .sent-done .client-made { align-self: center; }
+.download-all { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.download-all > .btn { height: 56px; width: 100%; gap: 8px; }
+.download-progress { position: relative; overflow: hidden; }
+.download-progress > span:last-child { position: relative; }
+.download-bar { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--md-primary) 22%, transparent); transition: width 0.3s; }
+.download-note { margin: 0; text-align: center; font-size: 13px; color: var(--md-on-surface-variant); }
+.download-error { color: var(--md-error); }
+.download-cancel { border: none; background: none; padding: 0; font: inherit; font-weight: 650; color: var(--md-primary); text-decoration: underline; cursor: pointer; }
 .client-removed { margin: 0; align-self: center; text-align: center; font-size: 14px; color: var(--md-on-surface-variant); }
 .sent-other { gap: 12px; }
 .sent-other .sent-body { justify-content: center; }

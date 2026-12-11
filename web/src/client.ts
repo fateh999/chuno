@@ -28,6 +28,8 @@ export interface ClientView {
   picks?: number
   /** When the studio's automatic cleanup removed the photos; missing while they are there. */
   photosRemovedAt?: string
+  /** What the family may download, when the gallery allows it and the photos are there. */
+  downloads?: 'picks' | 'all'
   // Only when state is 'open':
   watermark?: boolean
   /** The family can park photos as Maybe. */

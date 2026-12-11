@@ -30,6 +30,7 @@ Self-hosted, open source (AGPL), one Docker image. One install = one studio.
 - An on-screen watermark over every photo. The files stay clean.
 - See how many photos each family has picked, and a **New** badge when they submit.
 - Reopen a selection if the family wants changes.
+- Let the family download clean photos, their picks or all of them, if you allow it. Their phone zips them itself.
 - Export the picks as a CSV, with instructions to paste into an AI assistant so it writes the commands that copy the picked originals into a new folder.
 - Invite your team as editors or uploaders.
 - Nightly backups to your bucket, with restore in the app.
@@ -51,7 +52,6 @@ These are planned for v1 and not built yet:
 - Copy the picked originals into a new folder in one click (Chrome and Edge on a computer). Your original folder is never changed.
 - Preview a gallery as the client sees it.
 - Selection progress for each family: picked, maybe, how much they've seen, last activity.
-- Downloads for the family, only if you allow them.
 
 ## How it works
 
