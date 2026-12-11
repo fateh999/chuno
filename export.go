@@ -20,13 +20,12 @@ const utf8BOM = "\xef\xbb\xbf"
 // name these columns: keep them in step.
 var exportHeader = []string{"function", "filename", "status", "picked_at"}
 
-// GET /api/galleries/{id}/export.csv: the family's picks and Maybe photos,
-// for copying the originals. Before the family sends, it has the picks so
-// far. UTF-8 with a byte order mark, so Excel reads Hindi filenames too.
-func (g *galleriesAPI) export(w http.ResponseWriter, r *http.Request) {
+// exportPicks loads a gallery and its picked and Maybe photos, in gallery
+// order then natural filename order. On an error it has written the response.
+func (g *galleriesAPI) exportPicks(w http.ResponseWriter, r *http.Request) (dbgen.Gallery, []dbgen.ExportPicksRow, bool) {
 	id, ok := galleryID(w, r)
 	if !ok {
-		return
+		return dbgen.Gallery{}, nil, false
 	}
 	var row dbgen.Gallery
 	var picks []dbgen.ExportPicksRow
@@ -40,11 +39,51 @@ func (g *galleriesAPI) export(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		g.writePage(w, r, galleryPage{}, err)
-		return
+		return row, nil, false
 	}
 	slices.SortFunc(picks, func(a, b dbgen.ExportPicksRow) int {
 		return cmp.Or(cmp.Compare(a.Position, b.Position), strings.Compare(a.Function, b.Function), naturalCompare(a.Filename, b.Filename))
 	})
+	return row, picks, true
+}
+
+// exportPick is one row of the CSV, for the browser's "Copy picks to a
+// folder" (web/src/copyPicks.ts). The original's size tells same-named files
+// in one function apart; it is 0 for photos uploaded before it was kept.
+type exportPick struct {
+	Function      string `json:"function"`
+	Filename      string `json:"filename"`
+	Status        string `json:"status"`
+	OriginalBytes int64  `json:"originalBytes"`
+}
+
+// GET /api/galleries/{id}/export.json: the CSV's rows, with each original's
+// size. The browser copies the originals itself: no photo comes here.
+func (g *galleriesAPI) exportJSON(w http.ResponseWriter, r *http.Request) {
+	_, picks, ok := g.exportPicks(w, r)
+	if !ok {
+		return
+	}
+	out := make([]exportPick, 0, len(picks))
+	for _, p := range picks {
+		e := exportPick{Function: p.Function, Filename: p.Filename, Status: p.Status}
+		if p.OriginalBytes != nil {
+			e.OriginalBytes = *p.OriginalBytes
+		}
+		out = append(out, e)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]any{"picks": out})
+}
+
+// GET /api/galleries/{id}/export.csv: the family's picks and Maybe photos,
+// for copying the originals. Before the family sends, it has the picks so
+// far. UTF-8 with a byte order mark, so Excel reads Hindi filenames too.
+func (g *galleriesAPI) export(w http.ResponseWriter, r *http.Request) {
+	row, picks, ok := g.exportPicks(w, r)
+	if !ok {
+		return
+	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": exportName(row.Name)}))
 	w.Header().Set("Cache-Control", "no-store")

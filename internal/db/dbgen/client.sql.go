@@ -205,7 +205,7 @@ func (q *Queries) DownloadPhotos(ctx context.Context, arg DownloadPhotosParams) 
 }
 
 const exportPicks = `-- name: ExportPicks :many
-SELECT f.name AS function, f.position, p.filename, k.status, k.set_at
+SELECT f.name AS function, f.position, p.filename, p.original_bytes, k.status, k.set_at
 FROM picks k
 JOIN photos p ON p.id = k.photo_id
 JOIN gallery_functions f ON f.id = p.function_id
@@ -213,16 +213,17 @@ WHERE k.gallery_id = $1 AND k.status IN ('picked', 'maybe')
 `
 
 type ExportPicksRow struct {
-	Function string
-	Position int32
-	Filename string
-	Status   string
-	SetAt    pgtype.Timestamptz
+	Function      string
+	Position      int32
+	Filename      string
+	OriginalBytes *int64
+	Status        string
+	SetAt         pgtype.Timestamptz
 }
 
 // The selection for the album: picked and Maybe photos, with their
-// function. The caller sorts them by function, then filename in natural
-// order.
+// function and original size (to tell same-named files apart when copying
+// them). The caller sorts them by function, then filename in natural order.
 func (q *Queries) ExportPicks(ctx context.Context, galleryID pgtype.UUID) ([]ExportPicksRow, error) {
 	rows, err := q.db.Query(ctx, exportPicks, galleryID)
 	if err != nil {
@@ -236,6 +237,7 @@ func (q *Queries) ExportPicks(ctx context.Context, galleryID pgtype.UUID) ([]Exp
 			&i.Function,
 			&i.Position,
 			&i.Filename,
+			&i.OriginalBytes,
 			&i.Status,
 			&i.SetAt,
 		); err != nil {
