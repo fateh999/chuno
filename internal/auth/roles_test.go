@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -37,6 +38,23 @@ func TestInvitableRole(t *testing.T) {
 	for role, want := range map[string]bool{RoleEditor: true, RoleUploader: true, RoleOwner: false, "": false, "admin": false} {
 		if got := InvitableRole(role); got != want {
 			t.Errorf("InvitableRole(%q) = %v", role, got)
+		}
+	}
+}
+
+func TestRolesWith(t *testing.T) {
+	tests := []struct {
+		p    Permission
+		want []string
+	}{
+		{PermTeamManage, []string{RoleOwner}},
+		{PermGalleriesManage, []string{RoleOwner, RoleEditor}},
+		{PermPhotosUpload, []string{RoleOwner, RoleEditor, RoleUploader}},
+		{Permission("nope"), nil},
+	}
+	for _, tt := range tests {
+		if got := RolesWith(tt.p); !slices.Equal(got, tt.want) {
+			t.Errorf("RolesWith(%s) = %v, want %v", tt.p, got, tt.want)
 		}
 	}
 }

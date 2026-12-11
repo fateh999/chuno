@@ -45,6 +45,20 @@ func Can(role string, p Permission) bool {
 	return slices.Contains(rolePermissions[role], p)
 }
 
+// roleOrder is the order roles are listed in, most powerful first.
+var roleOrder = []string{RoleOwner, RoleEditor, RoleUploader}
+
+// RolesWith lists the roles that have permission p, most powerful first.
+func RolesWith(p Permission) []string {
+	var out []string
+	for _, role := range roleOrder {
+		if Can(role, p) {
+			out = append(out, role)
+		}
+	}
+	return out
+}
+
 // Permissions lists what role may do, for the frontend to show or hide
 // screens. The API checks again on every request.
 func Permissions(role string) []string {
