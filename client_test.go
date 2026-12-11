@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/fateh999/chuno/internal/auth"
 )
@@ -340,5 +341,26 @@ func TestClientLinkPrivacy(t *testing.T) {
 	rec, _ := a.clientCall(token, "open", deviceBody(phoneA, ""), nil)
 	if rec.Header().Get("Referrer-Policy") != "no-referrer" || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Errorf("API headers = %v", rec.Header())
+	}
+}
+
+func TestDaysLeft(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	day := 24 * time.Hour
+	for _, c := range []struct {
+		name    string
+		expires time.Time
+		want    int
+	}{
+		{"exactly 15 days", now.Add(15 * day), 15},
+		{"database clock a little ahead", now.Add(15*day + 30*time.Second), 15},
+		{"more than the skew left over", now.Add(15*day + 2*time.Minute), 16},
+		{"half a day", now.Add(day / 2), 1},
+		{"under the skew", now.Add(30 * time.Second), 0},
+		{"expired", now.Add(-day), 0},
+	} {
+		if got := daysLeft(c.expires, now); got != c.want {
+			t.Errorf("%s: daysLeft = %d, want %d", c.name, got, c.want)
+		}
 	}
 }

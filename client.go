@@ -223,6 +223,16 @@ func clientState(row dbgen.Gallery, unlocked bool, now time.Time) string {
 	return clientOpen
 }
 
+// clockSkew is how far the database clock may run ahead of ours. First
+// shares are stamped by Postgres, but "now" here is the server's clock.
+const clockSkew = time.Minute
+
+// daysLeft rounds up to whole days, 0 once expired. A link shared a moment
+// ago still shows its full expiry, even if the database clock is a little ahead.
+func daysLeft(expires, now time.Time) int {
+	return max(0, int(math.Ceil((expires.Sub(now)-clockSkew).Hours()/24)))
+}
+
 // view builds what the phone sees. For open galleries it records the
 // device, when one is given.
 func (c *clientAPI) view(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, unlocked bool, device pgtype.UUID, now time.Time) (clientView, error) {
@@ -234,7 +244,7 @@ func (c *clientAPI) view(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, u
 	}
 	if row.FirstSharedAt.Valid {
 		v.ExpiresAt = expiresAt(&row.FirstSharedAt.Time, int(row.ExpiryDays))
-		days := max(0, int(math.Ceil(v.ExpiresAt.Sub(now).Hours()/24)))
+		days := daysLeft(*v.ExpiresAt, now)
 		v.DaysLeft = &days
 	}
 	var sel picksResponse
