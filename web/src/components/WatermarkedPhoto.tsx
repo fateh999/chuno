@@ -5,6 +5,12 @@ import type { WatermarkSettings } from '../watermark'
 import { COOKIE_PATH } from './cookie'
 import { blockSize, fitPhoto, placeBlock, TILE_ANGLE, tileCentres, watermarkSizes, type Box } from './watermarkLayout'
 
+export interface Zoom {
+  scale: number
+  x: number
+  y: number
+}
+
 export interface WatermarkedPhotoProps {
   /** A signed link to the photo (400 px for grids, 1600 px for swiping). */
   src: string
@@ -20,6 +26,12 @@ export interface WatermarkedPhotoProps {
   studioColor?: string
   /** cover fills the box (grids); contain shows the whole photo (swiping). */
   fit?: 'cover' | 'contain'
+  /**
+   * Draws the photo larger: scale from the box's centre, then moved by x, y
+   * (CSS pixels). Drawn from the full image, so a bigger copy shows more
+   * detail; the watermark stays its size over the part that shows.
+   */
+  zoom?: Zoom
   /** Load only once near the screen. Default on. */
   lazy?: boolean
   className?: string
@@ -54,6 +66,7 @@ export function WatermarkedPhoto({
   logoUrl,
   studioColor,
   fit = 'cover',
+  zoom,
   lazy = true,
   className,
   style,
@@ -145,7 +158,14 @@ export function WatermarkedPhoto({
     g.setTransform(dpr, 0, 0, dpr, 0, 0)
     g.clearRect(0, 0, size.width, size.height)
     if (!photo || !logoDone) return
-    const at = fitPhoto({ width: photo.naturalWidth, height: photo.naturalHeight }, size, fit)
+    const fitted = fitPhoto({ width: photo.naturalWidth, height: photo.naturalHeight }, size, fit)
+    const z = zoom ?? { scale: 1, x: 0, y: 0 }
+    const at = {
+      x: size.width / 2 + (fitted.x - size.width / 2) * z.scale + z.x,
+      y: size.height / 2 + (fitted.y - size.height / 2) * z.scale + z.y,
+      width: fitted.width * z.scale,
+      height: fitted.height * z.scale,
+    }
     g.drawImage(photo, at.x, at.y, at.width, at.height)
     if (!watermark) return
     // The part of the photo that shows.
@@ -159,7 +179,7 @@ export function WatermarkedPhoto({
     g.translate(x0, y0)
     drawWatermark(g, area, wm, color, logoImg, dpr)
     g.restore()
-  }, [size, photo, logoDone, logoImg, watermark, wm, color, fit, fontsReady])
+  }, [size, photo, logoDone, logoImg, watermark, wm, color, fit, zoom, fontsReady])
 
   return (
     <div

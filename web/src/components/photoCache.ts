@@ -33,3 +33,6 @@ export function loadImage(url: string): Promise<HTMLImageElement> {
 export function preloadPhoto(url: string) {
   void loadImage(url).catch(() => {})
 }
+
+/** Loads a photo; resolves once it can be drawn at once. */
+export const loadPhoto = (url: string) => loadImage(url).then(() => undefined)

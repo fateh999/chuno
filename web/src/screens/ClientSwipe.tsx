@@ -9,12 +9,15 @@ import { usePickSync } from '../usePickSync'
 import { nav } from '../session'
 import { AlbumFullSheet } from './AlbumFullSheet'
 import { ClientMark } from './ClientLink'
+import { ClientZoom } from './ClientZoom'
 
 const WAVE_WIDTH = 350
 /** How many photos ahead are loaded before they are shown. */
 const PRELOAD = 3
 /** Load the next page this many photos before the end of the loaded ones. */
 const LOAD_AHEAD = 10
+/** A touch that moves less than this is a tap: it opens full screen. */
+const TAP_SLOP = 6
 /** A drag past this share of the card's width decides. */
 const SWIPE_SHARE = 0.28
 /** The leaving card's animation (also in components.css). */
@@ -59,6 +62,7 @@ function SwipeCard({
   drag,
   onDrag,
   onDecide,
+  onOpen,
 }: {
   photo: SwipePhoto
   functionName: string
@@ -66,6 +70,7 @@ function SwipeCard({
   drag: number
   onDrag: (dx: number) => void
   onDecide: (status: 'picked' | 'skipped', from: number) => void
+  onOpen: () => void
 }) {
   const start = useRef<{ x: number; id: number } | null>(null)
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -79,7 +84,10 @@ function SwipeCard({
     if (start.current?.id !== e.pointerId) return
     const dx = e.clientX - start.current.x
     start.current = null
-    if (Math.abs(dx) > e.currentTarget.clientWidth * SWIPE_SHARE) onDecide(dx > 0 ? 'picked' : 'skipped', dx)
+    if (Math.abs(dx) < TAP_SLOP) {
+      onDrag(0)
+      onOpen()
+    } else if (Math.abs(dx) > e.currentTarget.clientWidth * SWIPE_SHARE) onDecide(dx > 0 ? 'picked' : 'skipped', dx)
     else onDrag(0)
   }
   const hint = drag > 24 ? 'picked' : drag < -24 ? 'skipped' : photo.status
@@ -87,6 +95,14 @@ function SwipeCard({
   return (
     <div
       className={`swipe-card${drag ? ' swipe-card-dragging' : ''}`}
+      role="button"
+      tabIndex={0}
+      aria-label={`View ${photo.filename} full screen`}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        e.preventDefault()
+        onOpen()
+      }}
       style={{ transform: drag ? `translateX(${drag}px) rotate(${drag / 24}deg)` : undefined }}
       onPointerDown={down}
       onPointerMove={move}
@@ -119,6 +135,7 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
   const [leave, setLeave] = useState<Leave | null>(null)
   const [history, setHistory] = useState<Step[]>([])
   const [fullSheet, setFullSheet] = useState(false)
+  const [zoomOpen, setZoomOpen] = useState(false)
   const loading = useRef(false)
   const setStatuses = (statuses: Map<string, PickStatus>) =>
     setLoaded((had) => (had ? { ...had, photos: had.photos.map((p) => (statuses.has(p.id) ? { ...p, status: statuses.get(p.id)! } : p)) } : had))
@@ -224,7 +241,7 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
   // each render, so the keys always act on the photo shown.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || fullSheet) return
+      if (e.target instanceof HTMLInputElement || fullSheet || zoomOpen) return
       if (e.key === 'ArrowRight') decide('picked')
       else if (e.key === 'ArrowLeft') decide('skipped')
       else if (e.key === 'ArrowUp' && allowMaybe) decide('maybe')
@@ -348,6 +365,7 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
             drag={drag}
             onDrag={setDrag}
             onDecide={(status, from) => decide(status, from)}
+            onOpen={() => setZoomOpen(true)}
           />
         ) : (
           <div className="swipe-card" aria-busy="true" />
@@ -384,6 +402,19 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
           Review picks
         </a>
       </div>
+      {zoomOpen && photo && (
+        <ClientZoom
+          photo={photo}
+          caption={`${fn?.name ?? ''} · ${formatCount(position)} of ${formatCount(total)}`}
+          watermark={view.watermark ?? true}
+          allowMaybe={allowMaybe}
+          onClose={() => setZoomOpen(false)}
+          onDecide={(status) => {
+            setZoomOpen(false)
+            decide(status)
+          }}
+        />
+      )}
       {fullSheet && <AlbumFullSheet limit={albumLimit} onReview={() => nav.go(reviewPath(token))} onClose={() => setFullSheet(false)} />}
     </main>
   )
