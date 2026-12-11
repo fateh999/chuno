@@ -51,6 +51,9 @@ const draft: GalleryPage = {
   photos: 2400,
   picks: 0,
   createdAt: '2026-12-10T10:00:00Z',
+  submittedAt: null,
+  new: false,
+  submission: null,
   functions: [
     { id: 'f1', name: 'Haldi', photos: 420 },
     { id: 'f2', name: 'Wedding', photos: 1980 },
@@ -75,11 +78,11 @@ const thumbs = (prefix: string, count: number, next = 0): PhotosPage => ({
 })
 
 /** Answers the gallery page's requests; returns the POSTs it saw. */
-function serve(page: GalleryPage, after: Partial<Record<'share' | 'extend', GalleryPage>> = {}) {
+function serve(page: GalleryPage, after: Partial<Record<'share' | 'extend' | 'reopen', GalleryPage>> = {}) {
   const posts: string[] = []
   fetchMock.mockImplementation((url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
-      const action = url.split('/').pop() as 'share' | 'extend'
+      const action = url.split('/').pop() as 'share' | 'extend' | 'reopen'
       posts.push(action)
       return reply(200, after[action] ?? page)
     }
@@ -93,6 +96,48 @@ function serve(page: GalleryPage, after: Partial<Record<'share' | 'extend', Gall
 }
 
 const open = (session: Session) => render(<App config={FALLBACK_CONFIG} session={session} path="/galleries/g1" />)
+
+const submitted: GalleryPage = {
+  ...shared,
+  status: 'submitted',
+  state: 'submitted',
+  picks: 300,
+  devices: 3,
+  new: true,
+  submittedAt: '2026-12-08T15:44:00Z',
+  submission: { seconds: 41 * 60, latest: thumbs('P', 8).photos },
+}
+
+describe('Submitted selection', () => {
+  it('shows the numbers and the latest picks', async () => {
+    serve(submitted)
+    open(editor)
+    const card = await screen.findByRole('region', { name: 'Selection' })
+    expect(within(card).getByText(/^Submitted · 8 Dec, \d{1,2}:\d\d [AP]M$/)).toBeInTheDocument()
+    expect(within(card).getByText('picked of 300').previousSibling).toHaveTextContent('300')
+    expect(within(card).getByText('devices joined').previousSibling).toHaveTextContent('3')
+    expect(within(card).getByText('total time').previousSibling).toHaveTextContent('41 min')
+    expect(within(within(card).getByRole('list', { name: 'Latest picks' })).getAllByRole('img')).toHaveLength(8)
+    expect(screen.getByText('3 devices · submitted')).toBeInTheDocument()
+  })
+
+  it('reopens for changes', async () => {
+    const posts = serve(submitted, { reopen: { ...submitted, status: 'shared', state: 'in_progress', submittedAt: null, submission: null, new: false } })
+    open(editor)
+    const card = await screen.findByRole('region', { name: 'Selection' })
+    expect(within(card).getByText(/Reopening keeps their 300 picks and lets them edit again\. The link gets 3 more days\./)).toBeInTheDocument()
+    fireEvent.click(within(card).getByRole('button', { name: 'Reopen for changes' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Selection' })).not.toBeInTheDocument())
+    expect(posts).toEqual(['reopen'])
+  })
+
+  it('shows uploaders the selection, without Reopen', async () => {
+    serve({ ...submitted, link: '' })
+    open(uploader)
+    const card = await screen.findByRole('region', { name: 'Selection' })
+    expect(within(card).queryByRole('button', { name: 'Reopen for changes' })).not.toBeInTheDocument()
+  })
+})
 
 describe('Gallery page', () => {
   it('shows the header and each function with its thumbnails', async () => {

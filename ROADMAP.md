@@ -45,7 +45,7 @@ Self-hosted photo selection for wedding photographers. Go + Postgres + S3-compat
 - [x] **#18 Swipe to pick.** Swipe card, Keep/Maybe/Skip, undo, preload, picks API. _(after #17)_
 - [x] **#19 Offline picks and family picking together.** IndexedDB queue, sync status, shared selection, album limit. _(after #18)_
 - [x] **#20 Review picks and full-screen view.** Review grid, filters, full screen, HD view. _(after #19)_
-- [ ] **#21 Submit the selection.** Confirm, submit, lock, done screen, New badge, reopen. _(after #20)_
+- [x] **#21 Submit the selection.** Confirm, submit, lock, done screen, New badge, reopen. _(after #20)_
 
 ## M6 · After selection
 

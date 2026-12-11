@@ -1574,3 +1574,31 @@ a.auth-link { text-decoration: none; }
 .sent-stat-primary { background: var(--md-primary-container); color: var(--md-on-primary-container); }
 .sent-stat-neutral { background: var(--md-surface-highest); color: var(--md-on-surface); border-radius: 8px !important; }
 .sent-stat-tertiary { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
+
+/* Submitted selection (Dashboard, GallerySubmitted) */
+.gallery-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip.chip-new { background: var(--md-primary); color: var(--md-on-primary); }
+.selection-card { display: flex; flex-direction: column; gap: 16px; }
+.selection-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.selection-head > h2 { margin: 0; font-size: 20px; font-weight: 750; }
+.selection-stats { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.selection-stats > div { border-radius: 20px; padding: 16px 18px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.selection-stats dd { margin: 0; font-size: 30px; font-weight: 850; letter-spacing: -0.6px; }
+.selection-stats dt { font-size: 13px; font-weight: 600; }
+.selection-stat-primary { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+.selection-stat-neutral { background: var(--md-surface-highest); color: var(--md-on-surface); }
+.selection-stat-tertiary { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
+.selection-latest { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
+.selection-latest > li { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--md-surface-high); }
+.selection-latest img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.selection-latest svg { position: absolute; top: 5px; right: 5px; }
+.selection-reopen { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border-radius: 16px; background: var(--md-surface-low); }
+.selection-reopen > span { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--md-on-surface-variant); }
+.selection-reopen b { font-size: 15px; color: var(--md-on-surface); }
+.selection-reopen > .btn { flex-shrink: 0; }
+@media (max-width: 600px) {
+  .selection-stats > div { padding: 12px; }
+  .selection-stats dd { font-size: 22px; }
+  .selection-latest { grid-template-columns: repeat(4, 1fr); }
+  .selection-reopen { flex-direction: column; align-items: stretch; }
+}

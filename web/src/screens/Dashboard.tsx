@@ -130,7 +130,10 @@ function GalleryRow({ gallery, index }: { gallery: Gallery; index: number }) {
         </a>
         <span className="gallery-sub">{gallerySub(gallery)}</span>
       </span>
-      <Chip tone={chip.tone}>{chip.label}</Chip>
+      <span className="gallery-chips">
+        {gallery.new && <span className="chip chip-new">New</span>}
+        <Chip tone={chip.tone}>{chip.label}</Chip>
+      </span>
       <span className="gallery-expiry">{expiryText(gallery)}</span>
       <a className="gallery-open" href={href} aria-label={`Open ${gallery.name}`}>
         <Icon name="forward" size={20} />
