@@ -25,9 +25,19 @@ export const FAIL_TEXT: Record<FailReason, string> = {
   connection: 'connection lost',
 }
 
+/**
+ * How a new upload knows a photo is already in the gallery: same function,
+ * filename and original size. Filenames alone repeat across cameras.
+ */
+export const matchKey = (fn: string, filename: string, bytes: number) => `${fn}\n${filename.trim()}\n${bytes}`
+
+export const photoMatchKey = (p: ScannedPhoto) => matchKey(p.function, p.file.name, p.file.size)
+
 export interface QueueItem {
   photo: ScannedPhoto
   state: PhotoState
+  /** Already in the gallery (or twice in the folder): done without uploading. */
+  skipped?: boolean
   reason?: FailReason
   resized?: Resized
   /** From the links: the photo's id and a PUT link per size. */
@@ -49,6 +59,8 @@ export interface Registration {
   height: number
   format: CopyFormat
   bytes: Record<number, number>
+  /** The original file's size, for skipping it next time. */
+  originalBytes: number
 }
 
 /** The API calls the queue makes. */
@@ -74,6 +86,8 @@ export interface QueueOptions {
   ahead?: number
   /** Register what's uploaded at least this often, so the counts move. */
   flushMs?: number
+  /** Match keys of photos already in the gallery: they are skipped. */
+  uploaded?: Iterable<string>
   onChange?: () => void
 }
 
@@ -87,6 +101,8 @@ export interface FunctionProgress {
 export interface Progress {
   total: number
   done: number
+  /** Done because they were already in the gallery. */
+  skipped: number
   failed: { filename: string; reason: FailReason }[]
   functions: FunctionProgress[]
   /** Bytes of the copies uploaded and registered, and of the originals they came from. */
@@ -99,7 +115,7 @@ export interface Progress {
 
 export class UploadQueue {
   readonly items: QueueItem[]
-  private readonly o: Required<Omit<QueueOptions, 'onChange'>> & Pick<QueueOptions, 'onChange'>
+  private readonly o: Required<Omit<QueueOptions, 'onChange' | 'uploaded'>> & Pick<QueueOptions, 'onChange'>
   private resizing = 0
   private linking = false
   private putting = 0
@@ -110,8 +126,16 @@ export class UploadQueue {
   private settle: (() => void) | undefined
 
   constructor(photos: ScannedPhoto[], options: QueueOptions) {
-    this.items = photos.map((photo) => ({ photo, state: 'waiting', bytes: 0 }))
-    this.o = { workers: 2, parallel: 4, batch: 25, ahead: 40, flushMs: 2000, ...options }
+    // Photos already in the gallery, and repeats inside the folder, are done from the start.
+    const seen = new Set(options.uploaded)
+    this.items = photos.map((photo) => {
+      const key = photoMatchKey(photo)
+      const skipped = seen.has(key)
+      seen.add(key)
+      return skipped ? { photo, state: 'done', skipped, bytes: 0 } : { photo, state: 'waiting', bytes: 0 }
+    })
+    const { uploaded: _, ...rest } = options
+    this.o = { workers: 2, parallel: 4, batch: 25, ahead: 40, flushMs: 2000, ...rest }
   }
 
   /** Runs until every photo is done or failed, or the server blocks the upload. */
@@ -276,6 +300,7 @@ export class UploadQueue {
           height: i.resized!.height,
           format: i.resized!.format,
           bytes: Object.fromEntries(i.resized!.copies.map((c) => [c.size, c.blob.size])),
+          originalBytes: i.photo.file.size,
         })),
         last,
       )
@@ -301,7 +326,7 @@ export class UploadQueue {
 
   progress(): Progress {
     const fns = new Map<string, FunctionProgress>()
-    const p: Progress = { total: this.items.length, done: 0, failed: [], functions: [], uploadedBytes: 0, originalBytes: 0, blocked: this.blocked, finished: false }
+    const p: Progress = { total: this.items.length, done: 0, skipped: 0, failed: [], functions: [], uploadedBytes: 0, originalBytes: 0, blocked: this.blocked, finished: false }
     for (const i of this.items) {
       const name = i.photo.function
       const f = fns.get(name) ?? { name, total: 0, done: 0, failed: 0 }
@@ -310,6 +335,10 @@ export class UploadQueue {
       if (i.state === 'done') {
         f.done++
         p.done++
+        if (i.skipped) {
+          p.skipped++
+          continue
+        }
         p.uploadedBytes += i.bytes
         p.originalBytes += i.photo.file.size
       } else if (i.state === 'failed') {

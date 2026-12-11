@@ -55,21 +55,22 @@ type Invite struct {
 }
 
 type Photo struct {
-	ID         pgtype.UUID
-	GalleryID  pgtype.UUID
-	FunctionID pgtype.UUID
-	Filename   string
-	Width      int32
-	Height     int32
-	Format     string
-	Key400     string
-	Bytes400   int64
-	Key1600    string
-	Bytes1600  int64
-	Key3000    *string
-	Bytes3000  *int64
-	CreatedBy  pgtype.UUID
-	CreatedAt  pgtype.Timestamptz
+	ID            pgtype.UUID
+	GalleryID     pgtype.UUID
+	FunctionID    pgtype.UUID
+	Filename      string
+	Width         int32
+	Height        int32
+	Format        string
+	Key400        string
+	Bytes400      int64
+	Key1600       string
+	Bytes1600     int64
+	Key3000       *string
+	Bytes3000     *int64
+	CreatedBy     pgtype.UUID
+	CreatedAt     pgtype.Timestamptz
+	OriginalBytes *int64
 }
 
 type RecoveryCode struct {

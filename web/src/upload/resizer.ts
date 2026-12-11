@@ -16,24 +16,26 @@ export type ResizeFn = (file: File, sizes: number[]) => Promise<Resized>
 /** Workers to run: leave a core for the page, and keep memory in check (a decoded 24 MP photo is ~100 MB). */
 export const workerCount = (cores = navigator.hardwareConcurrency || 2) => Math.max(1, Math.min(4, cores - 1))
 
+/** Workers start on the first photo, so a folder that's all skipped starts none. */
 export function resizerPool(count = workerCount()): { resize: ResizeFn; close: () => void } {
-  const workers = Array.from({ length: count }, () => ({
-    worker: new Worker(new URL('./resize.worker.ts', import.meta.url), { type: 'module' }),
-    busy: 0,
-  }))
+  let workers: { worker: Worker; busy: number }[] = []
   const waiting = new Map<number, { ok: (r: Resized) => void; fail: (e: Error) => void }>()
   let next = 0
-  for (const w of workers) {
-    w.worker.onmessage = (e: MessageEvent<ResizeResponse>) => {
-      w.busy--
-      const p = waiting.get(e.data.id)
-      waiting.delete(e.data.id)
-      if (e.data.ok) p?.ok(e.data)
-      else p?.fail(new ResizeError(e.data.error))
-    }
-  }
+  const start = () =>
+    Array.from({ length: count }, () => {
+      const w = { worker: new Worker(new URL('./resize.worker.ts', import.meta.url), { type: 'module' }), busy: 0 }
+      w.worker.onmessage = (e: MessageEvent<ResizeResponse>) => {
+        w.busy--
+        const p = waiting.get(e.data.id)
+        waiting.delete(e.data.id)
+        if (e.data.ok) p?.ok(e.data)
+        else p?.fail(new ResizeError(e.data.error))
+      }
+      return w
+    })
   return {
     resize(file, sizes) {
+      if (!workers.length) workers = start()
       const w = workers.reduce((a, b) => (b.busy < a.busy ? b : a))
       const id = next++
       w.busy++
@@ -44,6 +46,7 @@ export function resizerPool(count = workerCount()): { resize: ResizeFn; close: (
     },
     close() {
       for (const w of workers) w.worker.terminate()
+      workers = []
     },
   }
 }

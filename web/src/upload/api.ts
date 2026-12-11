@@ -7,6 +7,8 @@ import { BlockedError, type UploadApi } from './queue'
 export interface UploadStatus {
   gallery: Gallery
   functions: { name: string; photos: number }[]
+  /** Photos already in the gallery, which a new upload skips. */
+  uploaded: { function: string; filename: string; bytes: number }[]
   /** Copies to make, by long edge: 400 and 1600, plus 3000 for full-quality galleries. */
   sizes: number[]
   usedBytes: number

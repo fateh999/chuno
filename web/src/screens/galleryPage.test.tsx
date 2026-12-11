@@ -190,6 +190,7 @@ describe('Share links on the upload page', () => {
   const upload = (photos: number): UploadStatus => ({
     gallery: { ...draft, photos },
     functions: [],
+    uploaded: [],
     sizes: [400, 1600],
     usedBytes: 0,
     limitGB: 0,

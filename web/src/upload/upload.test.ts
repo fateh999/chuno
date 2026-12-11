@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { BlockedError, type Registration, type UploadApi, UploadQueue } from './queue'
+import { BlockedError, matchKey, photoMatchKey, type Registration, type UploadApi, UploadQueue } from './queue'
 import { ResizeError, type Resized, workerCount } from './resizer'
 import { fileKind, functionName, scanFiles, type PathFile } from './scan'
 import { fitLongEdge, sizeText, timeLeft } from './sizes'
@@ -165,6 +165,39 @@ describe('upload queue', () => {
     expect(p.failed.map((f) => `${f.filename} · ${f.reason}`).sort()).toEqual(['DSC_0001.JPG · connection', 'DSC_0003.JPG · unreadable', 'DSC_0004.JPG · unsupported'])
     expect(sent.registered.map((r) => r.filename).sort()).toEqual(['DSC_0000.JPG', 'DSC_0002.JPG', 'DSC_0005.JPG'])
     expect(sent.registered[0].bytes).toEqual({ 400: 4, 1600: 16, 3000: 30 })
+  })
+
+  it('skips photos already in the gallery by function, filename and size', async () => {
+    const { api, sent } = fakeApi()
+    const resize = vi.fn(async (_f: File, sizes: number[]) => resized(sizes))
+    const folder = scanFiles([
+      file('E/Haldi/DSC_0001.JPG', 100),
+      file('E/Haldi/DSC_0002.JPG', 200),
+      file('E/Wedding/DSC_0001.JPG', 100), // same name and size, other function
+      file('E/Haldi/DSC_0003.JPG', 300),
+      file('E/Haldi/more/DSC_0003.JPG', 300), // twice in the folder
+    ]).photos
+    const uploaded = [matchKey('Haldi', 'DSC_0001.JPG', 100), matchKey('Haldi', 'DSC_0002.JPG', 999)]
+    const q = new UploadQueue(folder, { sizes: [400, 1600], resize, api, flushMs: 5, uploaded })
+    expect(q.progress()).toMatchObject({ total: 5, done: 2, skipped: 2 })
+    await q.run()
+    expect(q.progress()).toMatchObject({ total: 5, done: 5, skipped: 2, finished: true, originalBytes: 600 })
+    expect(sent.registered.map((r) => `${r.function}/${r.filename}/${r.originalBytes}`).sort()).toEqual([
+      'Haldi/DSC_0002.JPG/200',
+      'Haldi/DSC_0003.JPG/300',
+      'Wedding/DSC_0001.JPG/100',
+    ])
+    expect(resize).toHaveBeenCalledTimes(3)
+  })
+
+  it('uploads nothing when every photo is already in', async () => {
+    const { api, sent } = fakeApi()
+    const folder = photos(3)
+    const q = new UploadQueue(folder, { sizes: [400, 1600], resize: async (_f, s) => resized(s), api, uploaded: folder.map(photoMatchKey) })
+    await q.run()
+    expect(q.progress()).toMatchObject({ total: 3, done: 3, skipped: 3, finished: true })
+    expect(sent.links).toEqual([])
+    expect(sent.registered).toEqual([])
   })
 
   it('stops when the server blocks the upload, keeping the rest waiting', async () => {
