@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from 'react'
 import { useConfig } from '../config'
+import { loadImage } from './photoCache'
 import type { WatermarkSettings } from '../watermark'
 import { COOKIE_PATH } from './cookie'
 import { blockSize, fitPhoto, placeBlock, TILE_ANGLE, tileCentres, watermarkSizes, type Box } from './watermarkLayout'
@@ -29,31 +30,6 @@ const COLORS = { white: '#FFFFFF', black: '#22191C' }
 const FONT = '"Roboto Flex Variable", Roboto, system-ui, sans-serif'
 /** Sharp enough on every phone; more only costs memory. */
 const MAX_DPR = 3
-
-// Decoded images by link, shared by every photo on the page. Links stay the
-// same for hours, so going back to a grid draws at once.
-const images = new Map<string, Promise<HTMLImageElement>>()
-const MAX_IMAGES = 300
-
-/** Loads an image without putting an <img> in the page. */
-function loadImage(url: string): Promise<HTMLImageElement> {
-  let p = images.get(url)
-  if (!p) {
-    p = new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image()
-      // No crossOrigin: the canvas may become "tainted", which only stops
-      // reading its pixels back. This component never does.
-      img.decoding = 'async'
-      img.onload = () => resolve(img)
-      img.onerror = () => reject(new Error('image failed to load'))
-      img.src = url
-    })
-    p.catch(() => images.delete(url))
-    images.set(url, p)
-    if (images.size > MAX_IMAGES) images.delete(images.keys().next().value!)
-  }
-  return p
-}
 
 // Also in components.css; inline so it holds wherever the component is used.
 const NO_SAVE: CSSProperties = { WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }

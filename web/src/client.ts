@@ -11,7 +11,7 @@ export interface ClientFunction {
   id: string
   name: string
   photos: number
-  /** Photos the family has swiped. Always 0 until swiping (#18). */
+  /** Photos the family has swiped, over every phone. */
   seen: number
 }
 
@@ -24,10 +24,12 @@ export interface ClientView {
   /** null before the link is first shared. */
   expiresAt: string | null
   daysLeft: number | null
-  /** Picks over every phone. Missing before the PIN. Always 0 until swiping (#18). */
+  /** Picks over every phone. Missing before the PIN. */
   picks?: number
   // Only when state is 'open':
   watermark?: boolean
+  /** The family can park photos as Maybe. */
+  allowMaybe?: boolean
   photos?: number
   cover?: { url: string; width: number; height: number }
   functions?: ClientFunction[]

@@ -19,9 +19,10 @@ import { Icon } from '../components/Icon'
 import { WatermarkedPhoto } from '../components/WatermarkedPhoto'
 import { nav, type ApiError } from '../session'
 import { ClientResume } from './ClientResume'
+import { ClientSwipe } from './ClientSwipe'
 
 /** The studio's logo as an <img>, or the default mark in the studio colour. */
-function ClientMark({ size }: { size: number }) {
+export function ClientMark({ size }: { size: number }) {
   const { branding } = useConfig()
   const label = `${branding.studioName} logo`
   if (branding.logoUrl) return <img className="studio-logo" src={branding.logoUrl} alt={label} width={size} height={size} />
@@ -292,26 +293,6 @@ export function ClientPin({ view, token, onOpen }: { view: ClientView; token: st
   )
 }
 
-/**
- * Where Start selecting lands. A stub until swiping (#18): it shows the
- * first photo, so the family can see the link works.
- */
-function ClientStart({ view }: { view: ClientView }) {
-  const first = view.functions?.[0]
-  return (
-    <main className="client-page client-start">
-      <ClientHeader />
-      <div className="client-pin-title">
-        <h1>{first?.name ?? view.name}</h1>
-        <span>Swiping to pick opens here soon.</span>
-      </div>
-      {view.cover && (
-        <WatermarkedPhoto src={view.cover.url} alt={`First photo of ${view.name}`} watermark={view.watermark} fit="contain" className="client-start-photo" />
-      )}
-    </main>
-  )
-}
-
 type Load = { view: ClientView } | { error: ApiError } | { notFound: true } | null
 
 /** /s/<token> and /s/<token>/pick: the family's link. */
@@ -380,7 +361,9 @@ export function ClientLink({ token, page }: { token: string; page?: 'pick' }) {
   if (v.state === 'expired') return <ClientExpired view={v} />
   if (v.state === 'closed') return <ClientClosed />
   if (v.state === 'pin' && askPin) return <ClientPin view={v} token={token} onOpen={onUnlocked} />
-  if (page === 'pick' && v.state === 'open') return <ClientStart view={v} />
+  if (page === 'pick' && v.state === 'open') {
+    return <ClientSwipe token={token} view={v} startFunction={new URLSearchParams(window.location.search).get('function') ?? undefined} />
+  }
   if (v.state === 'open' && v.returning) return <ClientResume view={v} busy={busy} onContinue={(fn) => void start(fn)} />
   return <ClientWelcome view={v} token={token} busy={busy} onStart={v.state === 'pin' ? () => setAskPin(true) : () => void start()} />
 }
