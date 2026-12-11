@@ -127,6 +127,10 @@ func (g *galleriesAPI) target(r *http.Request, q *dbgen.Queries, id pgtype.UUID)
 		t.blocked = msgUploadClosed
 		return t, nil
 	}
+	if photosRemoved(t.gallery) {
+		t.blocked = msgUploadRemoved
+		return t, nil
+	}
 	sc, err := q.GetStorageConfig(r.Context(), t.gallery.StorageConfigID)
 	if err != nil {
 		return t, err
@@ -424,6 +428,9 @@ func (g *galleriesAPI) registerPhotos(w http.ResponseWriter, r *http.Request) {
 		}
 		if gal.Status == statusClosed {
 			return errBlocked(msgUploadClosed)
+		}
+		if photosRemoved(gal) {
+			return errBlocked(msgUploadRemoved)
 		}
 		functions := map[string]pgtype.UUID{}
 		for i := range req.Photos {

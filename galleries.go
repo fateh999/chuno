@@ -137,8 +137,12 @@ type gallery struct {
 	// SubmittedAt is when the family sent the selection, nil until then.
 	SubmittedAt *time.Time `json:"submittedAt"`
 	// New is true for a sent selection no one on the team has opened yet.
-	New       bool      `json:"new"`
-	CreatedAt time.Time `json:"createdAt"`
+	New bool `json:"new"`
+	// PhotosRemovedAt is when the cleanup (#29) removed the photos from the
+	// bucket, nil while they are there. The photo rows and picks stay, but
+	// there are no files to show or download.
+	PhotosRemovedAt *time.Time `json:"photosRemovedAt"`
+	CreatedAt       time.Time  `json:"createdAt"`
 }
 
 func toGallery(g dbgen.Gallery, photos, picks int64, now time.Time) gallery {
@@ -151,6 +155,10 @@ func toGallery(g dbgen.Gallery, photos, picks int64, now time.Time) gallery {
 	if g.Status == statusSubmitted && g.SubmittedAt.Valid {
 		submittedAt = &g.SubmittedAt.Time
 	}
+	var removedAt *time.Time
+	if g.PhotosRemovedAt.Valid {
+		removedAt = &g.PhotosRemovedAt.Time
+	}
 	return gallery{
 		ID: g.ID.String(), Name: g.Name, EventType: g.EventType, EventDate: g.EventDate.Time.Format(time.DateOnly),
 		AlbumLimit: int(g.AlbumLimit), ExpiryDays: days, FirstSharedAt: shared, ExpiresAt: expiresAt(shared, days),
@@ -159,6 +167,7 @@ func toGallery(g dbgen.Gallery, photos, picks int64, now time.Time) gallery {
 		Photos: photos, Picks: picks, CreatedAt: g.CreatedAt.Time,
 		Uploading:   g.LastUploadAt.Valid && now.Sub(g.LastUploadAt.Time) < uploadingFor,
 		SubmittedAt: submittedAt, New: submittedAt != nil && (!g.SubmissionSeenAt.Valid || g.SubmissionSeenAt.Time.Before(*submittedAt)),
+		PhotosRemovedAt: removedAt,
 	}
 }
 

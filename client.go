@@ -113,6 +113,9 @@ type clientView struct {
 	// Picks is the shared selection's size, over every phone. Nil when the
 	// phone hasn't entered the PIN.
 	Picks *int64 `json:"picks,omitempty"`
+	// PhotosRemovedAt is when the cleanup (#29) removed the photos: there
+	// are none to show or download. Nil while they are there.
+	PhotosRemovedAt *time.Time `json:"photosRemovedAt,omitempty"`
 
 	// Only when State is open.
 	Watermark  bool             `json:"watermark,omitempty"`
@@ -190,6 +193,9 @@ func (c *clientAPI) view(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, u
 	v := clientView{
 		State: clientState(row, unlocked, now), Name: row.Name, EventType: row.EventType, AlbumLimit: int(row.AlbumLimit),
 	}
+	if row.PhotosRemovedAt.Valid {
+		v.PhotosRemovedAt = &row.PhotosRemovedAt.Time
+	}
 	if row.FirstSharedAt.Valid {
 		v.ExpiresAt = expiresAt(&row.FirstSharedAt.Time, int(row.ExpiryDays))
 		days := max(0, int(math.Ceil(v.ExpiresAt.Sub(now).Hours()/24)))
@@ -244,6 +250,9 @@ func submission(ctx context.Context, q *dbgen.Queries, row dbgen.Gallery, device
 // cover signs the welcome photo's 1600 px link. A gallery whose storage
 // can't be used gets no cover rather than no welcome.
 func (c *clientAPI) cover(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, now time.Time) (*clientPhoto, error) {
+	if photosRemoved(row) {
+		return nil, nil
+	}
 	p, err := q.GalleryCover(r.Context(), row.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil

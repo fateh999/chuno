@@ -140,8 +140,12 @@ func (c *clientAPI) swipePhotos(w http.ResponseWriter, r *http.Request) {
 }
 
 // galleryBucket is the gallery's bucket, to sign photo links. When it's
-// unusable it answers 503 itself and returns errHandled.
+// unusable it answers 503 itself and returns errHandled. Once the photos
+// were removed there is nothing to sign: it answers 409.
 func (c *clientAPI) galleryBucket(w http.ResponseWriter, r *http.Request, q *dbgen.Queries, row dbgen.Gallery) (*storage.Bucket, bool, error) {
+	if photosRemoved(row) {
+		return nil, false, errConflict(msgClientPhotosRemoved)
+	}
 	sc, err := q.GetStorageConfig(r.Context(), row.StorageConfigID)
 	if err != nil {
 		return nil, false, err
