@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -220,5 +222,135 @@ func TestSwipePages(t *testing.T) {
 	rest := a.swipePage(token, fn, first.Next, nil)
 	if len(rest.Photos) != 5 || rest.Next != 0 || rest.Photos[4].Filename != fmt.Sprintf("DSC_%d.JPG", swipePage+5) {
 		t.Errorf("last page: %+v", rest)
+	}
+}
+
+// syncPicks asks for the selection and changes since a cursor, as a phone.
+func (a *authTest) syncPicks(token, device, since string) syncResponse {
+	a.t.Helper()
+	rec := a.get(clientAPIPath+token+"/picks?device="+device+"&since="+url.QueryEscape(since), nil)
+	var resp syncResponse
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &resp) != nil {
+		a.t.Fatalf("sync = %d %s", rec.Code, rec.Body.String())
+	}
+	return resp
+}
+
+func TestAlbumLimit(t *testing.T) {
+	a := newAuthTest(t, fakeS3)
+	owner := a.owner()
+	id, token, _ := a.sharedGallery(owner, "Riya & Kabir", false)
+	a.exec(`UPDATE $schema.galleries SET album_limit = 2 WHERE id = $1`, id)
+	v := a.clientOpen(token, phoneA, nil)
+	haldi := a.swipePage(token, v.Functions[0].ID, 0, nil).Photos
+	one, two := haldi[0].ID, haldi[1].ID
+	three := a.swipePage(token, v.Functions[1].ID, 0, nil).Photos[0].ID
+	t0 := time.Now().Add(-time.Minute)
+
+	// Three picks for two places: the third is refused and stays unseen.
+	sel := a.sendPicks(token, picksBody(phoneA, 0, change(one, pickPicked, t0), change(two, pickPicked, t0), change(three, pickPicked, t0)), nil)
+	if sel.Picks != 2 || len(sel.Refused) != 1 || sel.Refused[0] != three {
+		t.Fatalf("over the limit: %+v", sel)
+	}
+	if got := a.swipePage(token, v.Functions[1].ID, 0, nil).Photos[0].Status; got != pickUnseen {
+		t.Errorf("refused photo = %s", got)
+	}
+	// Picking a photo already picked doesn't need a place.
+	if sel := a.sendPicks(token, picksBody(phoneB, 0, change(one, pickPicked, t0.Add(time.Second))), nil); sel.Picks != 2 || sel.Refused != nil {
+		t.Errorf("re-pick: %+v", sel)
+	}
+	// Making room in the same request frees a place for the next change.
+	sel = a.sendPicks(token, picksBody(phoneA, 0, change(two, pickMaybe, t0.Add(2*time.Second)), change(three, pickPicked, t0.Add(2*time.Second))), nil)
+	if sel.Picks != 2 || sel.Refused != nil {
+		t.Errorf("swap: %+v", sel)
+	}
+	// A change that loses to a newer one isn't refused: it just loses.
+	sel = a.sendPicks(token, picksBody(phoneB, 0, change(two, pickPicked, t0)), nil)
+	if sel.Picks != 2 || sel.Refused != nil {
+		t.Errorf("old change: %+v", sel)
+	}
+}
+
+// Many phones pick the album's last places at the same moment: the limit
+// still holds.
+func TestAlbumLimitRace(t *testing.T) {
+	a := newAuthTest(t, fakeS3)
+	owner := a.owner()
+	g := a.createGallery(owner, galleryBody("Riya & Kabir", nil))
+	names := make([]string, 12)
+	for i := range names {
+		names[i] = fmt.Sprintf("DSC_%d.JPG", i+1)
+	}
+	a.addPhotos(owner, g.ID, "Haldi", names...)
+	token := tokenOf(t, a.changeGallery(owner, g.ID, "share").Link)
+	a.exec(`UPDATE $schema.galleries SET album_limit = 3 WHERE id = $1`, g.ID)
+	photos := a.swipePage(token, a.clientOpen(token, phoneA, nil).Functions[0].ID, 0, nil).Photos
+
+	for round := range 3 {
+		a.exec(`DELETE FROM $schema.picks`)
+		var wg sync.WaitGroup
+		codes := make([]int, len(photos))
+		refused := make([]int, len(photos))
+		for i, p := range photos {
+			wg.Go(func() {
+				device := fmt.Sprintf("00000000-0000-4000-8000-%012d", i)
+				rec := a.post(clientAPIPath+token+"/picks", picksBody(device, 0, change(p.ID, pickPicked, time.Now().Add(-time.Second))), nil)
+				var resp picksResponse
+				_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+				codes[i], refused[i] = rec.Code, len(resp.Refused)
+			})
+		}
+		wg.Wait()
+		var total int
+		for i := range photos {
+			if codes[i] != http.StatusOK {
+				t.Fatalf("round %d: phone %d got %d", round, i, codes[i])
+			}
+			total += refused[i]
+		}
+		var picked int
+		a.mustScan(`SELECT count(*) FROM $schema.picks WHERE status = 'picked'`, nil, &picked)
+		if picked != 3 || total != len(photos)-3 {
+			t.Errorf("round %d: %d picked, %d refused", round, picked, total)
+		}
+	}
+}
+
+func TestPicksSync(t *testing.T) {
+	a := newAuthTest(t, fakeS3)
+	owner := a.owner()
+	_, token, _ := a.sharedGallery(owner, "Riya & Kabir", false)
+	v := a.clientOpen(token, phoneA, nil)
+	a.clientOpen(token, phoneB, nil)
+	photos := a.swipePage(token, v.Functions[0].ID, 0, nil).Photos
+
+	// The first ask has no changes, only the selection and a cursor.
+	first := a.syncPicks(token, phoneA, "")
+	if len(first.Changes) != 0 || first.Cursor == "" || first.Picks != 0 || first.Phones != 0 {
+		t.Fatalf("first sync = %+v", first)
+	}
+	// Phones count once they start selecting and while they check in.
+	for _, phone := range []string{phoneA, phoneB} {
+		if rec, _ := a.clientCall(token, "start", deviceBody(phone, ""), nil); rec.Code != http.StatusNoContent {
+			t.Fatalf("start = %d", rec.Code)
+		}
+	}
+	// Phone B picks; phone A sees it on its next ask.
+	a.sendPicks(token, picksBody(phoneB, 0, change(photos[0].ID, pickPicked, time.Now().Add(-time.Second))), nil)
+	next := a.syncPicks(token, phoneA, first.Cursor)
+	if next.Picks != 1 || next.Phones != 2 || len(next.Changes) != 1 || next.Changes[0] != (pickState{PhotoID: photos[0].ID, Status: pickPicked}) {
+		t.Errorf("after B picked: %+v", next)
+	}
+	// A phone quiet for over a minute no longer counts.
+	a.exec(`UPDATE $schema.client_devices SET last_seen_at = now() - interval '2 minutes' WHERE device_id = $1`, phoneB)
+	if s := a.syncPicks(token, phoneA, next.Cursor); s.Phones != 1 {
+		t.Errorf("phones after B left = %d", s.Phones)
+	}
+
+	if rec := a.get(clientAPIPath+token+"/picks?device="+phoneA+"&since=yesterday", nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("bad cursor = %d", rec.Code)
+	}
+	if rec := a.get(clientAPIPath+token+"/picks?device=nope", nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("bad device = %d", rec.Code)
 	}
 }

@@ -57,6 +57,20 @@ func (q *Queries) CountClientDevices(ctx context.Context, galleryID pgtype.UUID)
 	return count, err
 }
 
+const countPickingPhones = `-- name: CountPickingPhones :one
+SELECT count(*) FROM client_devices
+WHERE gallery_id = $1 AND started_at IS NOT NULL AND last_seen_at > now() - interval '1 minute'
+`
+
+// Phones picking now: ones that started selecting and were heard from in
+// the last minute (open phones check in every few seconds).
+func (q *Queries) CountPickingPhones(ctx context.Context, galleryID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countPickingPhones, galleryID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countPicks = `-- name: CountPicks :one
 SELECT count(*) FROM picks WHERE gallery_id = $1 AND status = 'picked'
 `
@@ -67,6 +81,17 @@ func (q *Queries) CountPicks(ctx context.Context, galleryID pgtype.UUID) (int64,
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const databaseNow = `-- name: DatabaseNow :one
+SELECT now()::timestamptz AS now
+`
+
+func (q *Queries) DatabaseNow(ctx context.Context) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, databaseNow)
+	var now pgtype.Timestamptz
+	err := row.Scan(&now)
+	return now, err
 }
 
 const functionsSeen = `-- name: FunctionsSeen :many
@@ -161,6 +186,18 @@ func (q *Queries) GalleryCover(ctx context.Context, galleryID pgtype.UUID) (Gall
 	return i, err
 }
 
+const lockGalleryPicks = `-- name: LockGalleryPicks :exec
+SELECT id FROM galleries WHERE id = $1 FOR NO KEY UPDATE
+`
+
+// Saves to one gallery's selection run one at a time, so two phones can't
+// both take the album's last place. Not FOR UPDATE: that would also block
+// adding photos to the gallery.
+func (q *Queries) LockGalleryPicks(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockGalleryPicks, id)
+	return err
+}
+
 const openClientDevice = `-- name: OpenClientDevice :one
 INSERT INTO client_devices (gallery_id, device_id)
 VALUES ($1, $2)
@@ -180,6 +217,65 @@ func (q *Queries) OpenClientDevice(ctx context.Context, arg OpenClientDevicePara
 	var started bool
 	err := row.Scan(&started)
 	return started, err
+}
+
+const pickOf = `-- name: PickOf :one
+SELECT status, set_at FROM picks WHERE photo_id = $1 AND gallery_id = $2
+`
+
+type PickOfParams struct {
+	PhotoID   pgtype.UUID
+	GalleryID pgtype.UUID
+}
+
+type PickOfRow struct {
+	Status string
+	SetAt  pgtype.Timestamptz
+}
+
+// A photo's saved status and when the phone that set it made the change.
+func (q *Queries) PickOf(ctx context.Context, arg PickOfParams) (PickOfRow, error) {
+	row := q.db.QueryRow(ctx, pickOf, arg.PhotoID, arg.GalleryID)
+	var i PickOfRow
+	err := row.Scan(&i.Status, &i.SetAt)
+	return i, err
+}
+
+const picksChangedSince = `-- name: PicksChangedSince :many
+SELECT photo_id, status FROM picks
+WHERE gallery_id = $1 AND updated_at > $2
+`
+
+type PicksChangedSinceParams struct {
+	GalleryID pgtype.UUID
+	Since     pgtype.Timestamptz
+}
+
+type PicksChangedSinceRow struct {
+	PhotoID pgtype.UUID
+	Status  string
+}
+
+// Picks saved after a time. The caller asks with some overlap: a save that
+// began before the phone last asked can finish after it.
+func (q *Queries) PicksChangedSince(ctx context.Context, arg PicksChangedSinceParams) ([]PicksChangedSinceRow, error) {
+	rows, err := q.db.Query(ctx, picksChangedSince, arg.GalleryID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PicksChangedSinceRow
+	for rows.Next() {
+		var i PicksChangedSinceRow
+		if err := rows.Scan(&i.PhotoID, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setPick = `-- name: SetPick :execrows
@@ -286,4 +382,18 @@ func (q *Queries) SwipePhotos(ctx context.Context, arg SwipePhotosParams) ([]Swi
 		return nil, err
 	}
 	return items, nil
+}
+
+const touchClientDevice = `-- name: TouchClientDevice :exec
+UPDATE client_devices SET last_seen_at = now() WHERE gallery_id = $1 AND device_id = $2
+`
+
+type TouchClientDeviceParams struct {
+	GalleryID pgtype.UUID
+	DeviceID  pgtype.UUID
+}
+
+func (q *Queries) TouchClientDevice(ctx context.Context, arg TouchClientDeviceParams) error {
+	_, err := q.db.Exec(ctx, touchClientDevice, arg.GalleryID, arg.DeviceID)
+	return err
 }
