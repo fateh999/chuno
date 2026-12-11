@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { formatCount, pickPath, type ClientView } from '../client'
+import { formatCount, linkPath, pickPath, submitSelection, type ClientView } from '../client'
+import { useConfig } from '../config'
 import { COOKIE_PATH } from '../components/cookie'
 import { Icon } from '../components/Icon'
 import { WatermarkedPhoto } from '../components/WatermarkedPhoto'
 import { fetchReview, type PickStatus, type ReviewFilter, type ReviewPhoto } from '../picks'
+import { nav } from '../session'
 import { usePickSync } from '../usePickSync'
 import { AlbumFullSheet } from './AlbumFullSheet'
+import { SubmitSheet } from './SubmitSheet'
 
 interface Loaded {
   filter: ReviewFilter
@@ -16,11 +19,16 @@ interface Loaded {
 const isMaybe = (s: PickStatus) => (s === 'maybe' ? 1 : 0)
 
 /** One photo in the grid: tap to pick it, or to take it out. */
-function ReviewCell({ photo, watermark, onToggle }: { photo: ReviewPhoto; watermark: boolean; onToggle: () => void }) {
+function ReviewCell({ photo, watermark, onToggle }: { photo: ReviewPhoto; watermark: boolean; onToggle?: () => void }) {
   const picked = photo.status === 'picked'
   const label = `${photo.filename}, ${picked ? 'selected' : photo.status === 'maybe' ? 'maybe' : 'not selected'}`
+  const Cell = onToggle ? 'button' : 'div'
   return (
-    <button type="button" className={`review-cell review-cell-${photo.status}`} aria-label={label} aria-pressed={picked} onClick={onToggle}>
+    <Cell
+      {...(onToggle ? { type: 'button' as const, 'aria-pressed': picked, onClick: onToggle } : { role: 'img' })}
+      className={`review-cell review-cell-${photo.status}`}
+      aria-label={label}
+    >
       <WatermarkedPhoto src={photo.thumb} alt="" watermark={watermark} className="review-photo" />
       {picked ? (
         <svg className="review-badge" aria-hidden="true" width="26" height="26" viewBox="0 0 100 100">
@@ -30,12 +38,19 @@ function ReviewCell({ photo, watermark, onToggle }: { photo: ReviewPhoto; waterm
       ) : photo.status === 'maybe' ? (
         <span className="review-badge review-maybe">Maybe</span>
       ) : null}
-    </button>
+    </Cell>
   )
 }
 
-/** /s/<token>/review: the family's picks, to look over and change. */
+/**
+ * /s/<token>/review: the family's picks, to look over and change, then send.
+ * Once sent, the same grid shows the selection without changing it.
+ */
 export function ClientReview({ token, view }: { token: string; view: ClientView }) {
+  const { branding } = useConfig()
+  const sent = view.state === 'submitted'
+  const [confirm, setConfirm] = useState(false)
+  const [submitError, setSubmitError] = useState('')
   const [filter, setFilter] = useState<ReviewFilter>('picked')
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [maybe, setMaybe] = useState(0)
@@ -67,6 +82,18 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
     },
   })
   const { picks, albumLimit, overlay } = sync
+
+  // Another phone sent the selection: the link's page says so.
+  useEffect(() => {
+    if (sync.submitted && !sent) nav.go(linkPath(token))
+  }, [sync.submitted, sent, token])
+
+  const send = async () => {
+    setSubmitError('')
+    const res = await submitSelection(token)
+    if (res.data?.state === 'submitted') nav.go(linkPath(token))
+    else setSubmitError(res.error?.error ?? "Couldn't send. Check your internet and try again.")
+  }
 
   // The filter's first page. Photos stay listed when their status changes,
   // so a mistaken tap can be tapped back; the next filter change tidies up.
@@ -127,12 +154,12 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
   return (
     <main className="client-page review-page">
       <header className="review-head">
-        <a href={pickPath(token)} className="review-back" aria-label="Back to swiping">
+        <a href={sent ? linkPath(token) : pickPath(token)} className="review-back" aria-label={sent ? 'Back' : 'Back to swiping'}>
           <Icon name="back" size={22} />
         </a>
         <span>
-          <h1>Review your picks</h1>
-          <span>Tap a photo to change your mind</span>
+          <h1>{sent ? 'Your selection' : 'Review your picks'}</h1>
+          <span>{sent ? `Sent to ${branding.studioName}. Ask them to reopen it for changes.` : 'Tap a photo to change your mind'}</span>
         </span>
       </header>
 
@@ -155,7 +182,7 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
           <ul className="review-grid" aria-label="Photos">
             {photos.map((p) => (
               <li key={p.id}>
-                <ReviewCell photo={p} watermark={watermark} onToggle={() => toggle(p)} />
+                <ReviewCell photo={p} watermark={watermark} onToggle={sent ? undefined : () => toggle(p)} />
               </li>
             ))}
           </ul>
@@ -172,13 +199,38 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
           <span>
             <b>{formatCount(picks)}</b> / {formatCount(albumLimit)} selected
           </span>
-          <span className="muted-inline" role="status">
-            {sync.offline ? 'Saved on this phone' : sync.save === 'retrying' ? 'Not saved yet. Trying again…' : 'Saved automatically'}
-          </span>
+          {!sent && (
+            <span className="muted-inline" role="status">
+              {sync.offline ? 'Saved on this phone' : sync.save === 'retrying' ? 'Not saved yet. Trying again…' : 'Saved automatically'}
+            </span>
+          )}
         </div>
+        {!sent && sync.refused && (
+          <p className="review-refused" role="alert">
+            {sync.refused}
+          </p>
+        )}
+        {!sent && (
+          <button type="button" className="btn btn-filled review-submit" disabled={picks === 0} onClick={() => setConfirm(true)}>
+            Submit selection
+          </button>
+        )}
       </div>
 
       {fullSheet && <AlbumFullSheet limit={albumLimit} onClose={() => setFullSheet(false)} />}
+      {confirm && (
+        <SubmitSheet
+          picks={picks}
+          maybe={maybe}
+          waiting={sync.pending > 0}
+          error={sync.offline ? "You're offline. Your picks are saved on this phone: send when you're back online." : submitError}
+          onSend={send}
+          onClose={() => {
+            setConfirm(false)
+            setSubmitError('')
+          }}
+        />
+      )}
     </main>
   )
 }

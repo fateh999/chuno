@@ -53,6 +53,8 @@ export function usePickSync(token: string, start: { picks: number; albumLimit: n
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false)
   // Why the last changes were refused, e.g. selections closed meanwhile.
   const [refused, setRefused] = useState('')
+  // Another phone sent the selection.
+  const [submitted, setSubmitted] = useState(false)
   const [retryTick, setRetryTick] = useState(0)
 
   // Also as a ref, for the poll that runs on a timer.
@@ -120,6 +122,7 @@ export function usePickSync(token: string, start: { picks: number; albumLimit: n
       void flush()
     }
     cursor.current = res.data.cursor
+    if (res.data.submitted) setSubmitted(true)
     setPhones(Math.max(1, res.data.phones))
     if (res.data.albumLimit) setAlbumLimit(res.data.albumLimit)
     // A photo this phone changed and hasn't sent keeps its local status.
@@ -210,5 +213,5 @@ export function usePickSync(token: string, start: { picks: number; albumLimit: n
     [],
   )
 
-  return { loaded, picks, albumLimit, phones, pending, save, offline, refused, record, overlay }
+  return { loaded, picks, albumLimit, phones, pending, save, offline, refused, submitted, record, overlay }
 }

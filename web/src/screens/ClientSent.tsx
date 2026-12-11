@@ -1,0 +1,92 @@
+import { formatCount, minutesLabel, photosLabel, reviewPath, sentMessage, shortDate, studioChat, type ClientView } from '../client'
+import { useConfig } from '../config'
+import { COOKIE_PATH } from '../components/cookie'
+import { ClientHeader } from './ClientLink'
+
+/** The cookie badge with a check: filled on Selection sent, quiet on the other phones. */
+function SentBadge({ size, filled }: { size: number; filled: boolean }) {
+  return (
+    <svg className="sent-badge" aria-hidden="true" width={size} height={size} viewBox="0 0 100 100">
+      <path d={COOKIE_PATH} fill={filled ? 'var(--md-primary)' : 'var(--md-primary-container)'} />
+      <path
+        d="M31 51l13 13 26-27"
+        fill="none"
+        stroke={filled ? 'var(--md-on-primary)' : 'var(--md-on-surface)'}
+        strokeWidth="9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/** Selection sent: this phone sent the family's picks. */
+export function ClientDone({ token, view }: { token: string; view: ClientView }) {
+  const { branding } = useConfig()
+  const studio = branding.studioName
+  const s = view.submission!
+  const chat = studioChat(branding.whatsapp, sentMessage(studio, view))
+  return (
+    <main className="client-page sent-page sent-done">
+      <div className="sent-body">
+        <SentBadge size={120} filled />
+        <h1>Selection sent</h1>
+        <p>
+          {studio} has your picks and will start designing the album. Need changes later? Ask them to reopen it.
+        </p>
+        <dl className="sent-stats">
+          <div className="sent-stat-primary">
+            <dt>photos picked</dt>
+            <dd>{formatCount(view.picks ?? 0)}</dd>
+          </div>
+          <div className="sent-stat-neutral">
+            <dt>photos seen</dt>
+            <dd>{formatCount(s.seen)}</dd>
+          </div>
+          <div className="sent-stat-tertiary">
+            <dt>total time</dt>
+            <dd>{minutesLabel(s.seconds)}</dd>
+          </div>
+        </dl>
+        {chat && (
+          <a className="btn btn-filled client-message" href={chat} target="_blank" rel="noreferrer">
+            Tell {studio} on WhatsApp
+          </a>
+        )}
+        <a className="client-ask" href={reviewPath(token)}>
+          View my selection
+        </a>
+        {branding.showMadeWith && <span className="client-made">Made with Chuno</span>}
+      </div>
+    </main>
+  )
+}
+
+/** Your family already submitted: another phone sent the picks. */
+export function ClientSentOther({ token, view }: { token: string; view: ClientView }) {
+  const { branding } = useConfig()
+  const studio = branding.studioName
+  const chat = studioChat(branding.whatsapp)
+  return (
+    <main className="client-page sent-page sent-other">
+      <ClientHeader />
+      <div className="sent-body">
+        <SentBadge size={104} filled={false} />
+        <h1>Your family already submitted</h1>
+        <p>
+          {photosLabel(view.picks ?? 0)} {view.picks === 1 ? 'was' : 'were'} sent to {studio} from another phone on{' '}
+          {shortDate(view.submission!.at)}. Your picks on this phone were included.
+        </p>
+        <p>Want to change something? Ask the studio to reopen the selection.</p>
+      </div>
+      {chat && (
+        <a className="btn btn-filled client-message" href={chat} target="_blank" rel="noreferrer">
+          Message {studio}
+        </a>
+      )}
+      <a className="client-ask" href={reviewPath(token)}>
+        View the selection
+      </a>
+    </main>
+  )
+}
