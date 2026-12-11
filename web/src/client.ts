@@ -5,7 +5,7 @@ import { useConfig } from './config'
 import { requestJSON, type ApiResult } from './session'
 import { applyTheme } from './theme'
 
-export type ClientState = 'open' | 'pin' | 'expired' | 'closed'
+export type ClientState = 'open' | 'pin' | 'expired' | 'closed' | 'submitted'
 
 export interface ClientFunction {
   id: string
@@ -35,6 +35,19 @@ export interface ClientView {
   functions?: ClientFunction[]
   /** This phone pressed Start selecting before: show Welcome back. */
   returning?: boolean
+  /** Only when state is 'submitted': the sent selection. */
+  submission?: Submission
+}
+
+/** The family sent their picks. */
+export interface Submission {
+  at: string
+  /** This phone sent it: Selection sent. Other phones: already submitted. */
+  byThisPhone: boolean
+  /** Photos swiped, over every phone. */
+  seen: number
+  /** Time every phone spent picking. */
+  seconds: number
 }
 
 const DEVICE_KEY = 'chuno.device'
@@ -73,15 +86,20 @@ export const enterPin = (token: string, pin: string): Promise<ApiResult<ClientVi
 export const startSelecting = (token: string): Promise<ApiResult<Partial<ClientView>>> =>
   requestJSON(api(token, 'start'), { deviceId: deviceId() })
 
+/** Sends the selection. Sending twice is safe: the answer is the sent selection. */
+export const submitSelection = (token: string): Promise<ApiResult<ClientView>> =>
+  requestJSON<ClientView>(api(token, 'submit'), { deviceId: deviceId() })
+
 /** The function to continue with: the first not seen to the end. */
 export function currentFunction(fns: ClientFunction[]): ClientFunction | undefined {
   return fns.find((f) => f.seen < f.photos) ?? fns[0]
 }
 
 /** A chat with the studio's WhatsApp number, or null when Branding has none. */
-export function studioChat(whatsapp: string): string | null {
+export function studioChat(whatsapp: string, text?: string): string | null {
   const digits = whatsapp.replace(/\D/g, '')
-  return digits ? `https://wa.me/${digits}` : null
+  if (!digits) return null
+  return `https://wa.me/${digits}` + (text ? `?text=${encodeURIComponent(text)}` : '')
 }
 
 const EVENT_ALBUM: Record<ClientView['eventType'], string> = {
@@ -119,3 +137,17 @@ export function useClientTheme(title: string) {
     document.title = title ? `${title} · ${branding.studioName}` : branding.studioName
   }, [branding.primaryColor, branding.studioName, title])
 }
+
+/** The client link's own page: it shows the screen for the link's state. */
+export const linkPath = (token: string) => `/s/${token}`
+
+/** "41 min", "1 h 5 min": time spent picking. */
+export function minutesLabel(seconds: number): string {
+  const min = Math.max(1, Math.round(seconds / 60))
+  if (min < 60) return `${min} min`
+  return min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min / 60} h`
+}
+
+/** The WhatsApp message telling the studio the picks are in. */
+export const sentMessage = (studio: string, view: Pick<ClientView, 'name' | 'picks'>) =>
+  `Hi ${studio}, we've sent our photo selection for ${view.name}: ${photosLabel(view.picks ?? 0)}.`

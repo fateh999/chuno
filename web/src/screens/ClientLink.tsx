@@ -20,6 +20,7 @@ import { WatermarkedPhoto } from '../components/WatermarkedPhoto'
 import { nav, type ApiError } from '../session'
 import { ClientResume } from './ClientResume'
 import { ClientReview } from './ClientReview'
+import { ClientDone, ClientSentOther } from './ClientSent'
 import { ClientSwipe } from './ClientSwipe'
 
 /** The studio's logo as an <img>, or the default mark in the studio colour. */
@@ -362,7 +363,8 @@ export function ClientLink({ token, page }: { token: string; page?: 'pick' | 're
   if (v.state === 'expired') return <ClientExpired view={v} />
   if (v.state === 'closed') return <ClientClosed />
   if (v.state === 'pin' && askPin) return <ClientPin view={v} token={token} onOpen={onUnlocked} />
-  if (page === 'review' && v.state === 'open') return <ClientReview token={token} view={v} />
+  if (page === 'review' && (v.state === 'open' || v.state === 'submitted')) return <ClientReview token={token} view={v} />
+  if (v.state === 'submitted') return v.submission?.byThisPhone ? <ClientDone token={token} view={v} /> : <ClientSentOther token={token} view={v} />
   if (page === 'pick' && v.state === 'open') {
     return <ClientSwipe token={token} view={v} startFunction={new URLSearchParams(window.location.search).get('function') ?? undefined} />
   }

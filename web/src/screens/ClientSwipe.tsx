@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { daysLeftLabel, formatCount, reviewPath, type ClientView } from '../client'
+import { daysLeftLabel, formatCount, linkPath, reviewPath, type ClientView } from '../client'
 import { Icon } from '../components/Icon'
 import { preloadPhoto } from '../components/photoCache'
 import { WatermarkedPhoto } from '../components/WatermarkedPhoto'
@@ -151,6 +151,10 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
     },
   })
   const { picks, albumLimit, save, refused, record, overlay } = sync
+  // Another phone sent the selection: the link's page says so.
+  useEffect(() => {
+    if (sync.submitted) nav.go(linkPath(token))
+  }, [sync.submitted, token])
   const full = picks >= albumLimit
 
   const fn = fns.find((f) => f.id === fnId)

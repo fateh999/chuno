@@ -44,6 +44,8 @@ export interface Selection {
   albumLimit: number
   /** Photos not picked because the album was full. */
   refused?: string[]
+  /** The family sent the selection: picking stopped. */
+  submitted?: boolean
 }
 
 /** What GET /api/client/<token>/picks answers: the selection and what other phones changed. */
