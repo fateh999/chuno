@@ -716,6 +716,40 @@ a.auth-link { text-decoration: none; }
 .backup-facts > div:first-child { border-radius: 16px 16px 6px 6px; }
 .backup-facts > div:last-child { border-radius: 6px 6px 16px 16px; }
 
+/* Restore: backups to pick from (joined radio rows), warnings, the RESTORE dialog. */
+.backup-list { display: flex; flex-direction: column; gap: 2px; }
+.backup-row {
+  width: 100%;
+  border: none;
+  border-radius: 6px;
+  padding: 14px 16px;
+  background: var(--md-surface-low);
+  color: var(--md-on-surface);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.backup-row:first-child { border-radius: 20px 20px 6px 6px; }
+.backup-row:last-child { border-radius: 6px 6px 20px 20px; }
+.backup-row:only-child { border-radius: 20px; }
+.backup-row[aria-checked='true'] { background: var(--md-secondary-container); }
+.backup-dot { width: 20px; height: 20px; flex-shrink: 0; box-sizing: border-box; border-radius: var(--radius-pill); border: 2px solid var(--md-outline); }
+.backup-row[aria-checked='true'] .backup-dot { border: 6px solid var(--md-primary); }
+.backup-row-text { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.backup-row-text > b { font-size: 15px; }
+.backup-row-text > span { font-size: 13px; color: var(--md-on-surface-variant); }
+.restore-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.restore-steps > li { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 1.45; }
+.restore-dialog { max-width: 460px; background: var(--md-surface-high); }
+.restore-dialog > h2 { margin: 0; font-size: 26px; font-weight: 850; letter-spacing: -0.5px; line-height: 1.15; }
+.dialog .restore-dialog-text { color: var(--md-on-surface-variant); }
+.restore-dialog-mark { position: relative; width: 56px; height: 56px; }
+.restore-dialog-mark > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900; color: var(--md-on-error-container); }
+.restore-dialog .dialog-actions .btn { height: 48px; font-size: 15px; }
+
 /* New gallery */
 .page-back {
   align-self: flex-start;

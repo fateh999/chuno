@@ -121,6 +121,9 @@ export function BackupsCard() {
         >
           {status.running ? 'Backing up…' : 'Back up now'}
         </Button>
+        <Button variant="outlined" small href="/settings/storage/restore">
+          Restore…
+        </Button>
         <Button variant="text" small disabled={busy || !status.lastBackupAt} onClick={() => void download()}>
           Download latest
         </Button>

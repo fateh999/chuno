@@ -130,6 +130,8 @@ export function redirectFor(path: string, session: Session, setupEnabled: boolea
       const storageOK = storageEditable && can(session, 'storage.manage')
       // Branding is for the owner only.
       const brandingOK = can(session, 'branding.manage')
+      // Restore is part of the Storage page.
+      if (path === '/settings/storage/restore') return storageOK ? null : '/settings/account'
       const ok =
         SETTINGS_TABS.includes(tab) &&
         (tab !== 'storage' || storageOK) &&
