@@ -4,6 +4,7 @@ import { AppShell } from '../components/navigation'
 import { COOKIE_PATH } from '../components/cookie'
 import { Button, Card, Chip } from '../components/ui'
 import { minutesLabel } from '../client'
+import { aiInstructions, exportURL, guessOS, type ComputerOS } from '../export'
 import { useConfig } from '../config'
 import {
   clientLinkMessage,
@@ -219,6 +220,53 @@ function SubmittedCard({ page, canManage, onReopen }: { page: Page; canManage: b
   )
 }
 
+/** Export for album design: the CSV of picks and the AI instructions to copy the originals with it. */
+function ExportCard({ page }: { page: Page }) {
+  const [os, setOS] = useState<ComputerOS>(guessOS)
+  const { copied, copy } = useCopy()
+  const none = page.picks === 0
+  return (
+    <section className="card export-card" aria-labelledby="export-title">
+      <h2 id="export-title">Export for album design</h2>
+      <span className="muted">
+        Download the picks as a CSV, then copy the picked originals from your event folder into a new folder. Paste the AI instructions into Claude or
+        ChatGPT with the CSV and it writes the copy commands for you. Your originals are never changed.
+      </span>
+      {page.state !== 'submitted' && (
+        <p className="export-note">
+          {none
+            ? 'No picks yet. The export fills up as the family picks.'
+            : `The family hasn't sent their selection yet. The export has their ${n(page.picks)} ${page.picks === 1 ? 'pick' : 'picks'} so far.`}
+        </p>
+      )}
+      <div className="export-actions">
+        {none ? (
+          <Button variant="outlined" disabled>
+            Download CSV
+          </Button>
+        ) : (
+          <a className="btn btn-outlined" href={exportURL(page.id)} download>
+            Download CSV
+          </a>
+        )}
+        <div className="export-ai">
+          <button type="button" onClick={() => void copy(aiInstructions(page.name, os), 'Copy these instructions:')}>
+            {copied ? 'Copied' : 'Copy AI instructions'}
+          </button>
+          <button
+            type="button"
+            aria-label={`Instructions for ${os}. Switch to ${os === 'Mac' ? 'Windows' : 'Mac'}`}
+            onClick={() => setOS(os === 'Mac' ? 'Windows' : 'Mac')}
+          >
+            {os}
+            <Icon name="chevronDown" size={18} />
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 /** One link for the family, with Send on WhatsApp and Copy. Either one counts as sharing it. */
 function ClientLinkCard({ page, onShare }: { page: Page; onShare: () => Promise<string> }) {
   const { branding } = useConfig()
@@ -290,6 +338,7 @@ export function GalleryPage({ id, onLogout }: { id: string; onLogout: () => void
   const [notice, setNotice] = useState('')
   const canManage = useCan('galleries.manage')
   const canUpload = useCan('photos.upload')
+  const canExport = useCan('exports.read')
 
   useEffect(() => {
     void getJSON<Page>(api(id)).then((res) => {
@@ -332,6 +381,7 @@ export function GalleryPage({ id, onLogout }: { id: string; onLogout: () => void
           <div className="split-main">
             <PhotosCard page={page} canUpload={canUpload} />
             {page.submission && <SubmittedCard page={page} canManage={canManage} onReopen={() => change('reopen')} />}
+            {canExport && page.state !== 'draft' && <ExportCard page={page} />}
           </div>
           {page.link && (
             <div className="split-side">

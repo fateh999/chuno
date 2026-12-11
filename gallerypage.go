@@ -33,6 +33,7 @@ const clientLinkPath = "/s/"
 func (g *galleriesAPI) pageRoutes(r chi.Router) {
 	// Everyone on the team sees a gallery's photos: Uploaders upload to it.
 	r.With(g.requirePermission(auth.PermPhotosUpload)).Get("/api/galleries/{id}/photos", g.photos)
+	r.With(g.requirePermission(auth.PermExportsRead)).Get("/api/galleries/{id}/export.csv", g.export)
 	r.Group(func(r chi.Router) {
 		r.Use(g.requirePermission(auth.PermGalleriesManage))
 		r.Post("/api/galleries/{id}/share", g.share)

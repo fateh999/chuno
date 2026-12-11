@@ -105,6 +105,51 @@ func (q *Queries) DatabaseNow(ctx context.Context) (pgtype.Timestamptz, error) {
 	return now, err
 }
 
+const exportPicks = `-- name: ExportPicks :many
+SELECT f.name AS function, f.position, p.filename, k.status, k.set_at
+FROM picks k
+JOIN photos p ON p.id = k.photo_id
+JOIN gallery_functions f ON f.id = p.function_id
+WHERE k.gallery_id = $1 AND k.status IN ('picked', 'maybe')
+`
+
+type ExportPicksRow struct {
+	Function string
+	Position int32
+	Filename string
+	Status   string
+	SetAt    pgtype.Timestamptz
+}
+
+// The selection for the album: picked and Maybe photos, with their
+// function. The caller sorts them by function, then filename in natural
+// order.
+func (q *Queries) ExportPicks(ctx context.Context, galleryID pgtype.UUID) ([]ExportPicksRow, error) {
+	rows, err := q.db.Query(ctx, exportPicks, galleryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportPicksRow
+	for rows.Next() {
+		var i ExportPicksRow
+		if err := rows.Scan(
+			&i.Function,
+			&i.Position,
+			&i.Filename,
+			&i.Status,
+			&i.SetAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const functionsSeen = `-- name: FunctionsSeen :many
 SELECT p.function_id, count(*)::bigint AS seen
 FROM picks k JOIN photos p ON p.id = k.photo_id

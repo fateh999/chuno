@@ -139,3 +139,13 @@ FROM picks k JOIN photos p ON p.id = k.photo_id
 WHERE k.gallery_id = @gallery_id AND k.status = 'picked'
 ORDER BY k.set_at DESC, p.id
 LIMIT @count;
+
+-- name: ExportPicks :many
+-- The selection for the album: picked and Maybe photos, with their
+-- function. The caller sorts them by function, then filename in natural
+-- order.
+SELECT f.name AS function, f.position, p.filename, k.status, k.set_at
+FROM picks k
+JOIN photos p ON p.id = k.photo_id
+JOIN gallery_functions f ON f.id = p.function_id
+WHERE k.gallery_id = @gallery_id AND k.status IN ('picked', 'maybe');

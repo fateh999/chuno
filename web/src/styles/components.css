@@ -1657,3 +1657,16 @@ a.auth-link { text-decoration: none; }
   .selection-latest { grid-template-columns: repeat(4, 1fr); }
   .selection-reopen { flex-direction: column; align-items: stretch; }
 }
+
+/* Export for album design (Gallery, GallerySubmitted) */
+.export-card { display: flex; flex-direction: column; gap: 16px; }
+.export-card > h2 { margin: 0; font-size: 20px; font-weight: 750; }
+.export-card > .muted { font-size: 14px; line-height: 1.5; }
+.export-note { margin: 0; padding: 12px 16px; border-radius: 16px; background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); font-size: 14px; }
+.export-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.export-actions > .btn { height: 52px; padding: 0 20px; font-size: 15px; }
+.export-ai { display: flex; gap: 2px; }
+.export-ai > button { height: 52px; border: none; background: var(--md-secondary-container); color: var(--md-on-secondary-container); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.export-ai > button:first-child { padding: 0 20px; border-radius: 999px 8px 8px 999px; }
+.export-ai > button:last-child { padding: 0 14px 0 16px; border-radius: 8px 999px 999px 8px; }
+.export-ai > button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }

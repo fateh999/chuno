@@ -99,13 +99,13 @@ export function useInviteForm(onCreated: () => void) {
 /** Copies text, and says so for a moment. */
 export function useCopy() {
   const [copied, setCopied] = useState(false)
-  const copy = async (text: string) => {
+  const copy = async (text: string, fallback = 'Copy this link:') => {
     try {
       await navigator.clipboard.writeText(text)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      window.prompt('Copy this link:', text)
+      window.prompt(fallback, text)
     }
   }
   return { copied, copy }
