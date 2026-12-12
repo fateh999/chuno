@@ -1,0 +1,50 @@
+# Keeps a release PR open on main: the next version, picked from the
+# Conventional Commit titles since the last release, and its CHANGELOG.md.
+# Merging that PR tags the release (like v1.4.0), creates the GitHub Release
+# and runs release.yml to build and push the image.
+#
+# It uses the built-in GITHUB_TOKEN, so the release PR doesn't start the
+# checks by itself: close and reopen it to run them before merging.
+name: release-please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release commit, the tag and the GitHub Release
+      pull-requests: write # the release PR
+      issues: write # labels on the release PR
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  # A tag pushed with GITHUB_TOKEN doesn't start release.yml on its own, so
+  # it runs from here.
+  release:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.created == 'true' }}
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}
+      sha: ${{ needs.release-please.outputs.sha }}

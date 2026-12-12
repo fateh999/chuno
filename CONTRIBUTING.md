@@ -64,7 +64,16 @@ The MinIO console is at `http://localhost:9001` (user `chuno`, password `chuno-d
 | `make build` | The web app, then one binary in `bin/chuno` |
 | `make sqlc` | Regenerate the database code after changing `migrations/` or `queries/` |
 
-To build the image yourself: `docker build -t chuno .` A pushed `v*` tag publishes `ghcr.io/<owner>/chuno` and a GitHub Release (`.github/workflows/release.yml`).
+To build the image yourself: `docker build -t chuno .`
+
+## Releases
+
+[release-please](https://github.com/googleapis/release-please) keeps a release PR open on `main`. It holds the next version, picked from the pull request titles since the last release (`fix` → patch, `feat` → minor, `!` → major), and the new `CHANGELOG.md` entries.
+
+1. Close and reopen the release PR so its checks run. release-please opens it with GitHub's built-in token, which doesn't start other workflows.
+2. Merge it. release-please tags the version (like `v1.4.0`) and creates the GitHub Release, then `.github/workflows/release.yml` builds `ghcr.io/<owner>/chuno` for that tag and `latest`.
+
+A `v*` tag pushed by hand still runs `release.yml` on its own.
 
 **Tech:** Go (chi, pgx, sqlc, goose) · Postgres · React + Vite + TypeScript, built into the Go binary · distroless Docker image on GHCR.
 
