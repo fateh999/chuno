@@ -1,8 +1,11 @@
+import { useEffect, useState } from 'react'
 import { formatCount, minutesLabel, photosLabel, reviewPath, sentMessage, shortDate, studioChat, type ClientView } from '../client'
 import { useConfig } from '../config'
 import { COOKIE_PATH } from '../components/cookie'
 import { ClientHeader } from './ClientLink'
 import { DownloadAll } from './DownloadAll'
+import { unsentChanges } from '../usePickSync'
+import type { QueuedChange } from '../pickQueue'
 
 /** The cookie badge with a check: filled on Selection sent, quiet on the other phones. */
 function SentBadge({ size, filled }: { size: number; filled: boolean }) {
@@ -78,11 +81,33 @@ export function ClientDone({ token, view }: { token: string; view: ClientView })
   )
 }
 
+/** "3 picks" or, when some aren't picks (Maybe, skip, unpick), "3 changes". */
+function unsentLabel(changes: QueuedChange[]): string {
+  const n = changes.length
+  const word = changes.every((c) => c.status === 'picked') ? 'pick' : 'change'
+  return `${formatCount(n)} ${word}${n === 1 ? '' : 's'}`
+}
+
 /** Your family already submitted: another phone sent the picks. */
 export function ClientSentOther({ token, view }: { token: string; view: ClientView }) {
   const { branding } = useConfig()
   const studio = branding.studioName
   const chat = studioChat(branding.whatsapp)
+  // Changes this phone saved but hadn't sent when the selection went: they
+  // weren't included. null until read; a preview never sends anything.
+  const [unsent, setUnsent] = useState<QueuedChange[] | null>(view.preview ? [] : null)
+  useEffect(() => {
+    if (view.preview) return
+    let live = true
+    unsentChanges(token).then(
+      (c) => live && setUnsent(c),
+      () => live && setUnsent([]),
+    )
+    return () => {
+      live = false
+    }
+  }, [token, view.preview])
+  const missed = unsent?.length ?? 0
   return (
     <main className="client-page sent-page sent-other">
       <ClientHeader />
@@ -91,9 +116,15 @@ export function ClientSentOther({ token, view }: { token: string; view: ClientVi
         <h1>Your family already submitted</h1>
         <p>
           {photosLabel(view.picks ?? 0)} {view.picks === 1 ? 'was' : 'were'} sent to {studio} from another phone on{' '}
-          {shortDate(view.submission!.at)}. Your picks on this phone were included.
+          {shortDate(view.submission!.at)}.{unsent && !missed && ' Your picks on this phone were included.'}
         </p>
-        {!view.photosRemovedAt && <p>Want to change something? Ask the studio to reopen the selection.</p>}
+        {missed > 0 && (
+          <p>
+            {unsentLabel(unsent!)} on this phone hadn’t synced yet and {missed === 1 ? 'wasn’t' : 'weren’t'} included.
+            {!view.photosRemovedAt && ` Ask ${studio} to reopen the selection, then open this link again to add ${missed === 1 ? 'it' : 'them'}.`}
+          </p>
+        )}
+        {!view.photosRemovedAt && !missed && <p>Want to change something? Ask the studio to reopen the selection.</p>}
       </div>
       {chat && (
         <a className="btn btn-filled client-message" href={chat} target="_blank" rel="noreferrer">

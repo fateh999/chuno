@@ -29,6 +29,11 @@ function defaultQueue() {
   return shared.queue
 }
 
+/** Changes this phone saved for the link and hasn't sent yet. */
+export function unsentChanges(token: string, store: PickQueue = defaultQueue()): Promise<QueuedChange[]> {
+  return store.load(token)
+}
+
 /**
  * The phone's side of the shared selection. A swipe is saved on the phone
  * first (IndexedDB), then sent; failed sends try again, and going back
@@ -101,6 +106,14 @@ export function usePickSync(
           return
         }
         found()
+        if (res.error && res.status === 409) {
+          // Refused because the selection was sent or closed meanwhile. The
+          // changes stay on the phone: the "already submitted" screen counts
+          // them, and if the studio reopens the selection they go then.
+          setRefused(res.error.error)
+          setSave('saved')
+          return
+        }
         seconds.current -= secs
         // A newer change to the same photo stays queued: only what was sent goes.
         queue.current = queue.current.filter((c) => !batch.includes(c))
