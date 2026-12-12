@@ -75,5 +75,3 @@ Self-hosted photo selection for wedding photographers. Go + Postgres + S3-compat
 - One service: app + jobs in one binary, Postgres as the queue.
 - Store 2 clean sizes per photo by default (grid + swipe); full quality is opt-in. Watermarks are drawn on screen, never stored.
 - Delete photos as soon as the retention rules allow.
-
-Not in v1 (parked): support/diagnostics page, passkeys, photo notes, laptop client layout, Hindi client UI, reminders, gallery search, email.
