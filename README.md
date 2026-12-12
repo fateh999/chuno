@@ -16,7 +16,7 @@ Self-hosted, open source (AGPL), one Docker image. One install = one studio.
 </p>
 <p>
   <img src="docs/images/dashboard-1280.webp" alt="The photographer's dashboard: galleries with their status and picks so far" width="49%">
-  <img src="docs/images/gallery-1280.webp" alt="A gallery page: photos by function, and the client link with Send on WhatsApp" width="49%">
+  <img src="docs/images/gallery-1280.webp" alt="A gallery page: photos by function, the family's selection so far, and the client link with Send on WhatsApp" width="49%">
 </p>
 
 ## What it does
@@ -105,14 +105,14 @@ Chuno is free. You pay your hosts directly. Rough monthly costs for one studio, 
 | DigitalOcean App Platform | $5 app (512 MB) + $7 dev database | $0–2 | **about $12–14** |
 | Your own VPS | about $6 for 1 GB of memory (a DigitalOcean Droplet; similar elsewhere) | $0–2 | **about $6–8** |
 
-- **Photos (R2):** the first 10 GB stored is free each month, then $0.015 per GB. Downloads (egress) are free, so families viewing photos costs nothing. A wedding takes about 0.6 GB, so 15 weddings fit in the free 10 GB and 100 GB costs about $1.35 a month. Uploads and views fall well within the free 1 million writes and 10 million reads a month.
+- **Photos (R2):** the first 10 GB stored is free each month, then $0.0185 per GB (Cloudflare's price for accounts opened from January 2027; older accounts pay $0.015 until mid-March 2027). Downloads (egress) are free, so families viewing photos costs nothing. A wedding takes about 0.6 GB, so 15 weddings fit in the free 10 GB and 100 GB costs about $1.67 a month. Uploads and views fall well within the free 1 million writes and 10 million reads a month.
 - **Not included:** a domain name, if you want one (often $10–15 a year), and optional extras like DigitalOcean's own Droplet backups.
 - Prices change. Check the official pages: [Railway](https://docs.railway.com/pricing/plans), [App Platform](https://docs.digitalocean.com/products/app-platform/details/pricing/), [Droplets](https://www.digitalocean.com/pricing/droplets), [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/).
 
 ## Need help setting it up?
 
 - **Free:** ask in [GitHub Discussions](https://github.com/fateh999/chuno/discussions).
-- **Paid setup:** we set Chuno up for you, on your own server account. We connect your bucket and your domain (for example `photos.yourstudio.com`), check that backups run, and finish with a short handover call. One-time fee, and you own everything. To ask for it, start a discussion titled "Paid setup".
+- **Paid setup:** we set Chuno up for you, on your own server account. We connect your bucket and your domain (for example `photos.yourstudio.com`), check that backups run, and finish with a short handover call. One-time fee, and you own everything. To ask for it, send a DM to [@fateh9009 on X](https://x.com/fateh9009).
 
 Setup help covers the install only. After that, updates and running the server are up to you.
 
