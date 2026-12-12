@@ -72,7 +72,7 @@ func (q *Queries) FunctionPhotos(ctx context.Context, arg FunctionPhotosParams) 
 const galleryFunctions = `-- name: GalleryFunctions :many
 SELECT f.id, f.name, f.position, count(p.id)::bigint AS photos
 FROM gallery_functions f
-LEFT JOIN photos p ON p.function_id = f.id
+LEFT JOIN photos p ON p.gallery_id = f.gallery_id AND p.function_id = f.id
 WHERE f.gallery_id = $1
 GROUP BY f.id
 ORDER BY f.position, f.name
@@ -85,7 +85,9 @@ type GalleryFunctionsRow struct {
 	Photos   int64
 }
 
-// Each function of a gallery with its photo count, in gallery order.
+// Each function of a gallery with its photo count, in gallery order. The
+// join names the gallery too, so it reads only this gallery's photos through
+// photos_gallery_idx, not every photo in the install.
 func (q *Queries) GalleryFunctions(ctx context.Context, galleryID pgtype.UUID) ([]GalleryFunctionsRow, error) {
 	rows, err := q.db.Query(ctx, galleryFunctions, galleryID)
 	if err != nil {
