@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/fateh999/chuno/compare/v1.0.1...v1.0.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **web:** say when picks on this phone missed the family's selection ([#144](https://github.com/fateh999/chuno/issues/144)) ([c447bba](https://github.com/fateh999/chuno/commit/c447bbaccd594a7691486f34cc046742d5e84e76))
+
 ## [1.0.1](https://github.com/fateh999/chuno/compare/v1.0.0...v1.0.1) (2026-12-12)
 
 
