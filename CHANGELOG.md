@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/fateh999/chuno/compare/v1.0.0...v1.0.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **web:** give the review screen's All filter its share of the row ([#139](https://github.com/fateh999/chuno/issues/139)) ([7b6b70c](https://github.com/fateh999/chuno/commit/7b6b70c4bc96cb9f860c9dd42c0b727217f9677e))
+* **web:** keep the swipe watermark clear of the caption ([#138](https://github.com/fateh999/chuno/issues/138)) ([61f6f28](https://github.com/fateh999/chuno/commit/61f6f28c73e7a8f655193633de6ca27f0541998c))
+
 ## 1.0.0 (2026-12-12)
 
 
