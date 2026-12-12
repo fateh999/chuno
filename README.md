@@ -142,15 +142,15 @@ Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the local setu
 
 The wedding photos in the screenshots at the top are free photos from [Pexels](https://www.pexels.com), used under the [Pexels license](https://www.pexels.com/license/). Thank you to the photographers:
 
-- [Photo 4128977](https://www.pexels.com/photo/4128977/)
-- [Photo 7153785](https://www.pexels.com/photo/7153785/)
-- [Photo 8242700](https://www.pexels.com/photo/8242700/)
-- [Photo 10454182](https://www.pexels.com/photo/10454182/)
-- [Photo 19613670](https://www.pexels.com/photo/19613670/)
-- [Photo 25489380](https://www.pexels.com/photo/25489380/)
-- [Photo 27960941](https://www.pexels.com/photo/27960941/)
-- [Photo 33417236](https://www.pexels.com/photo/33417236/)
-- [Photo 35069916](https://www.pexels.com/photo/35069916/)
+- [Photo 4128977](https://www.pexels.com/photo/4128977/) by Rani Sahu
+- [Photo 7153785](https://www.pexels.com/photo/7153785/) by Keyur Mali
+- [Photo 8242700](https://www.pexels.com/photo/8242700/) by Krishna Videotech
+- [Photo 10454182](https://www.pexels.com/photo/10454182/) by Subhasish Baidya
+- [Photo 19613670](https://www.pexels.com/photo/19613670/) by Supriyo Raii
+- [Photo 25489380](https://www.pexels.com/photo/25489380/) by Rahul Pandit
+- [Photo 27960941](https://www.pexels.com/photo/27960941/) by Kewal Nagda
+- [Photo 33417236](https://www.pexels.com/photo/33417236/) by The Visionary Vows
+- [Photo 35069916](https://www.pexels.com/photo/35069916/) by Ankush Chaure
 - [Photo 35457633](https://www.pexels.com/photo/35457633/) by Aalap Creation
 - [Photo 38922738](https://www.pexels.com/photo/38922738/) by STAR FILM PRODUCTION
 
