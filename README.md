@@ -19,6 +19,8 @@ Self-hosted, open source (AGPL), one Docker image. One install = one studio.
   <img src="docs/images/gallery-1280.webp" alt="A gallery page: photos by function, the family's selection so far, and the client link with Send on WhatsApp" width="49%">
 </p>
 
+<sub>Demo photos from <a href="https://www.pexels.com">Pexels</a>. See <a href="#photo-credits">photo credits</a>.</sub>
+
 ## What it does
 
 **For the photographer**
@@ -135,6 +137,22 @@ Chuno is free and open source. If it saves your studio time, you can [buy me a c
 Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the local setup (Go, Node and Docker; `make dev` runs it all), the checks, how we work, and the [CLA](CLA.md) that outside contributors agree to before we merge.
 
 **Tech:** Go (chi, pgx, sqlc, goose) · Postgres · React + Vite + TypeScript, built into the Go binary · distroless Docker image on GHCR.
+
+## Photo credits
+
+The wedding photos in the screenshots at the top are free photos from [Pexels](https://www.pexels.com), used under the [Pexels license](https://www.pexels.com/license/). Thank you to the photographers:
+
+- [Photo 4128977](https://www.pexels.com/photo/4128977/)
+- [Photo 7153785](https://www.pexels.com/photo/7153785/)
+- [Photo 8242700](https://www.pexels.com/photo/8242700/)
+- [Photo 10454182](https://www.pexels.com/photo/10454182/)
+- [Photo 19613670](https://www.pexels.com/photo/19613670/)
+- [Photo 25489380](https://www.pexels.com/photo/25489380/)
+- [Photo 27960941](https://www.pexels.com/photo/27960941/)
+- [Photo 33417236](https://www.pexels.com/photo/33417236/)
+- [Photo 35069916](https://www.pexels.com/photo/35069916/)
+- [Photo 35457633](https://www.pexels.com/photo/35457633/) by Aalap Creation
+- [Photo 38922738](https://www.pexels.com/photo/38922738/) by STAR FILM PRODUCTION
 
 ## License
 
