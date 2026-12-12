@@ -3,7 +3,7 @@ import { useConfig } from '../config'
 import { loadImage } from './photoCache'
 import type { WatermarkSettings } from '../watermark'
 import { COOKIE_PATH } from './cookie'
-import { blockSize, fitPhoto, placeBlock, TILE_ANGLE, tileCentres, watermarkSizes, type Box } from './watermarkLayout'
+import { blockSize, fitPhoto, placeBlock, placementArea, TILE_ANGLE, tileCentres, watermarkSizes, type Box } from './watermarkLayout'
 
 export interface Zoom {
   scale: number
@@ -32,6 +32,12 @@ export interface WatermarkedPhotoProps {
    * detail; the watermark stays its size over the part that shows.
    */
   zoom?: Zoom
+  /**
+   * CSS pixels at the bottom of the box that a single watermark stays out
+   * of, because something (like the swipe caption) sits over the photo there.
+   * Default 0.
+   */
+  clearBottom?: number
   /** Load only once near the screen. Default on. */
   lazy?: boolean
   className?: string
@@ -67,6 +73,7 @@ export function WatermarkedPhoto({
   studioColor,
   fit = 'cover',
   zoom,
+  clearBottom = 0,
   lazy = true,
   className,
   style,
@@ -177,9 +184,9 @@ export function WatermarkedPhoto({
     g.rect(x0, y0, area.width, area.height)
     g.clip()
     g.translate(x0, y0)
-    drawWatermark(g, area, wm, color, logoImg, dpr)
+    drawWatermark(g, area, placementArea(area, y0, size.height, clearBottom), wm, color, logoImg, dpr)
     g.restore()
-  }, [size, photo, logoDone, logoImg, watermark, wm, color, fit, zoom, fontsReady])
+  }, [size, photo, logoDone, logoImg, watermark, wm, color, fit, zoom, clearBottom, fontsReady])
 
   return (
     <div
@@ -197,10 +204,14 @@ export function WatermarkedPhoto({
   )
 }
 
-/** Draws the watermark on a photo of size `photo`, at the canvas origin. */
+/**
+ * Draws the watermark on a photo of size `photo`, at the canvas origin. A
+ * single watermark is placed in `place`, the top part of the photo.
+ */
 function drawWatermark(
   g: CanvasRenderingContext2D,
   photo: Box,
+  place: Box,
   wm: WatermarkSettings,
   color: string,
   logo: HTMLImageElement | null,
@@ -239,7 +250,7 @@ function drawWatermark(
       g.restore()
     }
   } else {
-    const p = placeBlock(wm.position, photo, box)
+    const p = placeBlock(wm.position, place, box)
     g.translate(p.x, p.y)
     one()
   }
