@@ -1,5 +1,8 @@
 # Chuno
 
+[![Views](https://komarev.com/ghpvc/?username=fateh999-chuno&label=views&color=9c2b5c&style=flat)](https://github.com/fateh999/chuno)
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/fateh999)
+
 **Families swipe. You get the album picks.**
 
 Chuno is a photo selection tool for wedding photographers. You upload a wedding, send the family one WhatsApp link, and everyone picks their favourite photos on their own phones. You get back one shared list of picks to start the album.
@@ -120,6 +123,10 @@ Setup help covers the install only. After that, updates and running the server a
 - [Backups and restore](docs/backups.md): nightly backups, undoing a mistake, moving servers.
 - [Updating](docs/updating.md): new versions, and how to update on each host.
 - [Running your studio](docs/studio.md): team roles, branding, watermark, and owner password recovery.
+
+## Support Chuno
+
+Chuno is free and open source. If it saves your studio time, you can [buy me a coffee](https://buymeacoffee.com/fateh999).
 
 ---
 
