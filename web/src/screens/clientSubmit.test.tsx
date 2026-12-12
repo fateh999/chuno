@@ -5,6 +5,7 @@ import { App } from '../App'
 import { minutesLabel, type ClientView } from '../client'
 import { FALLBACK_CONFIG, type AppConfig } from '../config'
 import type { PickStatus, ReviewPage, ReviewPhoto } from '../picks'
+import { idbPickQueue } from '../pickQueue'
 import { nav, SIGNED_OUT } from '../session'
 
 const reply = (status: number, body?: unknown) => Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status }))
@@ -150,8 +151,37 @@ describe('Selection sent', () => {
     await show(`/s/${TOKEN}/pick`)
     expect(await screen.findByRole('heading', { name: 'Your family already submitted' })).toBeInTheDocument()
     expect(screen.getByText(/2 photos were sent to Friend Studios from another phone on 8 Dec\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Your picks on this phone were included\./)).toBeInTheDocument()
+    expect(screen.getByText('Want to change something? Ask the studio to reopen the selection.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Message Friend Studios' })).toHaveAttribute('href', 'https://wa.me/919876543210')
     expect(screen.getByRole('link', { name: 'View the selection' })).toHaveAttribute('href', `/s/${TOKEN}/review`)
+  })
+
+  it('says which picks on this phone missed the selection, and how to add them', async () => {
+    // Picked offline; another phone sent the selection before these synced.
+    const queue = idbPickQueue(globalThis.indexedDB)
+    await queue.put(TOKEN, { photoId: 'H4', status: 'picked', at: '2026-12-08T15:40:00Z', before: 'unseen' })
+    await queue.put(TOKEN, { photoId: 'H5', status: 'picked', at: '2026-12-08T15:41:00Z', before: 'unseen' })
+    view = sentView(false)
+    await show(`/s/${TOKEN}`)
+    expect(
+      await screen.findByText(
+        '2 picks on this phone hadn’t synced yet and weren’t included. Ask Friend Studios to reopen the selection, then open this link again to add them.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/were included\./)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Want to change something/)).not.toBeInTheDocument()
+  })
+
+  it('counts other changes as changes, and one as one', async () => {
+    await idbPickQueue(globalThis.indexedDB).put(TOKEN, { photoId: 'H4', status: 'maybe', at: '2026-12-08T15:40:00Z', before: 'unseen' })
+    view = sentView(false)
+    await show(`/s/${TOKEN}`)
+    expect(
+      await screen.findByText(
+        '1 change on this phone hadn’t synced yet and wasn’t included. Ask Friend Studios to reopen the selection, then open this link again to add it.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('shows the sent selection without changing it', async () => {

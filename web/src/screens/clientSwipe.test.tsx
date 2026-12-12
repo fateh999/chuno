@@ -7,6 +7,7 @@ import * as photoCache from '../components/photoCache'
 import { FALLBACK_CONFIG, type AppConfig } from '../config'
 import { firstUnseen, pickDelta, queueChange, type PickChange, type SwipePhoto, type SwipePhotos } from '../picks'
 import { SIGNED_OUT } from '../session'
+import { idbPickQueue } from '../pickQueue'
 import { POLL_MS } from '../usePickSync'
 
 const reply = (status: number, body?: unknown) => Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status }))
@@ -204,6 +205,19 @@ describe('Swipe to pick', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('Picks the server refused', () => {
+  it('keeps them on the phone, to send if the studio reopens the selection', async () => {
+    picksReply = () => reply(409, { error: 'Your family already sent the selection. Ask the studio to reopen it to make changes.' })
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Select photo' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your family already sent the selection.')
+    // Give a delete time to finish, if one was started.
+    await new Promise((r) => setTimeout(r, 50))
+    const kept = await idbPickQueue(globalThis.indexedDB).load(TOKEN)
+    expect(kept.map((c) => `${c.photoId}:${c.status}`)).toEqual(['H2:picked'])
   })
 })
 
