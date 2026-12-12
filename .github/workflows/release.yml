@@ -1,9 +1,11 @@
-# Ships a release when a tag like v1.2.3 is pushed:
+# Ships a release for a tag like v1.2.3, when release-please calls it after
+# its release PR is merged (release-please.yml), or when the tag is pushed:
 #   1. builds the frontend and moves the tag onto a release commit that holds
 #      it, so `go get github.com/fateh999/chuno@v1.2.3` gets the built UI
 #   2. builds the image for linux/amd64 and linux/arm64 and pushes
 #      ghcr.io/<owner>/chuno:v1.2.3 and :latest (not for pre-releases)
 #   3. creates the GitHub Release with generated notes, unless one exists
+#      (release-please makes its own, with the changelog)
 #
 # Every step can run again for the same tag without breaking anything.
 name: Release
@@ -11,23 +13,38 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag, like v1.2.3
+        required: true
+        type: string
+      sha:
+        description: The commit the tag was made at
+        required: true
+        type: string
 
 permissions:
   contents: write # move the tag, create the release
   packages: write # push to ghcr.io
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.ref_name }}
+  TAG: ${{ inputs.tag || github.ref_name }}
+  # The tagged commit. On a re-run the tag has moved onto the release commit,
+  # so this stays the commit it was first made at.
+  SOURCE_SHA: ${{ inputs.sha || github.sha }}
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SOURCE_SHA }}
 
       - uses: actions/setup-node@v7
         with:
@@ -48,12 +65,12 @@ jobs:
         run: |
           git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
           tagged=$(git rev-parse "${TAG}^{commit}")
-          if [ "$tagged" != "$GITHUB_SHA" ]; then
-            if [ "$(git rev-parse "${tagged}^")" = "$GITHUB_SHA" ] && git cat-file -e "${tagged}:web/dist/app/index.html"; then
+          if [ "$tagged" != "$SOURCE_SHA" ]; then
+            if [ "$(git rev-parse "${tagged}^")" = "$SOURCE_SHA" ] && git cat-file -e "${tagged}:web/dist/app/index.html"; then
               echo "The tag already points at a release commit with the UI. Nothing to do."
               exit 0
             fi
-            echo "::error::Tag ${TAG} moved to ${tagged}, which is not a release commit of ${GITHUB_SHA}."
+            echo "::error::Tag ${TAG} moved to ${tagged}, which is not a release commit of ${SOURCE_SHA}."
             exit 1
           fi
           git config user.name "github-actions[bot]"
@@ -68,9 +85,10 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}
-          # {{raw}} keeps the v: ghcr.io/<owner>/chuno:v1.2.3.
+          # {{raw}} keeps the v: ghcr.io/<owner>/chuno:v1.2.3. value names the
+          # tag, because a call from release-please runs on main, not the tag.
           # latest is added automatically, except for tags like v1.2.3-rc.1.
-          tags: type=semver,pattern={{raw}}
+          tags: type=semver,pattern={{raw}},value=${{ env.TAG }}
 
       - uses: docker/setup-buildx-action@v4
 
@@ -94,11 +112,10 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # release-please may be added later. It creates the GitHub Release (with
-      # its own changelog) and the tag itself, and that tag still runs this
-      # workflow if release-please pushes it with a PAT or app token. So: if a
-      # release for this tag already exists, keep it as it is; otherwise
-      # create one with GitHub's generated notes.
+      # release-please creates the GitHub Release with its changelog before
+      # calling this workflow. So: if a release for this tag already exists,
+      # keep it as it is; otherwise (a tag pushed by hand) create one with
+      # GitHub's generated notes.
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
