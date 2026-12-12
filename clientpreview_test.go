@@ -74,6 +74,15 @@ func TestClientPreview(t *testing.T) {
 		t.Errorf("devices on the gallery page = %d, want the family's phone only", page.Devices)
 	}
 
+	// Once the family has sent their picks, the preview still says it's one.
+	a.submit(token, phoneA, ck)
+	if v := a.clientOpen(pv, phoneB, nil); !v.Preview || v.State != clientSubmitted || v.Submission == nil {
+		t.Errorf("preview after submit = %+v", v)
+	}
+	if v := a.clientOpen(token, phoneA, ck); v.Preview {
+		t.Error("the family's own view says preview")
+	}
+
 	// Only people who manage the gallery can preview.
 	if rec := a.get("/api/galleries/"+id+"/preview", a.member(owner, "up@example.com", auth.RoleUploader)); rec.Code != http.StatusForbidden {
 		t.Errorf("uploader preview = %d", rec.Code)

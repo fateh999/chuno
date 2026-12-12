@@ -238,6 +238,8 @@ func daysLeft(expires, now time.Time) int {
 func (c *clientAPI) view(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, unlocked bool, device pgtype.UUID, now time.Time) (clientView, error) {
 	v := clientView{
 		State: clientState(row, unlocked, now), Name: row.Name, EventType: row.EventType, AlbumLimit: int(row.AlbumLimit),
+		// Every screen says it's a preview, the sent and expired ones too.
+		Preview: previewing(r),
 	}
 	if row.PhotosRemovedAt.Valid {
 		v.PhotosRemovedAt = &row.PhotosRemovedAt.Time
@@ -275,7 +277,6 @@ func (c *clientAPI) view(r *http.Request, q *dbgen.Queries, row dbgen.Gallery, u
 		v.Functions = append(v.Functions, clientFunction{ID: id, Name: f.Name, Photos: f.Photos, Seen: sel.Seen[id]})
 		v.Photos += f.Photos
 	}
-	v.Preview = previewing(r)
 	if device.Valid && !v.Preview {
 		if v.Returning, err = q.OpenClientDevice(r.Context(), dbgen.OpenClientDeviceParams{GalleryID: row.ID, DeviceID: device}); err != nil {
 			return v, err
