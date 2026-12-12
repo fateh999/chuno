@@ -295,13 +295,17 @@ func (g *galleriesAPI) uploadLinks(w http.ResponseWriter, r *http.Request) {
 				ids[i] = pid.String()
 			}
 		}
-		u, err := q.StorageUsage(r.Context())
-		if err != nil {
-			return err
-		}
-		if overLimit(u.Bytes, adding, limits.MaxStorageGB) {
-			t.blocked = fmt.Sprintf(msgUploadFull, limits.MaxStorageGB)
-			return nil
+		// Usage adds up every stored photo, so it's read only when there is a
+		// limit to check.
+		if limits.MaxStorageGB > 0 {
+			u, err := q.StorageUsage(r.Context())
+			if err != nil {
+				return err
+			}
+			if overLimit(u.Bytes, adding, limits.MaxStorageGB) {
+				t.blocked = fmt.Sprintf(msgUploadFull, limits.MaxStorageGB)
+				return nil
+			}
 		}
 		return q.MarkUploading(r.Context(), id)
 	})

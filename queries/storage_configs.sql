@@ -36,14 +36,15 @@ RETURNING *;
 -- name: StorageUsage :one
 -- Usage on the Storage card, from our own records: every copy of every photo
 -- still in the bucket. Photos removed by the cleanup (#29) keep their rows
--- for the selection, but no longer count.
+-- for the selection, but no longer count. One pass over photos_bytes_idx,
+-- gallery by gallery: galleries whose photos are gone cost nothing.
 SELECT
-    (SELECT coalesce(sum(p.bytes_400 + p.bytes_1600 + coalesce(p.bytes_3000, 0)), 0)
-        FROM photos p JOIN galleries g ON g.id = p.gallery_id
-        WHERE g.photos_removed_at IS NULL)::bigint AS bytes,
-    (SELECT count(*) FROM photos p JOIN galleries g ON g.id = p.gallery_id
-        WHERE g.photos_removed_at IS NULL)::bigint AS photos,
-    (SELECT count(*) FROM galleries WHERE status <> 'closed' AND deleted_at IS NULL)::bigint AS galleries;
+    coalesce(sum(p.bytes_400 + p.bytes_1600 + coalesce(p.bytes_3000, 0)), 0)::bigint AS bytes,
+    count(p.gallery_id)::bigint AS photos,
+    (SELECT count(*) FROM galleries WHERE status <> 'closed' AND deleted_at IS NULL)::bigint AS galleries
+FROM galleries g
+LEFT JOIN photos p ON p.gallery_id = g.id
+WHERE g.photos_removed_at IS NULL;
 
 -- name: RekeyStorageConfigs :execrows
 -- After a restore on a new install: the keys just used to reach the bucket
