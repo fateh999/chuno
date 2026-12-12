@@ -148,7 +148,7 @@ Pull the new image and restart; database updates run by themselves. The steps fo
 
 ### Publishing the Railway template
 
-The template is live: its code is `Xe6bBA`, and the buttons above use it. Edit it in Railway under **Workspace settings → Templates**. These steps rebuild it from scratch if it's ever lost.
+The template is published at [railway.com/deploy/chuno](https://railway.com/deploy/chuno): its code is `Xe6bBA`, and the buttons above use it. Edit it in Railway under **Workspace settings → Templates**. These steps rebuild it from scratch if it's ever lost.
 
 Railway templates are made in Railway's dashboard, not from a file in the repository. Do this once, signed in to the Railway account that should own the template:
 
@@ -178,7 +178,7 @@ Railway templates are made in Railway's dashboard, not from a file in the reposi
    - Leave the start command empty. The image starts `chuno serve`, which updates the database first, so no pre-deploy command is needed.
 6. Choose **Create Template**. Railway opens the Templates page.
 7. Copy the template's link, `https://railway.com/new/template/<code>`, and put that code in the Railway buttons in this file and in the README. The link works as it is; publishing is only needed to list Chuno in Railway's marketplace.
-8. Optional: choose **Publish** next to the template. Name: `Chuno`. Description: "Photo selection for wedding photographers: families swipe to pick album photos." Category: Other. Add the README text if asked (the first lines of this repository's README work).
+8. Optional: choose **Publish** next to the template. Name: `Chuno`. Description (75 characters at most): "Photo selection for wedding photographers: families swipe to pick photos". Category: Other. The overview needs Railway's sections: "Deploy and Host Chuno with Railway", "About Hosting Chuno", "Common Use Cases", "Dependencies for Chuno Hosting" and "Why Deploy Chuno on Railway?".
 9. Test it: deploy the template into a new project, open the address and check that the Setup screen shows and the setup code is in the **Deploy Logs**. Then delete the test project.
 
 > [!NOTE]
