@@ -1545,9 +1545,11 @@ a.auth-link { text-decoration: none; }
 .review-head h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.4px; }
 .review-head > span > span { font-size: 13px; color: var(--md-on-surface-variant); }
 .review-filters { display: flex; gap: 2px; flex-shrink: 0; }
-.review-filters > button { height: 44px; padding: 0 16px; border: none; border-radius: 8px; background: var(--md-surface-high); color: var(--md-on-surface); font-size: 14px; font-weight: 650; flex: 1 1 0; cursor: pointer; white-space: nowrap; }
+/* Each button as wide as its label, sharing the spare room: All keeps its share. On a narrow phone the counts shrink and cut with … before the row can overflow. */
+.review-filters > button { height: 44px; padding: 0 16px; border: none; border-radius: 8px; background: var(--md-surface-high); color: var(--md-on-surface); font-size: 14px; font-weight: 650; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; cursor: pointer; white-space: nowrap; }
 .review-filters > button:first-child { border-radius: 999px 8px 8px 999px; }
-.review-filters > button:last-child { border-radius: 8px 999px 999px 8px; flex: 0 0 auto; }
+.review-filters > button:last-child { border-radius: 8px 999px 999px 8px; flex-shrink: 0; }
+@media (max-width: 359px) { .review-filters > button { padding: 0 10px; font-size: 13px; } }
 .review-filters > button[aria-pressed='true'] { background: var(--md-primary); color: var(--md-on-primary); }
 .review-scroll { flex-grow: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 .review-grid { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
