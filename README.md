@@ -6,9 +6,6 @@ Chuno is a photo selection tool for wedding photographers. You upload a wedding,
 
 Self-hosted, open source (AGPL), one Docker image. One install = one studio.
 
-> [!NOTE]
-> **Chuno isn't released yet.** The deploy buttons and the Docker image work once v1 ships. Follow progress in [ROADMAP.md](ROADMAP.md).
-
 <p>
   <img src="docs/images/client-welcome-390.webp" alt="The family opens the link: the studio's logo, the couple's names and Start selecting" width="32%">
   <img src="docs/images/client-swipe-390.webp" alt="Swiping on a phone: skip, Maybe or keep, with the album limit at the top" width="32%">
@@ -71,10 +68,9 @@ Family's phone ─────signed links───────┘
 
 ## Deploy
 
-> [!NOTE]
-> These buttons will work once v1 ships.
-
+<!-- Railway button: add it back once the template is published (docs/deploy.md, "Publishing the Railway template").
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=chuno)
+-->
 [![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/fateh999/chuno/tree/main)
 
 You need three things: somewhere to run the Docker image, a Postgres database, and an S3-compatible bucket for photos. Cloudflare R2 is recommended for the bucket, because it has no download fees. Railway and App Platform give you a web address; on your own server you need a domain.

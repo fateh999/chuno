@@ -43,7 +43,11 @@ You can give Chuno the four values as settings while deploying, or leave them em
 
 ## Railway
 
+The one-click Railway template is coming soon.
+
+<!-- Add the button back, and remove the line above, once the template is published (see "Publishing the Railway template" below).
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=chuno)
+-->
 
 1. Choose **Deploy on Railway** and sign in. The template adds two services: **Chuno** (the image) and **Postgres**.
 2. Fill in the S3 settings from [step 1](#1-set-up-the-bucket), or leave them empty and connect storage in the app. Everything else is filled in for you, including a random `SECRET_KEY`.
@@ -175,6 +179,6 @@ Railway templates are made in Railway's dashboard, not from a file in the reposi
    - **Deploy → Restart Policy:** On Failure.
    - Leave the start command empty. The image starts `chuno serve`, which updates the database first, so no pre-deploy command is needed.
 6. Choose **Create Template**. Railway opens the Templates page.
-7. Copy the template's link, `https://railway.com/new/template/<code>`. Replace `TEMPLATE_CODE` with that code in the Railway buttons in this file and in the README. The link works as it is; publishing is only needed to list Chuno in Railway's marketplace.
+7. Copy the template's link, `https://railway.com/new/template/<code>`. Replace `TEMPLATE_CODE` with that code in the Railway buttons in this file and in the README, and take the buttons out of their comments. The link works as it is; publishing is only needed to list Chuno in Railway's marketplace.
 8. Optional: choose **Publish** next to the template. Name: `Chuno`. Description: "Photo selection for wedding photographers: families swipe to pick album photos." Category: Other. Add the README text if asked (the first lines of this repository's README work).
 9. Test it: deploy the template into a new project, open the address and check that the Setup screen shows and the setup code is in the **Deploy Logs**. Then delete the test project.
