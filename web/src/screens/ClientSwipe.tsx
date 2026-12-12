@@ -25,6 +25,8 @@ const SWIPE_SHARE = 0.28
 const LEAVE_MS = 200
 
 const NO_PHOTOS: SwipePhoto[] = []
+/** The caption pill over the bottom of the card (.swipe-caption) and a gap above it: the watermark stays clear of it. */
+const CAPTION_CLEAR = 64
 
 /** The picks bar: a wavy line for the part picked, a flat track for the rest. */
 function PicksWave({ share }: { share: number }) {
@@ -113,7 +115,15 @@ function SwipeCard({
         onDrag(0)
       }}
     >
-      <WatermarkedPhoto src={photo.url} alt={photo.filename} watermark={watermark} fit="contain" lazy={false} className="swipe-photo" />
+      <WatermarkedPhoto
+        src={photo.url}
+        alt={photo.filename}
+        watermark={watermark}
+        fit="contain"
+        clearBottom={CAPTION_CLEAR}
+        lazy={false}
+        className="swipe-photo"
+      />
       {stamp && <span className={`swipe-stamp swipe-stamp-${hint}`}>{stamp}</span>}
       <div className="swipe-caption">
         <span>{photo.filename}</span>
@@ -379,7 +389,15 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
         )}
         {leave && (
           <div className={`swipe-card swipe-leave swipe-leave-${leave.dir}`} style={{ ['--from' as string]: `${leave.from}px` }} aria-hidden="true">
-            <WatermarkedPhoto src={leave.photo.url} alt="" watermark={view.watermark ?? true} fit="contain" lazy={false} className="swipe-photo" />
+            <WatermarkedPhoto
+              src={leave.photo.url}
+              alt=""
+              watermark={view.watermark ?? true}
+              fit="contain"
+              clearBottom={CAPTION_CLEAR}
+              lazy={false}
+              className="swipe-photo"
+            />
             <span className={`swipe-stamp swipe-stamp-${leave.photo.status}`}>{stampOf(leave.photo.status)}</span>
           </div>
         )}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { POSITIONS } from '../watermark'
-import { blockSize, fitPhoto, placeBlock, tileCentres, watermarkSizes } from './watermarkLayout'
+import { blockSize, fitPhoto, placeBlock, placementArea, tileCentres, watermarkSizes } from './watermarkLayout'
 
 const LAND = { width: 600, height: 400 }
 const PORT = { width: 400, height: 600 }
@@ -109,5 +109,29 @@ describe('fitPhoto', () => {
   it('contain shows the whole photo', () => {
     const at = fitPhoto({ width: 1200, height: 800 }, { width: 100, height: 100 }, 'contain')
     expect([at.x, at.y, at.width, at.height].map((v) => +v.toFixed(3))).toEqual([0, 16.667, 100, 66.667])
+  })
+})
+
+describe('placementArea (keep clear of a caption)', () => {
+  it('ends a tall photo above the caption', () => {
+    // A portrait photo fills a 700 px card; the caption takes its last 60 px.
+    expect(placementArea({ width: 400, height: 700 }, 0, 700, 60)).toEqual({ width: 400, height: 640 })
+  })
+  it('leaves a photo that ends above the caption alone', () => {
+    // A landscape photo letterboxed in the middle of the card.
+    expect(placementArea({ width: 400, height: 260 }, 220, 700, 60)).toEqual({ width: 400, height: 260 })
+  })
+  it('trims only the part under the caption', () => {
+    expect(placementArea({ width: 400, height: 500 }, 200, 700, 60)).toEqual({ width: 400, height: 440 })
+  })
+  it('uses the whole photo when too little would be left', () => {
+    expect(placementArea({ width: 400, height: 100 }, 600, 700, 60)).toEqual({ width: 400, height: 100 })
+  })
+  it('changes nothing with no caption', () => {
+    expect(placementArea({ width: 400, height: 700 }, 0, 700, 0)).toEqual({ width: 400, height: 700 })
+  })
+  it('lifts a bottom watermark above the caption', () => {
+    const y = placeBlock('bottom-right', placementArea({ width: 400, height: 700 }, 0, 700, 60), BLOCK).y
+    expect(y + BLOCK.height).toBeLessThanOrEqual(640)
   })
 })

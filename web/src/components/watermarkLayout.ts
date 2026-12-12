@@ -99,6 +99,17 @@ export function tileCentres(photo: Box): Point[] {
   return out
 }
 
+/**
+ * The part of the shown photo a single watermark is placed in: the shown
+ * area (from `top`, in a box `boxHeight` tall) without the last `clearBottom`
+ * pixels of the box, where something like a caption sits over the photo.
+ * When too little would be left, the whole shown area.
+ */
+export function placementArea(area: Box, top: number, boxHeight: number, clearBottom: number): Box {
+  const height = Math.min(area.height, boxHeight - clearBottom - top)
+  return height >= area.height / 2 ? { width: area.width, height } : area
+}
+
 /** Where a photo of natural size `image` is drawn in `frame`: filling it (cover) or whole (contain). */
 export function fitPhoto(image: Box, frame: Box, fit: 'cover' | 'contain'): Box & Point {
   const scale =
