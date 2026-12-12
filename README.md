@@ -68,9 +68,7 @@ Family's phone ─────signed links───────┘
 
 ## Deploy
 
-<!-- Railway button: add it back once the template is published (docs/deploy.md, "Publishing the Railway template").
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=chuno)
--->
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/Xe6bBA?utm_medium=integration&utm_source=button&utm_campaign=chuno)
 [![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/fateh999/chuno/tree/main)
 
 You need three things: somewhere to run the Docker image, a Postgres database, and an S3-compatible bucket for photos. Cloudflare R2 is recommended for the bucket, because it has no download fees. Railway and App Platform give you a web address; on your own server you need a domain.
