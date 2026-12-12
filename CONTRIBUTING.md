@@ -75,6 +75,8 @@ To build the image yourself: `docker build -t chuno .`
 
 A `v*` tag pushed by hand still runs `release.yml` on its own.
 
+Tags hold the source only. The image builds the web UI itself, but a Go program that imports Chuno (to use `chuno.Run` with its hooks) needs it built first: check out the tag, run `make web`, and point your `go.mod` at that checkout with a `replace` directive. Without it, the API works but every page shows a "web app not built" notice.
+
 **Tech:** Go (chi, pgx, sqlc, goose) · Postgres · React + Vite + TypeScript, built into the Go binary · distroless Docker image on GHCR.
 
 ## Tests

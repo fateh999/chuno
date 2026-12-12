@@ -1,11 +1,14 @@
 # Ships a release for a tag like v1.2.3, when release-please calls it after
 # its release PR is merged (release-please.yml), or when the tag is pushed:
-#   1. builds the frontend and moves the tag onto a release commit that holds
-#      it, so `go get github.com/fateh999/chuno@v1.2.3` gets the built UI
-#   2. builds the image for linux/amd64 and linux/arm64 and pushes
-#      ghcr.io/<owner>/chuno:v1.2.3 and :latest (not for pre-releases)
-#   3. creates the GitHub Release with generated notes, unless one exists
+#   1. builds the image for linux/amd64 and linux/arm64 (the Dockerfile builds
+#      the web UI) and pushes ghcr.io/<owner>/chuno:v1.2.3 and :latest (not
+#      for pre-releases)
+#   2. creates the GitHub Release with generated notes, unless one exists
 #      (release-please makes its own, with the changelog)
+#
+# The tag stays on the commit it was made at, on main: release-please finds
+# the last release by its tag's commit, so a tag off main would make it count
+# every commit again.
 #
 # Every step can run again for the same tag without breaking anything.
 name: Release
@@ -25,7 +28,7 @@ on:
         type: string
 
 permissions:
-  contents: write # move the tag, create the release
+  contents: write # create the release
   packages: write # push to ghcr.io
 
 concurrency:
@@ -34,8 +37,7 @@ concurrency:
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
-  # The tagged commit. On a re-run the tag has moved onto the release commit,
-  # so this stays the commit it was first made at.
+  # The tagged commit.
   SOURCE_SHA: ${{ inputs.sha || github.sha }}
 
 jobs:
@@ -45,40 +47,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.SOURCE_SHA }}
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Build the frontend
-        working-directory: web
-        run: npm ci && npm run build
-
-      # web/dist/app is gitignored, so normal commits never hold the build.
-      # Here we make one extra commit on top of the tagged commit that
-      # force-adds it, and point the tag at that commit. It is on no branch,
-      # so main stays free of build output. A tag pushed with GITHUB_TOKEN
-      # does not start this workflow again.
-      - name: Put the built UI in the tagged commit
-        run: |
-          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
-          tagged=$(git rev-parse "${TAG}^{commit}")
-          if [ "$tagged" != "$SOURCE_SHA" ]; then
-            if [ "$(git rev-parse "${tagged}^")" = "$SOURCE_SHA" ] && git cat-file -e "${tagged}:web/dist/app/index.html"; then
-              echo "The tag already points at a release commit with the UI. Nothing to do."
-              exit 0
-            fi
-            echo "::error::Tag ${TAG} moved to ${tagged}, which is not a release commit of ${SOURCE_SHA}."
-            exit 1
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add --force web/dist/app
-          git commit --quiet -m "chore(release): ${TAG} with the built web UI"
-          git tag --force --annotate "${TAG}" -m "${TAG}"
-          git push --force origin "refs/tags/${TAG}"
 
       - name: Image tags
         id: meta
