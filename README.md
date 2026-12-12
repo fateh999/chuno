@@ -126,6 +126,8 @@ Setup help covers the install only. After that, updates and running the server a
 
 Chuno is free and open source. If it saves your studio time, you can [buy me a coffee](https://buymeacoffee.com/fateh999).
 
+<a href="https://buymeacoffee.com/fateh999"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="50"></a>
+
 ---
 
 ## Contributing
