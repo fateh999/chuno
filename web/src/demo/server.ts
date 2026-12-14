@@ -2,13 +2,15 @@
 // PUTs to DemoBucket's upload links. Every other request goes to the real
 // fetch: only the demo's own static files are ever asked for.
 import { DemoBucket } from './bucket'
+import { clientRoutes } from './clientApi'
 import type { DemoDb } from './db'
 import { galleryRoutes } from './galleriesApi'
 import { fail, match, type Ctx, type Route } from './http'
 import { seed } from './seed'
 import { studioRoutes } from './studioApi'
+import { uploadRoutes } from './uploadsApi'
 
-const ROUTES: Route[] = [...studioRoutes, ...galleryRoutes]
+const ROUTES: Route[] = [...studioRoutes, ...galleryRoutes, ...uploadRoutes, ...clientRoutes]
 
 export interface DemoServer {
   db: DemoDb
