@@ -63,8 +63,21 @@ The MinIO console is at `http://localhost:9001` (user `chuno`, password `chuno-d
 | `make lint` | `go vet`, golangci-lint, TypeScript and ESLint |
 | `make build` | The web app, then one binary in `bin/chuno` |
 | `make sqlc` | Regenerate the database code after changing `migrations/` or `queries/` |
+| `make demo` | The browser-only demo, in `web/dist-demo` |
+| `make demo-serve` | The demo at `http://localhost:4173/chuno/` |
 
 To build the image yourself: `docker build -t chuno .`
+
+## Demo
+
+The public demo is the real web app running entirely in the browser, with nothing saved: every page load starts from the same sample studio, and a reload starts over. It needs no Go, Postgres or bucket.
+
+- The code is in `web/src/demo/`. It answers the app's `/api` requests in memory, with the same JSON as the Go handlers, and keeps uploads as `blob:` links. Features the demo can't have (backups, storage settings, the update check) are turned off through `GET /api/config`, as an install would. The screens have no demo code.
+- Sample photos and their credits are in `web/demo-public/`: Pexels photos, resized to 400 and 1600 px by `web/scripts/demo-photos.mjs`.
+- `make demo` builds it with `vite build --mode demo`, for `/chuno/` (set `DEMO_BASE` for another path). `npm run build` and the binary don't include it.
+- `.github/workflows/demo.yml` publishes it to GitHub Pages on every push to `main`, once Pages is on (Settings → Pages → Source: GitHub Actions).
+
+Changed an API response? Change the demo's handler to match: `web/src/demo/server.test.ts` and `app.test.tsx` run the demo's API against the real screens.
 
 ## Releases
 
