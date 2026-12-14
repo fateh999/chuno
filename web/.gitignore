@@ -3,3 +3,5 @@ node_modules
 *.log
 # Vite writes the build here; dist/.gitkeep stays so Go can embed dist/.
 /dist/app/
+# `make demo` writes the browser demo here (not embedded in the binary).
+/dist-demo/

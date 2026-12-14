@@ -1,0 +1,32 @@
+/* The demo's links (DemoLinks), at the right of the "Demo: nothing is saved" notice. */
+.site-notice {
+  padding-right: calc(var(--demo-links, 0px) + 8px);
+}
+.demo-links {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  padding: 7px 8px;
+  font-size: 13px;
+}
+.demo-links a {
+  padding: 7px 8px;
+  border-radius: 12px;
+  color: var(--md-on-tertiary-container);
+}
+.demo-links a:first-child:not(:last-child) {
+  font-weight: 600;
+}
+.demo-short {
+  display: none;
+}
+@media (max-width: 599px) {
+  .demo-long {
+    display: none;
+  }
+  .demo-short {
+    display: inline;
+  }
+}
