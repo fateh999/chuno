@@ -9,6 +9,8 @@ Chuno is a photo selection tool for wedding photographers. You upload a wedding,
 
 Self-hosted, open source (AGPL), one Docker image. One install = one studio.
 
+**[Try the demo →](https://fateh999.github.io/chuno/)** It runs in your browser with a sample studio: swipe as the family, then see the picks as the photographer. Nothing is saved; reload to start over.
+
 <p>
   <img src="docs/images/client-welcome-390.webp" alt="The family opens the link: the studio's logo, the couple's names and Start selecting" width="32%">
   <img src="docs/images/client-swipe-390.webp" alt="Swiping on a phone: skip, Maybe or keep, with the album limit at the top" width="32%">
