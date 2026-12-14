@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.2.0](https://github.com/fateh999/chuno/compare/v1.1.0...v1.2.0) (2026-12-14)
+
+
+### Features
+
+* **web:** add the browser demo's sample studio and photos ([#149](https://github.com/fateh999/chuno/issues/149)) ([498d150](https://github.com/fateh999/chuno/commit/498d1506bb655794153151087c05acf6312ea4e6))
+* **web:** answer client links and uploads in memory for the demo ([#151](https://github.com/fateh999/chuno/issues/151)) ([092b89e](https://github.com/fateh999/chuno/commit/092b89e681c515f9941f2b63d963b84c67b9970c))
+* **web:** answer the studio and gallery API in memory for the demo ([#150](https://github.com/fateh999/chuno/issues/150)) ([244fbb6](https://github.com/fateh999/chuno/commit/244fbb61a3b4560610bf211e41f48fa171b1a0ca))
+* **web:** show the studio's logo as the browser tab icon ([#148](https://github.com/fateh999/chuno/issues/148)) ([86e7ab7](https://github.com/fateh999/chuno/commit/86e7ab77299d82b9b2fc1a58c4116935cdaf6d89))
+
 ## [1.1.0](https://github.com/fateh999/chuno/compare/v1.0.2...v1.1.0) (2026-12-14)
 
 
