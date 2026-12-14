@@ -51,14 +51,15 @@ export const FALLBACK_CONFIG: AppConfig = {
   siteNotice: '',
 }
 
-export async function loadConfig(fetchFn: typeof fetch = fetch): Promise<AppConfig> {
+/** GET /api/config; without an answer, the fallback. */
+export async function loadConfig(fetchFn: typeof fetch = fetch, fallback = FALLBACK_CONFIG): Promise<AppConfig> {
   try {
     const res = await fetchFn('/api/config', { headers: { Accept: 'application/json' } })
     if (!res.ok) throw new Error(`GET /api/config: ${res.status}`)
     return (await res.json()) as AppConfig
   } catch (err) {
     console.error(err)
-    return FALLBACK_CONFIG
+    return fallback
   }
 }
 
@@ -75,7 +76,7 @@ export const ConfigContext = createContext<AppConfig>(FALLBACK_CONFIG)
 
 export const useConfig = () => useContext(ConfigContext)
 
-/** Loads /api/config again, after branding is saved. */
+/** Loads /api/config and the session again, after something they hold is saved. */
 export const ReloadConfigContext = createContext<() => Promise<void>>(async () => {})
 
 export const useReloadConfig = () => useContext(ReloadConfigContext)

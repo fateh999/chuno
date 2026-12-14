@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button, Card, Chip, Field } from '../components/ui'
+import { useReloadConfig } from '../config'
 import { getJSON, nav, postJSON, type ApiError, type Session } from '../session'
 import { timeAgo } from '../time'
 
@@ -73,7 +74,7 @@ function FormMessage({ error, done }: { error: string | null; done: string | nul
 }
 
 function Profile({ user }: { user: NonNullable<Session['user']> }) {
-  const form = useForm('/api/account/profile', { name: user.name, email: user.email })
+  const form = useForm('/api/account/profile', { name: user.name, email: user.email }, useReloadConfig())
   return (
     <Card title="Profile">
       <form className="card-form" onSubmit={form.submit} noValidate>

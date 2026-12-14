@@ -38,14 +38,15 @@ export interface Checklist {
 
 export const SIGNED_OUT: Session = { user: null, setupOpen: false }
 
-export async function loadSession(fetchFn: typeof fetch = fetch): Promise<Session> {
+/** GET /api/session; without an answer, the fallback. */
+export async function loadSession(fetchFn: typeof fetch = fetch, fallback = SIGNED_OUT): Promise<Session> {
   try {
     const res = await fetchFn('/api/session', { headers: { Accept: 'application/json' } })
     if (!res.ok) throw new Error(`GET /api/session: ${res.status}`)
     return (await res.json()) as Session
   } catch (err) {
     console.error(err)
-    return SIGNED_OUT
+    return fallback
   }
 }
 
@@ -148,5 +149,5 @@ export function redirectFor(path: string, session: Session, setupEnabled: boolea
   return setupOpen ? '/setup' : '/login'
 }
 
-/** Full-page navigation, so the app reloads with the new session. Tests replace it. */
+/** Goes to a page. A page load, until startRouting makes moves within an area instant. Tests replace it. */
 export const nav = { go: (path: string) => window.location.assign(path) }
