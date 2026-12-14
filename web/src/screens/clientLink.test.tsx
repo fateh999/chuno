@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import { deviceId, type ClientView } from '../client'
@@ -101,6 +101,19 @@ describe('Client link', () => {
     expect(screen.queryByText(/Chuno/)).toBeNull()
     expect(screen.getByText(/This gallery saves only your picks/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Message/ })).toBeNull()
+  })
+
+  it('keeps every digit typed before the screen catches up', async () => {
+    serve({ open: () => [200, locked], pin: () => [200, open], start: () => [204] })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Start selecting' }))
+    await screen.findByText('Enter the 4-digit PIN Friend Studios sent you')
+    // Four keys in one go, as a fast typist or a pasted PIN does: no render in between.
+    act(() => {
+      for (const key of ['4', '8', '2', '1']) window.dispatchEvent(new KeyboardEvent('keydown', { key }))
+    })
+    await waitFor(() => expect(go).toHaveBeenCalledWith(`/s/${TOKEN}/pick`))
+    expect(posts.find((p) => p.action === 'pin')?.body.pin).toBe('4821')
   })
 
   it('asks for the PIN, shows a wrong one, then lets the phone in', async () => {
