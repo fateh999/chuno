@@ -46,6 +46,7 @@ Empty means no limit. Each must be a whole number above 0.
 |---|---|---|
 | `MAX_ACTIVE_GALLERIES` | empty | Most galleries open at once. Making one more asks you to close one first. |
 | `MAX_STORAGE_GB` | empty | Most photo storage, in GB. Uploads that would go over it are refused. |
+| `MAX_LINK_EXPIRY_DAYS` | empty | Most days a client link can be set to work, up to 365 (which is also the limit when empty). **+7 days** can extend a link again and again, but never further than this from today. |
 
 ## Network and database
 

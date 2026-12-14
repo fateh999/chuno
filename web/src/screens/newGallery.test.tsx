@@ -51,6 +51,7 @@ const ready: GalleriesResponse = {
   counts: { active: 0, waiting: 0, ready: 0 },
   usage: { bytes: 0, photos: 0, galleries: 0 },
   limitGB: 0,
+  maxExpiryDays: 365,
   blocked: '',
   storageConnected: true,
 }
@@ -113,8 +114,22 @@ describe('New gallery', () => {
     expect(screen.getByLabelText('Couple or gallery name')).toHaveAccessibleDescription(MSG.name)
     expect(screen.getByLabelText('Event date')).toHaveAccessibleDescription(MSG.eventDate)
     expect(screen.getByLabelText('Album limit')).toHaveAccessibleDescription(MSG.albumLimit)
-    expect(screen.getByLabelText('Days')).toHaveAccessibleDescription(MSG.expiryDays)
+    expect(screen.getByLabelText('Days')).toHaveAccessibleDescription(MSG.expiryDays(365))
     expect(screen.getByLabelText('Album limit')).toHaveAttribute('aria-invalid', 'true')
+    expect(posted()).toBeUndefined()
+  })
+
+  it('offers only expiries the server takes', async () => {
+    routes({ '/api/galleries': [() => reply(200, { ...ready, maxExpiryDays: 10 })] })
+    open()
+    expect(await screen.findByRole('radio', { name: '7 days' })).toBeChecked()
+    expect(screen.queryByRole('radio', { name: '15 days' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: '30 days' })).toBeNull()
+    await userEvent.click(screen.getByRole('radio', { name: 'Custom' }))
+    expect(screen.getByText('From 1 to 10 days')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Days'), '11')
+    await userEvent.click(screen.getByRole('button', { name: 'Create & add photos' }))
+    expect(screen.getByLabelText('Days')).toHaveAccessibleDescription(MSG.expiryDays(10))
     expect(posted()).toBeUndefined()
   })
 
@@ -186,12 +201,12 @@ describe('New gallery', () => {
   })
 
   it('checks the form like the server', () => {
-    const ok = { name: 'A', eventDate: '2026-12-05', albumLimit: '1', customDays: '', custom: false }
+    const ok = { name: 'A', eventDate: '2026-12-05', albumLimit: '1', customDays: '', custom: false, maxDays: 365 }
     expect(checkGallery(ok)).toEqual({})
     expect(checkGallery({ ...ok, name: 'é'.repeat(101) })).toEqual({ name: MSG.nameLong })
     expect(checkGallery({ ...ok, albumLimit: '10001' })).toEqual({ albumLimit: MSG.albumLimit })
     expect(checkGallery({ ...ok, albumLimit: '2.5' })).toEqual({ albumLimit: MSG.albumLimit })
     expect(checkGallery({ ...ok, custom: true, customDays: '365' })).toEqual({})
-    expect(checkGallery({ ...ok, custom: true, customDays: '0' })).toEqual({ expiryDays: MSG.expiryDays })
+    expect(checkGallery({ ...ok, custom: true, customDays: '0' })).toEqual({ expiryDays: MSG.expiryDays(365) })
   })
 })

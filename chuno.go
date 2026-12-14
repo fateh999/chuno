@@ -34,7 +34,7 @@ type Options struct {
 	StudioResolver StudioResolver
 
 	// Limits returns the limits for a request.
-	// Default: MAX_ACTIVE_GALLERIES and MAX_STORAGE_GB.
+	// Default: MAX_ACTIVE_GALLERIES, MAX_STORAGE_GB and MAX_LINK_EXPIRY_DAYS.
 	Limits LimitsFunc
 
 	// ExtraRoutes adds more HTTP routes. Default: none.
@@ -55,6 +55,9 @@ type LimitsFunc func(r *http.Request) (Limits, error)
 type Limits struct {
 	MaxActiveGalleries int
 	MaxStorageGB       int
+	// MaxLinkExpiryDays is the most days ahead a client link can be set to
+	// close. Never more than 365.
+	MaxLinkExpiryDays int
 }
 
 // withDefaults fills every empty hook with its default.
@@ -64,7 +67,7 @@ func (o Options) withDefaults(cfg *config.Config) Options {
 		o.StudioResolver = func(*http.Request) (string, error) { return schema, nil }
 	}
 	if o.Limits == nil {
-		l := Limits{MaxActiveGalleries: cfg.MaxActiveGalleries, MaxStorageGB: cfg.MaxStorageGB}
+		l := Limits{MaxActiveGalleries: cfg.MaxActiveGalleries, MaxStorageGB: cfg.MaxStorageGB, MaxLinkExpiryDays: cfg.MaxLinkExpiryDays}
 		o.Limits = func(*http.Request) (Limits, error) { return l, nil }
 	}
 	return o

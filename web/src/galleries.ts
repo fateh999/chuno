@@ -49,6 +49,8 @@ export interface GalleriesResponse {
   counts: { active: number; waiting: number; ready: number }
   usage: { bytes: number; photos: number; galleries: number }
   limitGB: number
+  /** The longest a new link can be set to work. */
+  maxExpiryDays: number
   /** Why a new gallery can't be made now; empty when it can. */
   blocked: string
   storageConnected: boolean
@@ -82,7 +84,7 @@ export const MSG = {
   nameLong: 'Keep the name under 100 characters.',
   eventDate: 'Pick the event date.',
   albumLimit: 'Enter a number from 1 to 10,000.',
-  expiryDays: 'Enter a number of days from 1 to 365.',
+  expiryDays: (max: number) => `Enter a number of days from 1 to ${max}.`,
 }
 
 export interface GalleryForm {
@@ -92,6 +94,7 @@ export interface GalleryForm {
   /** Only used with the Custom expiry. */
   customDays: string
   custom: boolean
+  maxDays: number
 }
 
 export type FormErrors = Partial<Record<'name' | 'eventDate' | 'albumLimit' | 'expiryDays', string>>
@@ -106,7 +109,7 @@ export function checkGallery(f: GalleryForm): FormErrors {
   else if ([...name].length > 100) errors.name = MSG.nameLong
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.eventDate)) errors.eventDate = MSG.eventDate
   if (!wholeIn(f.albumLimit, 1, 10000)) errors.albumLimit = MSG.albumLimit
-  if (f.custom && !wholeIn(f.customDays, 1, 365)) errors.expiryDays = MSG.expiryDays
+  if (f.custom && !wholeIn(f.customDays, 1, f.maxDays)) errors.expiryDays = MSG.expiryDays(f.maxDays)
   return errors
 }
 

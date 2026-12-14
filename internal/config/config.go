@@ -28,9 +28,10 @@ type Config struct {
 	BackupsEnabled          bool
 	SetupCodeEnabled        bool
 
-	// MaxActiveGalleries and MaxStorageGB are 0 when there is no limit.
+	// These are 0 when there is no limit.
 	MaxActiveGalleries int
 	MaxStorageGB       int
+	MaxLinkExpiryDays  int
 
 	TrustedProxy bool
 	SiteNotice   string
@@ -77,6 +78,7 @@ func Load(getenv func(string) string) (*Config, error) {
 
 		MaxActiveGalleries: p.limit("MAX_ACTIVE_GALLERIES"),
 		MaxStorageGB:       p.limit("MAX_STORAGE_GB"),
+		MaxLinkExpiryDays:  p.limit("MAX_LINK_EXPIRY_DAYS"),
 
 		TrustedProxy: p.boolean("TRUSTED_PROXY", false),
 		SiteNotice:   p.get("SITE_NOTICE"),

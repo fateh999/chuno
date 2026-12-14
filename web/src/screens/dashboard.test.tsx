@@ -81,6 +81,7 @@ const list: GalleriesResponse = {
   counts: { active: 4, waiting: 2, ready: 1 },
   usage: { bytes: 3.2e9, photos: 9640, galleries: 4 },
   limitGB: 0,
+  maxExpiryDays: 365,
   blocked: '',
   storageConnected: true,
 }

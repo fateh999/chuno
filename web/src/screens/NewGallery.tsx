@@ -80,6 +80,7 @@ export function NewGallery({ onLogout }: { onLogout: () => void }) {
   const [albumLimit, setAlbumLimit] = useState('300')
   const [expiry, setExpiry] = useState<Expiry>('15')
   const [customDays, setCustomDays] = useState('')
+  const [maxDays, setMaxDays] = useState(365)
   const [pin, setPin] = useState(false)
   const [watermark, setWatermark] = useState(true)
   const [fullQuality, setFullQuality] = useState(false)
@@ -91,11 +92,15 @@ export function NewGallery({ onLogout }: { onLogout: () => void }) {
   const canStorage = useCan('storage.manage')
   const storageEditable = useFeature('storageSettingsEditable')
 
-  // Say up front when a gallery can't be made (no storage, or the limit).
+  // Say up front when a gallery can't be made (no storage, or the limit), and offer only expiries the server takes.
   useEffect(() => {
     let live = true
     void getJSON<GalleriesResponse>('/api/galleries').then((res) => {
-      if (live && 'data' in res && res.data.blocked) setBlocked(res.data)
+      if (!live || !('data' in res)) return
+      if (res.data.blocked) setBlocked(res.data)
+      const max = res.data.maxExpiryDays
+      setMaxDays(max)
+      setExpiry((e) => (e === 'custom' || Number(e) <= max ? e : max >= 7 ? '7' : 'custom'))
     })
     return () => {
       live = false
@@ -105,7 +110,7 @@ export function NewGallery({ onLogout }: { onLogout: () => void }) {
   async function submit(e: FormEvent) {
     e.preventDefault()
     const custom = expiry === 'custom'
-    const found = checkGallery({ name, eventDate, albumLimit, customDays, custom })
+    const found = checkGallery({ name, eventDate, albumLimit, customDays, custom, maxDays })
     setErrors(found)
     setFormError('')
     if (Object.keys(found).length) return
@@ -183,7 +188,7 @@ export function NewGallery({ onLogout }: { onLogout: () => void }) {
               </div>
               <SegmentedGroup
                 label="Link expires after"
-                options={EXPIRY}
+                options={EXPIRY.filter((e) => e.value === 'custom' || Number(e.value) <= maxDays)}
                 value={expiry}
                 onChange={setExpiry}
                 hint="Counted from when you first share a link"
@@ -195,10 +200,10 @@ export function NewGallery({ onLogout }: { onLogout: () => void }) {
                     type="number"
                     inputMode="numeric"
                     min={1}
-                    max={365}
+                    max={maxDays}
                     value={customDays}
                     onChange={(e) => setCustomDays(e.target.value)}
-                    hint="From 1 to 365 days"
+                    hint={`From 1 to ${maxDays} days`}
                     error={err('expiryDays')}
                   />
                 </div>

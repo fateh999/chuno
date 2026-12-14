@@ -3,6 +3,7 @@ import { COOKIE_PATH } from '../components/cookie'
 import { Icon } from '../components/Icon'
 import { AppShell } from '../components/navigation'
 import { Button, Card, Chip } from '../components/ui'
+import { useFeature } from '../config'
 import { eventLabel } from '../galleries'
 import { getJSON, nav, requestJSON, useCan } from '../session'
 import { uploadApi, type UploadStatus } from '../upload/api'
@@ -138,6 +139,8 @@ function FailedCard({ failed, onRetry, retrying }: { failed: Progress['failed'];
 
 /** Storage: what this upload added (none before an upload starts) and the total. */
 function StorageCard({ added, used, limitGB }: { added?: number; used: number; limitGB: number }) {
+  // When the server fixes the storage, the studio may not be the one paying for it.
+  const ownBill = useFeature('storageSettingsEditable')
   const total = limitGB ? `${sizeText(used)} of ${n(limitGB)} GB used.` : `${sizeText(used)} used in total.`
   return (
     <Card title="Storage" tight>
@@ -150,7 +153,12 @@ function StorageCard({ added, used, limitGB }: { added?: number; used: number; l
           <b>+{sizeText(added)}</b> to your bucket
         </span>
       )}
-      <span className="muted">{added === undefined ? '' : `${total} `}Your storage provider bills you directly.</span>
+      {(added !== undefined || ownBill) && (
+        <span className="muted">
+          {added !== undefined && `${total} `}
+          {ownBill && 'Your storage provider bills you directly.'}
+        </span>
+      )}
     </Card>
   )
 }

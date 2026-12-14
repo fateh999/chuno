@@ -3,6 +3,7 @@ package chuno
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 
 // Messages on the gallery settings page.
 const (
+	msgExtendMax  = "Links can be open for at most %d days from today."
 	msgExpiryPast = "Pick a later date: the link would already be closed."
 )
 
@@ -57,14 +59,14 @@ type settingsRequest struct {
 
 // check returns the first bad field and its message for row's settings at
 // time now.
-func (req *settingsRequest) check(row dbgen.Gallery, now time.Time) (field, msg string) {
+func (req *settingsRequest) check(row dbgen.Gallery, limits Limits, now time.Time) (field, msg string) {
 	if req.AlbumLimit < 1 || req.AlbumLimit > maxAlbumLimit {
 		return "albumLimit", msgAlbumLimit
 	}
 	// Extending can take a link past the form's limit: keeping that is fine.
 	unchanged := req.ExpiryDays == int(row.ExpiryDays)
-	if !unchanged && (req.ExpiryDays < 1 || req.ExpiryDays > maxExpiryDays) {
-		return "expiryDays", msgExpiryDays
+	if !unchanged && (req.ExpiryDays < 1 || req.ExpiryDays > limits.expiryDays()) {
+		return "expiryDays", fmt.Sprintf(msgExpiryDays, limits.expiryDays())
 	}
 	if row.FirstSharedAt.Valid && !unchanged {
 		if exp := expiresAt(&row.FirstSharedAt.Time, req.ExpiryDays); !exp.After(now) {
@@ -83,8 +85,13 @@ func (g *galleriesAPI) saveSettings(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
+	limits, err := g.limits(r)
+	if err != nil {
+		g.serverError(w, r, err)
+		return
+	}
 	g.change(w, r, func(q *dbgen.Queries, row dbgen.Gallery) (dbgen.Gallery, error) {
-		if field, msg := req.check(row, time.Now()); msg != "" {
+		if field, msg := req.check(row, limits, time.Now()); msg != "" {
 			return row, errInvalid{field, msg}
 		}
 		pin := row.Pin

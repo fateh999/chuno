@@ -36,8 +36,8 @@ func TestDefaults(t *testing.T) {
 	if c.TrustedProxy {
 		t.Error("TrustedProxy should default to false")
 	}
-	if c.MaxActiveGalleries != 0 || c.MaxStorageGB != 0 {
-		t.Errorf("limits should default to none: %d, %d", c.MaxActiveGalleries, c.MaxStorageGB)
+	if c.MaxActiveGalleries != 0 || c.MaxStorageGB != 0 || c.MaxLinkExpiryDays != 0 {
+		t.Errorf("limits should default to none: %d, %d, %d", c.MaxActiveGalleries, c.MaxStorageGB, c.MaxLinkExpiryDays)
 	}
 	if c.S3.Configured() {
 		t.Error("S3 should not be configured")
@@ -65,6 +65,7 @@ func TestAllSet(t *testing.T) {
 		"SETUP_CODE_ENABLED":        "false",
 		"MAX_ACTIVE_GALLERIES":      "10",
 		"MAX_STORAGE_GB":            " 50 ",
+		"MAX_LINK_EXPIRY_DAYS":      "30",
 		"TRUSTED_PROXY":             "true",
 		"SITE_NOTICE":               "Maintenance tonight",
 		"DEV_RELEASES_API":          "http://127.0.0.1:9999/",
@@ -85,8 +86,8 @@ func TestAllSet(t *testing.T) {
 	if c.StorageSettingsEditable || c.UpdateCheck || c.BackupsEnabled || c.SetupCodeEnabled {
 		t.Errorf("switches should be false: %+v", c)
 	}
-	if c.MaxActiveGalleries != 10 || c.MaxStorageGB != 50 {
-		t.Errorf("limits = %d, %d", c.MaxActiveGalleries, c.MaxStorageGB)
+	if c.MaxActiveGalleries != 10 || c.MaxStorageGB != 50 || c.MaxLinkExpiryDays != 30 {
+		t.Errorf("limits = %d, %d, %d", c.MaxActiveGalleries, c.MaxStorageGB, c.MaxLinkExpiryDays)
 	}
 	if !c.TrustedProxy || c.SiteNotice != "Maintenance tonight" {
 		t.Errorf("TrustedProxy/SiteNotice wrong: %+v", c)
