@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1](https://github.com/fateh999/chuno/compare/v1.2.0...v1.2.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **web:** keep every PIN digit typed before the screen catches up ([#158](https://github.com/fateh999/chuno/issues/158)) ([76bb961](https://github.com/fateh999/chuno/commit/76bb961d16f78e67d58892059d7fe20a4396e95a))
+* **web:** open pages without reloading the app ([#156](https://github.com/fateh999/chuno/issues/156)) ([61dc361](https://github.com/fateh999/chuno/commit/61dc361adcc351b69a16c63a3a0a51b438b45d6a))
+
 ## [1.2.0](https://github.com/fateh999/chuno/compare/v1.1.0...v1.2.0) (2026-12-14)
 
 
