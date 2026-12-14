@@ -5,7 +5,7 @@ LDFLAGS := -s -w -X github.com/fateh999/chuno/internal/version.Version=$(VERSION
 -include .env
 export
 
-.PHONY: run dev test lint build clean sqlc web seed
+.PHONY: run dev test lint build clean sqlc web seed demo demo-serve
 
 AIR_VERSION := v1.67.4
 
@@ -43,6 +43,16 @@ build: web
 seed:
 	go run ./cmd/seed
 
+# The browser-only demo (web/src/demo): the real screens on an in-memory API,
+# with sample photos from web/demo-public. Built into web/dist-demo for
+# GitHub Pages under /chuno/ (DEMO_BASE changes it); never part of the binary.
+demo: web/node_modules
+	cd web && npx vite build --mode demo
+
+# Serves the demo build at http://localhost:4173/chuno/.
+demo-serve: demo
+	cd web && npx vite preview --mode demo --port 4173 --strictPort
+
 # Regenerate internal/db/dbgen from migrations/ and queries/.
 sqlc:
 	go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
@@ -55,4 +65,4 @@ web/node_modules: web/package-lock.json
 	@touch $@
 
 clean:
-	rm -rf bin web/dist/app
+	rm -rf bin web/dist/app web/dist-demo
