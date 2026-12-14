@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   albumOf,
   daysLeftLabel,
@@ -212,15 +212,21 @@ export function ClientPin({ view, token, onOpen }: { view: ClientView; token: st
   const [pin, setPin] = useState('')
   const [error, setError] = useState<ApiError | null>(null)
   const [busy, setBusy] = useState(false)
+  // Keys can come faster than renders (fast typing, a pasted PIN, the moment
+  // after a wrong one). Read the latest PIN and busy here, not a render's copy.
+  const latest = useRef({ pin: '', busy: false })
 
   const submit = useCallback(
     async (full: string) => {
+      latest.current.busy = true
       setBusy(true)
       const res = await enterPin(token, full)
+      latest.current.busy = false
       setBusy(false)
       if (res.data) onOpen(res.data)
       else {
         setError(res.error)
+        latest.current.pin = ''
         setPin('')
       }
     },
@@ -229,13 +235,15 @@ export function ClientPin({ view, token, onOpen }: { view: ClientView; token: st
 
   const press = useCallback(
     (key: string) => {
+      const { pin, busy } = latest.current
       if (busy) return
       setError(null)
       const next = key === 'del' ? pin.slice(0, -1) : pin.length < PIN_LENGTH ? pin + key : pin
+      latest.current.pin = next
       setPin(next)
       if (next.length === PIN_LENGTH && pin.length < PIN_LENGTH) void submit(next)
     },
-    [busy, pin, submit],
+    [submit],
   )
 
   // A keyboard works too.
