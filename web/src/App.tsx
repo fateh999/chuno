@@ -1,7 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { applyDashboardTheme, ConfigContext, loadConfig, ReloadConfigContext, type AppConfig } from './config'
 import { SiteNotice } from './components/ui'
-import { nav, postJSON, redirectFor, SessionContext, SIGNED_OUT, type Session } from './session'
+import { areaOf, startRouting } from './routing'
+import { loadSession, nav, postJSON, redirectFor, SessionContext, SIGNED_OUT, type Session } from './session'
 import { ClientLink } from './screens/ClientLink'
 import { ClientPrivacy } from './screens/ClientPrivacy'
 import { CopyPicks } from './screens/CopyPicks'
@@ -70,20 +71,46 @@ function Page({ path, session }: { path: string; session: Session }) {
 
 export function App({
   config: initialConfig,
-  session = SIGNED_OUT,
-  path = window.location.pathname,
+  session: initialSession = SIGNED_OUT,
+  path: fixedPath,
 }: {
   config: AppConfig
   session?: Session
+  /** Shows this page and leaves moving around to the caller (tests, the demo). Without it, the app follows the address. */
   path?: string
 }) {
   const [config, setConfig] = useState(initialConfig)
-  // Saving branding loads the config again and re-themes the dashboard in place.
-  const reloadConfig = useCallback(async () => {
-    const next = await loadConfig()
-    applyDashboardTheme(next)
-    setConfig(next)
+  const [session, setSession] = useState(initialSession)
+  // n counts the pages opened: each one starts fresh, as after a page load.
+  const [page, setPage] = useState(() => ({ path: window.location.pathname, n: 0 }))
+  const path = fixedPath ?? page.path
+
+  // The config and session as they are now. Only the newest answer counts, and
+  // without one the old values stay.
+  const now = useRef({ config: initialConfig, session: initialSession, loads: 0 })
+  const refresh = useCallback(async () => {
+    const load = ++now.current.loads
+    const [config, session] = await Promise.all([loadConfig(fetch, now.current.config), loadSession(fetch, now.current.session)])
+    if (load !== now.current.loads) return
+    now.current = { config, session, loads: load }
+    // Client pages theme themselves.
+    if (!areaOf(window.location.pathname)?.startsWith('s/')) applyDashboardTheme(config)
+    setConfig(config)
+    setSession(session)
   }, [])
+
+  const routed = fixedPath === undefined
+  useEffect(() => {
+    if (!routed) return
+    return startRouting(
+      () => {
+        setPage(({ n }) => ({ path: window.location.pathname, n: n + 1 }))
+        void refresh()
+      },
+      () => now.current.config.version !== initialConfig.version,
+    )
+  }, [routed, refresh, initialConfig.version])
+
   const DevPage = path === '/dev/components' ? DevComponents : path === '/dev/watermark' ? DevWatermark : null
   const dev = !!DevPage
   // Send signed-out visitors to Login (or Setup on a fresh install), and
@@ -98,7 +125,7 @@ export function App({
 
   return (
     <ConfigContext.Provider value={config}>
-      <ReloadConfigContext.Provider value={reloadConfig}>
+      <ReloadConfigContext.Provider value={refresh}>
         <SessionContext.Provider value={session}>
           <SiteNotice text={config.siteNotice} />
           {DevPage ? (
@@ -106,7 +133,7 @@ export function App({
               <DevPage />
             </Suspense>
           ) : (
-            <Page path={shown} session={session} />
+            <Page key={page.n} path={shown} session={session} />
           )}
         </SessionContext.Provider>
       </ReloadConfigContext.Provider>
