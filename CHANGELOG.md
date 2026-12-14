@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/fateh999/chuno/compare/v1.0.2...v1.1.0) (2026-12-14)
+
+
+### Features
+
+* limit how long client links can work ([#146](https://github.com/fateh999/chuno/issues/146)) ([2c7f2b6](https://github.com/fateh999/chuno/commit/2c7f2b6cf601c35523fa1eb5d6f73862d1fca2ed))
+
 ## [1.0.2](https://github.com/fateh999/chuno/compare/v1.0.1...v1.0.2) (2026-12-12)
 
 
