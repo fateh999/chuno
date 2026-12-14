@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { useConfig } from './config'
 import { requestJSON, type ApiResult } from './session'
+import { setFavicon } from './favicon'
 import { applyTheme } from './theme'
 
 export type ClientState = 'open' | 'pin' | 'expired' | 'closed' | 'submitted'
@@ -140,8 +141,9 @@ export function useClientTheme(title: string) {
   const { branding } = useConfig()
   useEffect(() => {
     applyTheme(branding.primaryColor)
+    setFavicon(branding.logoUrl, branding.primaryColor)
     document.title = title ? `${title} · ${branding.studioName}` : branding.studioName
-  }, [branding.primaryColor, branding.studioName, title])
+  }, [branding.primaryColor, branding.logoUrl, branding.studioName, title])
 }
 
 /** The client link's own page: it shows the screen for the link's state. */
