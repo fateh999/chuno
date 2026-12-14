@@ -44,6 +44,7 @@ Photographers upload a wedding. Families get one WhatsApp link. They swipe to pi
 | `SETUP_CODE_ENABLED` | `true` | First-run owner setup with a code |
 | `MAX_ACTIVE_GALLERIES` | empty (no limit) | Limit on open galleries |
 | `MAX_STORAGE_GB` | empty (no limit) | Limit on stored photos |
+| `MAX_LINK_EXPIRY_DAYS` | empty (365) | Limit on how long a link works |
 | `TRUSTED_PROXY` | `false` | Trust `X-Forwarded-*` headers |
 | `SITE_NOTICE` | empty | Banner text shown on every page |
 | `SECRET_KEY` | — (required) | Encrypts stored keys and signs sessions |

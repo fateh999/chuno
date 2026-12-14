@@ -3,6 +3,7 @@ package chuno
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 	"sync"
@@ -63,7 +64,7 @@ func TestCountGalleries(t *testing.T) {
 
 func TestGalleryRequestCheck(t *testing.T) {
 	ok := galleryRequest{Name: " Meher & Ishaan ", EventType: "wedding", EventDate: "2026-12-05", AlbumLimit: 300, ExpiryDays: 15}
-	if _, field, msg := ok.check(); msg != "" || ok.Name != "Meher & Ishaan" || ok.Downloads != "off" {
+	if _, field, msg := ok.check(Limits{}); msg != "" || ok.Name != "Meher & Ishaan" || ok.Downloads != "off" {
 		t.Errorf("good request: %s %s %+v", field, msg, ok)
 	}
 	bad := []struct {
@@ -77,15 +78,65 @@ func TestGalleryRequestCheck(t *testing.T) {
 		{func(r *galleryRequest) { r.EventDate = "2026-02-30" }, "eventDate", msgEventDate},
 		{func(r *galleryRequest) { r.AlbumLimit = 0 }, "albumLimit", msgAlbumLimit},
 		{func(r *galleryRequest) { r.AlbumLimit = 10001 }, "albumLimit", msgAlbumLimit},
-		{func(r *galleryRequest) { r.ExpiryDays = 0 }, "expiryDays", msgExpiryDays},
-		{func(r *galleryRequest) { r.ExpiryDays = 366 }, "expiryDays", msgExpiryDays},
+		{func(r *galleryRequest) { r.ExpiryDays = 0 }, "expiryDays", "Enter a number of days from 1 to 365."},
+		{func(r *galleryRequest) { r.ExpiryDays = 366 }, "expiryDays", "Enter a number of days from 1 to 365."},
 		{func(r *galleryRequest) { r.Downloads = "everything" }, "downloads", msgDownloads},
 	}
 	for _, tt := range bad {
 		req := ok
 		tt.change(&req)
-		if _, field, msg := req.check(); field != tt.field || msg != tt.msg {
+		if _, field, msg := req.check(Limits{}); field != tt.field || msg != tt.msg {
 			t.Errorf("%+v: %s %q, want %s %q", req, field, msg, tt.field, tt.msg)
+		}
+	}
+}
+
+// MAX_LINK_EXPIRY_DAYS holds for new galleries, saved settings and +7 days.
+func TestLinkExpiryLimit(t *testing.T) {
+	a := newAuthTest(t, withEnv(fakeS3, "MAX_LINK_EXPIRY_DAYS", "30"))
+	owner := a.owner()
+	if got := a.galleries(owner); got.MaxExpiryDays != 30 {
+		t.Errorf("max expiry = %d", got.MaxExpiryDays)
+	}
+	const want = "Enter a number of days from 1 to 30."
+	long := func(r *galleryRequest) { r.ExpiryDays = 31 }
+	if rec := a.send(http.MethodPost, "/api/galleries", galleryBody("Too long", long), owner); rec.Code != http.StatusBadRequest || errorOf(rec) != want {
+		t.Errorf("new with 31 days = %d %s", rec.Code, rec.Body.String())
+	}
+	g := a.createGallery(owner, galleryBody("Riya & Kabir", func(r *galleryRequest) { r.ExpiryDays = 30 }))
+	at := "/api/galleries/" + g.ID
+	if rec := a.send(http.MethodPut, at+"/settings", settingsBody(func(r *settingsRequest) { r.ExpiryDays = 31 }), owner); rec.Code != http.StatusBadRequest || errorOf(rec) != want {
+		t.Errorf("save 31 days = %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Not shared yet: 37 days from the first share is too far.
+	extend := func(status int, days int) {
+		t.Helper()
+		if rec := a.send(http.MethodPost, at+"/extend", "", owner); rec.Code != status {
+			t.Errorf("extend = %d %s, want %d", rec.Code, rec.Body.String(), status)
+		}
+		if p := a.galleryPage(owner, g.ID); p.ExpiryDays != days {
+			t.Errorf("after extend: %d days, want %d", p.ExpiryDays, days)
+		}
+	}
+	extend(http.StatusConflict, 30)
+	// Shared 10 days ago, 20 left: 27 is fine, 34 is not.
+	a.exec(`UPDATE $schema.galleries SET status = 'shared', first_shared_at = now() - interval '10 days' WHERE id = $1`, g.ID)
+	extend(http.StatusOK, 37)
+	extend(http.StatusConflict, 37)
+}
+
+// withEnv is env with one more variable.
+func withEnv(env map[string]string, name, value string) map[string]string {
+	env = maps.Clone(env)
+	env[name] = value
+	return env
+}
+
+func TestExpiryDays(t *testing.T) {
+	for limit, want := range map[int]int{0: 365, 30: 30, 365: 365, 1000: 365} {
+		if got := (Limits{MaxLinkExpiryDays: limit}).expiryDays(); got != want {
+			t.Errorf("limit %d: %d days, want %d", limit, got, want)
 		}
 	}
 }

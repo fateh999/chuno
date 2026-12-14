@@ -78,6 +78,14 @@ describe('Uploading', () => {
     expect(container.querySelector('input[type=file]')).toHaveAttribute('webkitdirectory')
   })
 
+  it("doesn't say who bills when the server fixes the storage", async () => {
+    fetchMock.mockImplementation(() => reply(200, status({ limitGB: 200 })))
+    const fixed = { ...FALLBACK_CONFIG, features: { ...FALLBACK_CONFIG.features, storageSettingsEditable: false } }
+    render(<App config={fixed} session={uploader} path="/galleries/g1/upload" />)
+    expect((await screen.findByText('3.2 GB')).parentElement).toHaveTextContent('3.2 GB used of 200 GB')
+    expect(screen.queryByText(/bills you/)).toBeNull()
+  })
+
   it('says why uploads are paused, in words for every role', async () => {
     open(status({ blocked: "Uploads are paused: this gallery's storage isn't working. Ask the studio owner to check it, then drop the folder again." }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Ask the studio owner to check it')

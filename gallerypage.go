@@ -2,6 +2,7 @@ package chuno
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -331,10 +332,27 @@ func (g *galleriesAPI) share(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// POST /api/galleries/{id}/extend: 7 more days on the link.
+// POST /api/galleries/{id}/extend: 7 more days on the link. With a limit on
+// links, they can't take it further ahead than that.
 func (g *galleriesAPI) extend(w http.ResponseWriter, r *http.Request) {
+	limits, err := g.limits(r)
+	if err != nil {
+		g.serverError(w, r, err)
+		return
+	}
 	g.change(w, r, func(q *dbgen.Queries, row dbgen.Gallery) (dbgen.Gallery, error) {
-		return q.ExtendGallery(r.Context(), row.ID)
+		row, err := q.ExtendGallery(r.Context(), row.ID)
+		if err != nil || limits.MaxLinkExpiryDays == 0 {
+			return row, err
+		}
+		from := time.Now()
+		if !row.FirstSharedAt.Valid { // counted from the first share
+			row.FirstSharedAt.Time = from
+		}
+		if expiresAt(&row.FirstSharedAt.Time, int(row.ExpiryDays)).After(from.AddDate(0, 0, limits.expiryDays())) {
+			return row, errConflict(fmt.Sprintf(msgExtendMax, limits.expiryDays()))
+		}
+		return row, nil
 	})
 }
 

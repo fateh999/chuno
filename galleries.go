@@ -25,7 +25,7 @@ const (
 	msgEventType       = "Pick an event."
 	msgEventDate       = "Pick the event date."
 	msgAlbumLimit      = "Enter a number from 1 to 10,000."
-	msgExpiryDays      = "Enter a number of days from 1 to 365."
+	msgExpiryDays      = "Enter a number of days from 1 to %d."
 	msgDownloads       = "Pick what the family can download."
 	// Why a new gallery can't be made right now.
 	msgGalleryConnectStorage = "Connect storage before making a gallery."
@@ -203,6 +203,8 @@ type galleriesResponse struct {
 	Usage     storageUsage  `json:"usage"`
 	// LimitGB is the storage limit, 0 for none.
 	LimitGB int `json:"limitGB"`
+	// MaxExpiryDays is the longest a new link can be set to work.
+	MaxExpiryDays int `json:"maxExpiryDays"`
 	// Blocked says why a new gallery can't be made now; empty when it can.
 	Blocked          string `json:"blocked"`
 	StorageConnected bool   `json:"storageConnected"`
@@ -215,7 +217,7 @@ func (g *galleriesAPI) list(w http.ResponseWriter, r *http.Request) {
 		g.serverError(w, r, err)
 		return
 	}
-	resp := galleriesResponse{Galleries: []gallery{}, LimitGB: limits.MaxStorageGB}
+	resp := galleriesResponse{Galleries: []gallery{}, LimitGB: limits.MaxStorageGB, MaxExpiryDays: limits.expiryDays()}
 	now := time.Now()
 	err = g.storageTx(r, func(q *dbgen.Queries) error {
 		rows, err := q.ListGalleries(r.Context())
@@ -286,8 +288,16 @@ type galleryRequest struct {
 	Downloads   string `json:"downloads"`
 }
 
+// expiryDays is the longest a link can be set to work.
+func (l Limits) expiryDays() int {
+	if l.MaxLinkExpiryDays > 0 {
+		return min(l.MaxLinkExpiryDays, maxExpiryDays)
+	}
+	return maxExpiryDays
+}
+
 // check tidies the request and returns the first bad field and its message.
-func (req *galleryRequest) check() (date time.Time, field, msg string) {
+func (req *galleryRequest) check(limits Limits) (date time.Time, field, msg string) {
 	req.Name = strings.TrimSpace(req.Name)
 	switch {
 	case req.Name == "":
@@ -309,8 +319,8 @@ func (req *galleryRequest) check() (date time.Time, field, msg string) {
 	if req.AlbumLimit < 1 || req.AlbumLimit > maxAlbumLimit {
 		return date, "albumLimit", msgAlbumLimit
 	}
-	if req.ExpiryDays < 1 || req.ExpiryDays > maxExpiryDays {
-		return date, "expiryDays", msgExpiryDays
+	if req.ExpiryDays < 1 || req.ExpiryDays > limits.expiryDays() {
+		return date, "expiryDays", fmt.Sprintf(msgExpiryDays, limits.expiryDays())
 	}
 	if req.Downloads == "" {
 		req.Downloads = "off"
@@ -348,14 +358,14 @@ func (g *galleriesAPI) create(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	date, field, msg := req.check()
-	if msg != "" {
-		writeJSON(w, http.StatusBadRequest, apiError{msg, field})
-		return
-	}
 	limits, err := g.limits(r)
 	if err != nil {
 		g.serverError(w, r, err)
+		return
+	}
+	date, field, msg := req.check(limits)
+	if msg != "" {
+		writeJSON(w, http.StatusBadRequest, apiError{msg, field})
 		return
 	}
 	user := userOf(r)
