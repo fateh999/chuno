@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import { setFavicon } from './favicon'
 import { applyTheme, DEFAULT_PRIMARY } from './theme'
 import { DEFAULT_WATERMARK, type WatermarkSettings } from './watermark'
 
@@ -65,6 +66,8 @@ export async function loadConfig(fetchFn: typeof fetch = fetch): Promise<AppConf
 export function applyDashboardTheme(config: AppConfig) {
   const { primaryColor, dashboardTheme } = config.branding
   applyTheme(dashboardTheme ? primaryColor : DEFAULT_PRIMARY)
+  // The tab shows the same mark as the rail (StudioMark).
+  setFavicon(dashboardTheme ? config.branding.logoUrl : '', dashboardTheme ? primaryColor : DEFAULT_PRIMARY)
   document.title = config.branding.studioName
 }
 
