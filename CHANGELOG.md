@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/fateh999/chuno/compare/v1.2.1...v1.3.0) (2026-12-15)
+
+
+### Features
+
+* call the app Chuno Photos ([#159](https://github.com/fateh999/chuno/issues/159)) ([30869cb](https://github.com/fateh999/chuno/commit/30869cb25dc3ccf39a2af69b1ec3517a35acfd17))
+
 ## [1.2.1](https://github.com/fateh999/chuno/compare/v1.2.0...v1.2.1) (2026-12-14)
 
 
