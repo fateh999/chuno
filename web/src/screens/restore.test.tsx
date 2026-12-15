@@ -110,7 +110,7 @@ describe('Restore a backup', () => {
   })
 
   it('says why a restore was refused and keeps the dialog open', async () => {
-    const msg = 'This backup was made by a newer version of Chuno (v9.0.0). Update this server, then restore.'
+    const msg = 'This backup was made by a newer version of Chuno Photos (v9.0.0). Update this server, then restore.'
     routes({ '/api/backups/files': [() => reply(200, { backups: files })], '/api/backups/restore': [() => reply(409, { error: msg })] })
     open()
     await screen.findByRole('radiogroup')

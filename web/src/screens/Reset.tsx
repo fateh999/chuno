@@ -66,7 +66,7 @@ export function Reset({ token }: { token: string }) {
     <main className="auth-page">
       <div className="auth-card auth-card-wide join-card reset-card" aria-busy={!info}>
         <div className="auth-intro">
-          <span className="auth-wordmark">Chuno</span>
+          <span className="auth-wordmark">Chuno Photos</span>
           <h1 className="auth-title">Set a new password</h1>
           <span className="auth-lead">
             {branding.studioName} sent you this reset link. You'll be logged out on your other devices.

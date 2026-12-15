@@ -143,7 +143,7 @@ describe('Selection sent', () => {
     expect(url.origin + url.pathname).toBe('https://wa.me/919876543210')
     expect(url.searchParams.get('text')).toBe("Hi Friend Studios, we've sent our photo selection for Riya & Kabir: 2 photos.")
     expect(screen.getByRole('link', { name: 'View my selection' })).toHaveAttribute('href', `/s/${TOKEN}/review`)
-    expect(screen.getByText('Made with Chuno')).toBeInTheDocument()
+    expect(screen.getByText('Made with Chuno Photos')).toBeInTheDocument()
   })
 
   it('shows the other phones that the family already submitted', async () => {

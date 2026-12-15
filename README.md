@@ -1,11 +1,11 @@
-# Chuno
+# Chuno Photos
 
 [![Views](https://komarev.com/ghpvc/?username=fateh999-chuno&label=views&color=9c2b5c&style=flat)](https://github.com/fateh999/chuno)
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/fateh999)
 
 **Families swipe. You get the album picks.**
 
-Chuno is a photo selection tool for wedding photographers. You upload a wedding, send the family one WhatsApp link, and everyone picks their favourite photos on their own phones. You get back one shared list of picks to start the album.
+Chuno Photos is a photo selection tool for wedding photographers. You upload a wedding, send the family one WhatsApp link, and everyone picks their favourite photos on their own phones. You get back one shared list of picks to start the album.
 
 Self-hosted, open source (AGPL), one Docker image. One install = one studio.
 
@@ -58,10 +58,10 @@ Photographer's browser ──resize──► your bucket (R2 / S3)
                                        ▲
 Family's phone ─────signed links───────┘
         │
-        └──picks──► Chuno server (Go) ──► Postgres
+        └──picks──► Chuno Photos server (Go) ──► Postgres
 ```
 
-- Photos never pass through the Chuno server. Browsers upload to and load from your bucket using signed links.
+- Photos never pass through the Chuno Photos server. Browsers upload to and load from your bucket using signed links.
 - The bucket stays private.
 - Two sizes are stored per photo: 400 px (grid) and 1600 px (swipe). 3000 px is optional per gallery.
 - Your original files never leave your computer.
@@ -82,15 +82,15 @@ You need three things: somewhere to run the Docker image, a Postgres database, a
 
 | Path | Good for | You get |
 |---|---|---|
-| **Railway** | The fewest steps | Chuno and Postgres, HTTPS included |
-| **DigitalOcean App Platform** | A managed app on DigitalOcean | Chuno and a dev database, HTTPS included |
-| **Your own server (VPS)** | Any server with Docker | Chuno, Postgres and Caddy for HTTPS, from [`deploy/vps`](deploy/vps) |
+| **Railway** | The fewest steps | Chuno Photos and Postgres, HTTPS included |
+| **DigitalOcean App Platform** | A managed app on DigitalOcean | Chuno Photos and a dev database, HTTPS included |
+| **Your own server (VPS)** | Any server with Docker | Chuno Photos, Postgres and Caddy for HTTPS, from [`deploy/vps`](deploy/vps) |
 
-**[docs/deploy.md](docs/deploy.md) has the full steps**, including the R2 bucket with a key for that bucket only. To try Chuno on your own computer first, follow the [local setup](CONTRIBUTING.md#local-setup): `make seed` adds a demo gallery.
+**[docs/deploy.md](docs/deploy.md) has the full steps**, including the R2 bucket with a key for that bucket only. To try Chuno Photos on your own computer first, follow the [local setup](CONTRIBUTING.md#local-setup): `make seed` adds a demo gallery.
 
 After deploying:
 
-1. Open your Chuno address. It shows the Setup screen.
+1. Open your Chuno Photos address. It shows the Setup screen.
 2. Enter the setup code from the server logs ([where to find it](docs/deploy.md#first-run-the-setup-code)), then your studio name, email and a password. This is the owner account.
 3. Connect your bucket in **Settings → Storage**, if you didn't set the `S3_` settings.
 4. Add your logo and colour in **Settings → Branding**.
@@ -98,11 +98,11 @@ After deploying:
 
 ## Costs to expect
 
-Chuno is free. You pay your hosts directly. Rough monthly costs for one studio, as of December 2026, in US dollars:
+Chuno Photos is free. You pay your hosts directly. Rough monthly costs for one studio, as of December 2026, in US dollars:
 
 | Where it runs | Server and database | Photos on Cloudflare R2 | Total |
 |---|---|---|---|
-| Railway Hobby | $5 (includes $5 of usage; Chuno and Postgres usually stay within it) | $0–2 | **about $5–7** |
+| Railway Hobby | $5 (includes $5 of usage; Chuno Photos and Postgres usually stay within it) | $0–2 | **about $5–7** |
 | DigitalOcean App Platform | $5 app (512 MB) + $7 dev database | $0–2 | **about $12–14** |
 | Your own VPS | about $6 for 1 GB of memory (a DigitalOcean Droplet; similar elsewhere) | $0–2 | **about $6–8** |
 
@@ -113,7 +113,7 @@ Chuno is free. You pay your hosts directly. Rough monthly costs for one studio, 
 ## Need help setting it up?
 
 - **Free:** ask in [GitHub Discussions](https://github.com/fateh999/chuno/discussions).
-- **Paid setup:** we set Chuno up for you, on your own server account. We connect your bucket and your domain (for example `photos.yourstudio.com`), check that backups run, and finish with a short handover call. One-time fee, and you own everything. To ask for it, send a DM to [@fateh9009 on X](https://x.com/fateh9009).
+- **Paid setup:** we set Chuno Photos up for you, on your own server account. We connect your bucket and your domain (for example `photos.yourstudio.com`), check that backups run, and finish with a short handover call. One-time fee, and you own everything. To ask for it, send a DM to [@fateh9009 on X](https://x.com/fateh9009).
 
 Setup help covers the install only. After that, updates and running the server are up to you.
 
@@ -126,9 +126,9 @@ Setup help covers the install only. After that, updates and running the server a
 - [Updating](docs/updating.md): new versions, and how to update on each host.
 - [Running your studio](docs/studio.md): team roles, branding, watermark, and owner password recovery.
 
-## Support Chuno
+## Support Chuno Photos
 
-Chuno is free and open source. If it saves your studio time, you can [buy me a coffee](https://buymeacoffee.com/fateh999).
+Chuno Photos is free and open source. If it saves your studio time, you can [buy me a coffee](https://buymeacoffee.com/fateh999).
 
 <a href="https://buymeacoffee.com/fateh999"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="50"></a>
 

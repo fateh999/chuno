@@ -122,7 +122,7 @@ describe('Backups card', () => {
     open()
     const c = within(await card())
     expect(c.getByText('Failing')).toBeInTheDocument()
-    expect(c.getByRole('alert')).toHaveTextContent(`Backup failed (${dayAndTime(failedAt)}). Storage isn't connected. Chuno will try again.`)
+    expect(c.getByRole('alert')).toHaveTextContent(`Backup failed (${dayAndTime(failedAt)}). Storage isn't connected. Chuno Photos will try again.`)
   })
 
   it('is hidden when backups are off for the install', async () => {

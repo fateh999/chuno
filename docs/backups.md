@@ -1,6 +1,6 @@
 # Backups and restore
 
-Chuno backs up its own database to your bucket. You don't need a separate database backup, even on a host that doesn't back up Postgres.
+Chuno Photos backs up its own database to your bucket. You don't need a separate database backup, even on a host that doesn't back up Postgres.
 
 ## What a backup holds
 
@@ -11,7 +11,7 @@ A backup is one gzip-compressed JSON file, like `backups/chuno-backup-20261211T0
 
 ## Nightly backups
 
-- Every night at 2 AM, server time, Chuno saves a backup and keeps the last 14. Older ones are deleted. Set `TZ` to change the time zone (see [Settings](settings.md#network-and-database)).
+- Every night at 2 AM, server time, Chuno Photos saves a backup and keeps the last 14. Older ones are deleted. Set `TZ` to change the time zone (see [Settings](settings.md#network-and-database)).
 - The owner sees them in **Settings → Storage → Backups**: when the last one ran, its size, and any error. A failed backup is tried again.
 - **Back up now** saves one right away. **Download latest** saves the newest file to your computer.
 - **Back up every night** turns the nightly job off and on.
@@ -29,7 +29,7 @@ Use this to undo a mistake, like a deleted gallery. Owner only.
 
 What happens:
 
-- Chuno first saves a backup of right now, so you can undo the restore. If it can't, nothing is restored.
+- Chuno Photos first saves a backup of right now, so you can undo the restore. If it can't, nothing is restored.
 - Everything goes back to the backup time in one step. Anything changed since then is lost, including client picks.
 - Everyone is logged out, on every device. Log in again with the email and password you had at the backup time.
 - If something goes wrong, nothing is changed.
@@ -38,11 +38,11 @@ What happens:
 
 Use this to move to a new server, or to start again after losing the database.
 
-1. Deploy Chuno as usual, with a new, empty database. Use the same `STORAGE_PREFIX` as before (empty if you never set one).
-2. Open your Chuno address. On the Setup screen, choose **Moving or recovering? Restore from a backup**.
+1. Deploy Chuno Photos as usual, with a new, empty database. Use the same `STORAGE_PREFIX` as before (empty if you never set one).
+2. Open your Chuno Photos address. On the Setup screen, choose **Moving or recovering? Restore from a backup**.
 3. Enter the setup code from the server logs.
 4. Enter the bucket where the backups are: endpoint, bucket, access key ID and secret. If the install has `S3_` settings, they are used and the form doesn't ask.
-5. Choose **Find backups**. Chuno shows the newest backup and what it holds. Choose **Restore latest backup**, or **Pick another backup** first.
+5. Choose **Find backups**. Chuno Photos shows the newest backup and what it holds. Choose **Restore latest backup**, or **Pick another backup** first.
 6. Log in with the owner's old email and password.
 
 The restored galleries load their photos from the same bucket. If the new install has a different `SECRET_KEY`, the keys you just typed are saved for that bucket. Connections to any other bucket must be entered again in **Settings → Storage**.
@@ -51,6 +51,6 @@ Restore only works while the install has no users. Once an owner exists, use [Re
 
 ## If a restore is refused
 
-- **"This backup was made by a newer version of Chuno."** Update this server to that version or newer, then restore. See [Updating](updating.md).
-- **"This file isn't a backup this server can restore."** The file is damaged or wasn't made by Chuno. Pick another backup.
+- **"This backup was made by a newer version of Chuno Photos."** Update this server to that version or newer, then restore. See [Updating](updating.md).
+- **"This file isn't a backup this server can restore."** The file is damaged or wasn't made by Chuno Photos. Pick another backup.
 - **"Couldn't list backups in this bucket."** Check the endpoint, bucket and keys, and that `STORAGE_PREFIX` matches the old install.

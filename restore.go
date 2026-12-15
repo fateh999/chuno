@@ -34,7 +34,7 @@ const (
 	msgTypeRestore   = "Type RESTORE to confirm."
 	msgBackupGone    = "That backup isn't in the bucket anymore. Pick another."
 	msgBackupRead    = "Couldn't read that backup from the bucket. Try again."
-	msgBackupNewer   = "This backup was made by a newer version of Chuno (%s). Update this server, then restore."
+	msgBackupNewer   = "This backup was made by a newer version of Chuno Photos (%s). Update this server, then restore."
 	msgBackupInvalid = "This file isn't a backup this server can restore. Nothing was changed."
 	msgRestoreFailed = "The backup couldn't be restored. Nothing was changed."
 	msgNoOwnerInFile = "This backup has no studio owner in it. Nothing was changed."

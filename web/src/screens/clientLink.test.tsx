@@ -76,8 +76,8 @@ describe('Client link', () => {
       "3Review and submit when you're done",
     ])
     expect(screen.getByRole('link', { name: 'Questions? Message Friend Studios' })).toHaveAttribute('href', 'https://wa.me/919876543210')
-    expect(screen.getByText(/Chuno hosts this gallery for them and saves only your picks/)).toBeInTheDocument()
-    expect(screen.getByText('Made with Chuno')).toBeInTheDocument()
+    expect(screen.getByText(/Chuno Photos hosts this gallery for them and saves only your picks/)).toBeInTheDocument()
+    expect(screen.getByText('Made with Chuno Photos')).toBeInTheDocument()
     // The cover goes through WatermarkedPhoto: a canvas, never an <img>.
     expect(container.querySelector('.client-cover canvas')).toBeInTheDocument()
     expect(container.querySelector('img')).toBeNull()
@@ -93,11 +93,11 @@ describe('Client link', () => {
     expect(posts[1].body.deviceId).toBe(id)
   })
 
-  it('leaves Chuno out when the studio turned "Made with Chuno" off', async () => {
+  it('leaves Chuno Photos out when the studio turned "Made with Chuno Photos" off', async () => {
     serve({ open: () => [200, open] })
     show(`/s/${TOKEN}`, { ...config, branding: { ...config.branding, showMadeWith: false, whatsapp: '' } })
     await screen.findByRole('heading', { name: 'Riya & Kabir' })
-    expect(screen.queryByText('Made with Chuno')).toBeNull()
+    expect(screen.queryByText('Made with Chuno Photos')).toBeNull()
     expect(screen.queryByText(/Chuno/)).toBeNull()
     expect(screen.getByText(/This gallery saves only your picks/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Message/ })).toBeNull()

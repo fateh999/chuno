@@ -44,7 +44,7 @@ func brandingBody(s brandingSettings) string {
 
 func TestBrandingSave(t *testing.T) {
 	a := newAuthTest(t)
-	if c := a.config(); c.StudioName != "Chuno" || !c.ShowMadeWith || !c.DashboardTheme {
+	if c := a.config(); c.StudioName != "Chuno Photos" || !c.ShowMadeWith || !c.DashboardTheme {
 		t.Errorf("config before setup = %+v", c)
 	}
 	owner := a.owner()

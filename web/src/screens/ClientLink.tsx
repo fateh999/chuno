@@ -193,10 +193,10 @@ export function ClientWelcome({
         )}
         <p className="client-privacy">
           Photos shared privately by {studio}.{' '}
-          {branding.showMadeWith ? 'Chuno hosts this gallery for them and saves only your picks.' : 'This gallery saves only your picks.'}{' '}
+          {branding.showMadeWith ? 'Chuno Photos hosts this gallery for them and saves only your picks.' : 'This gallery saves only your picks.'}{' '}
           <a href={`/s/${token}/privacy`}>Privacy</a>
         </p>
-        {branding.showMadeWith && <span className="client-made">Made with Chuno</span>}
+        {branding.showMadeWith && <span className="client-made">Made with Chuno Photos</span>}
       </div>
     </main>
   )

@@ -1,4 +1,4 @@
-# Contributing to Chuno
+# Contributing to Chuno Photos
 
 Thanks for helping. This page covers the CLA, the local setup, and how we work.
 
@@ -12,12 +12,12 @@ Before you start, read [CLAUDE.md](CLAUDE.md). It holds the rules that are alrea
 
 ## The CLA
 
-Outside contributors agree to the [Contributor License Agreement](CLA.md) before we merge their code. It gives the maintainer, and everyone who gets Chuno from the maintainer, a license to use, change, sublicense and distribute your contribution, and a patent license for it. You keep the copyright to your work.
+Outside contributors agree to the [Contributor License Agreement](CLA.md) before we merge their code. It gives the maintainer, and everyone who gets Chuno Photos from the maintainer, a license to use, change, sublicense and distribute your contribution, and a patent license for it. You keep the copyright to your work.
 
 To agree, post this comment on your first pull request, from the account that opened it:
 
 ```
-I have read the Chuno CLA in CLA.md and I agree to it.
+I have read the Chuno Photos CLA in CLA.md and I agree to it.
 ```
 
 You only do this once. Contributing for your employer? Make sure they allow it (section 4 of the CLA), or ask in an issue about a company agreement first.
@@ -88,7 +88,7 @@ Changed an API response? Change the demo's handler to match: `web/src/demo/serve
 
 A `v*` tag pushed by hand still runs `release.yml` on its own.
 
-Tags hold the source only. The image builds the web UI itself, but a Go program that imports Chuno (to use `chuno.Run` with its hooks) needs it built first: check out the tag, run `make web`, and point your `go.mod` at that checkout with a `replace` directive. Without it, the API works but every page shows a "web app not built" notice.
+Tags hold the source only. The image builds the web UI itself, but a Go program that imports Chuno Photos (to use `chuno.Run` with its hooks) needs it built first: check out the tag, run `make web`, and point your `go.mod` at that checkout with a `replace` directive. Without it, the API works but every page shows a "web app not built" notice.
 
 **Tech:** Go (chi, pgx, sqlc, goose) · Postgres · React + Vite + TypeScript, built into the Go binary · distroless Docker image on GHCR.
 
@@ -116,4 +116,4 @@ Tags hold the source only. The image builds the web UI itself, but a Go program 
 
 ## License
 
-Chuno is licensed under [AGPL-3.0](LICENSE).
+Chuno Photos is licensed under [AGPL-3.0](LICENSE).

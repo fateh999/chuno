@@ -59,7 +59,7 @@ describe('dashboard theme', () => {
     expect(screen.getByRole('img', { name: 'Friend Studios logo' }).tagName).toBe('IMG')
   })
 
-  it("keeps Chuno's look when it is off", () => {
+  it("keeps the Chuno Photos look when it is off", () => {
     applyDashboardTheme(branded(false))
     expect(document.documentElement.style.getPropertyValue('--md-primary')).toBe('')
     render(

@@ -165,7 +165,7 @@ export function Watermark() {
             The mark is your logo from <a href="/settings/branding">Branding</a>.
             {branding.logoUrl
               ? ' It is drawn in one colour, so a logo on a clear background works best.'
-              : ' Until you add one, Chuno’s mark is used.'}
+              : ' Until you add one, the Chuno Photos mark is used.'}
           </span>
         </Card>
 

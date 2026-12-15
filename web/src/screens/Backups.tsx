@@ -88,7 +88,7 @@ export function BackupsCard() {
       {status.error && (
         <div className="storage-error" role="alert">
           <b>Backup failed</b>
-          {status.failedAt && ` (${dayAndTime(status.failedAt)})`}. {status.error} Chuno will try again.
+          {status.failedAt && ` (${dayAndTime(status.failedAt)})`}. {status.error} Chuno Photos will try again.
         </div>
       )}
       <div className="backup-facts">

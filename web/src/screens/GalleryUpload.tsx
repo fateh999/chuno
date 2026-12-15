@@ -93,7 +93,7 @@ function skippedText(p: Progress, resumed: boolean) {
 }
 
 const RAW_NOTE = "RAW files (.CR3, .NEF, .ARW) can't be opened in the browser. If some photos only exist as RAW, export them as JPEG and drop the folder again."
-const HEIC_NOTE = "This browser can't open HEIC photos. Open Chuno in Safari to upload them, or export them as JPEG."
+const HEIC_NOTE = "This browser can't open HEIC photos. Open Chuno Photos in Safari to upload them, or export them as JPEG."
 
 function FolderCheckCard({ check, heicUnsupported }: { check: FolderCheck; heicUnsupported: boolean }) {
   const rows: [string, number][] = [['JPEG photos', check.jpeg]]

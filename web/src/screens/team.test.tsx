@@ -268,7 +268,7 @@ describe('Roles in the app', () => {
 describe('invite helpers', () => {
   it('builds the design message', () => {
     expect(inviteMessage('Pooja', 'Friend Studios', 'editor', LINK)).toBe(
-      `Hi Pooja! You're invited to join *Friend Studios* on Chuno as an Editor.\nSet up your account here (works once, valid 48 hrs):\n${LINK}`,
+      `Hi Pooja! You're invited to join *Friend Studios* on Chuno Photos as an Editor.\nSet up your account here (works once, valid 48 hrs):\n${LINK}`,
     )
     expect(whatsAppURL('a b&c')).toBe('https://wa.me/?text=a%20b%26c')
   })

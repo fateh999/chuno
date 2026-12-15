@@ -45,7 +45,7 @@ export function ClientPrivacy({ token }: { token: string }) {
       {branding.showMadeWith && (
         <section>
           <h2>Who hosts this</h2>
-          <p>This gallery runs on Chuno, open-source software that {studio} runs for their clients.</p>
+          <p>This gallery runs on Chuno Photos, open-source software that {studio} runs for their clients.</p>
         </section>
       )}
       {chat && (

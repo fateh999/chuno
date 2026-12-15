@@ -278,7 +278,7 @@ export function CopyPicks({ id, onLogout }: { id: string; onLogout: () => void }
                 <span>.CR3, .NEF, .ARW, .DNG</span>
               </span>
             </label>
-            <span className="muted">{browser} will ask you to allow access to each folder. Chuno only copies. It never moves, renames or deletes your originals.</span>
+            <span className="muted">{browser} will ask you to allow access to each folder. Chuno Photos only copies. It never moves, renames or deletes your originals.</span>
             <Button className="copy-go" disabled={!scan || !dest || !total || running} onClick={() => scan && void copy(picks, scan, null)}>
               {total ? `Copy ${plural(total, 'pick', 'picks')}` : 'No picks to copy yet'}
             </Button>
