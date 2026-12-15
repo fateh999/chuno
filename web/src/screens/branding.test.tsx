@@ -72,7 +72,7 @@ describe('Branding', () => {
     expect(screen.getByLabelText('Link address')).toHaveValue('photos.friendstudios.in')
     expect(screen.getByText('Set on the server with BASE_URL.')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Rose' })).toBeChecked()
-    expect(within(preview()).getByText('Made with Chuno')).toBeInTheDocument()
+    expect(within(preview()).getByText('Made with Chuno Photos')).toBeInTheDocument()
   })
 
   it('updates the preview live as the colour, name and toggles change', async () => {
@@ -89,8 +89,8 @@ describe('Branding', () => {
     await userEvent.type(screen.getByLabelText('Studio name'), 'Lens & Light')
     expect(within(preview()).getByText('Lens & Light')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('switch', { name: 'Show “Made with Chuno”' }))
-    expect(within(preview()).queryByText('Made with Chuno')).toBeNull()
+    await userEvent.click(screen.getByRole('switch', { name: 'Show “Made with Chuno Photos”' }))
+    expect(within(preview()).queryByText('Made with Chuno Photos')).toBeNull()
   })
 
   it('darkens a custom colour too light for white text, and says so', async () => {

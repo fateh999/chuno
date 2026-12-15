@@ -35,7 +35,7 @@ func watermarkBody(w watermarkSettings) string {
 
 func TestWatermarkSave(t *testing.T) {
 	a := newAuthTest(t)
-	if got := a.configWatermark(); got != defaultWatermark("Chuno") {
+	if got := a.configWatermark(); got != defaultWatermark("Chuno Photos") {
 		t.Errorf("config before setup = %+v", got)
 	}
 	owner := a.owner()

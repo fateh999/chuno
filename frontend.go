@@ -55,7 +55,7 @@ func (b *brandingAPI) config(w http.ResponseWriter, r *http.Request) {
 	resp := clientConfig{
 		Version: version.Version,
 		Branding: clientBranding{
-			StudioName: "Chuno", PrimaryColor: branding.DefaultColor, ShowMadeWith: true, DashboardTheme: true,
+			StudioName: "Chuno Photos", PrimaryColor: branding.DefaultColor, ShowMadeWith: true, DashboardTheme: true,
 		},
 		Features: clientFeatures{
 			StorageSettingsEditable: b.cfg.StorageSettingsEditable,
@@ -65,7 +65,7 @@ func (b *brandingAPI) config(w http.ResponseWriter, r *http.Request) {
 			InstallStorage:          b.cfg.S3.Configured(),
 		},
 		SiteNotice: b.cfg.SiteNotice,
-		Watermark:  defaultWatermark("Chuno"),
+		Watermark:  defaultWatermark("Chuno Photos"),
 	}
 	if b.db != nil {
 		// Before setup, or if the database is down, the defaults keep the
@@ -97,7 +97,7 @@ func (b *brandingAPI) config(w http.ResponseWriter, r *http.Request) {
 // webApp is the frontend the router serves. Tests swap it.
 var webApp = web.App()
 
-const notBuiltPage = `<!doctype html><meta charset="utf-8"><title>Chuno</title>
+const notBuiltPage = `<!doctype html><meta charset="utf-8"><title>Chuno Photos</title>
 <p>The web app isn't built into this binary. Run <code>make build</code>.</p>`
 
 // spa serves the built React app. Paths that aren't files get index.html so

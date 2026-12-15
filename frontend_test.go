@@ -31,7 +31,7 @@ func TestAPIConfig(t *testing.T) {
 	if got.SiteNotice != "Demo install" {
 		t.Errorf("siteNotice = %q", got.SiteNotice)
 	}
-	if got.Branding != (clientBranding{StudioName: "Chuno", PrimaryColor: branding.DefaultColor, ShowMadeWith: true, DashboardTheme: true}) {
+	if got.Branding != (clientBranding{StudioName: "Chuno Photos", PrimaryColor: branding.DefaultColor, ShowMadeWith: true, DashboardTheme: true}) {
 		t.Errorf("branding = %+v", got.Branding)
 	}
 }

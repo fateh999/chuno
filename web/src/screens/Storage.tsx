@@ -274,7 +274,7 @@ function OwnStorageForm({
         </div>
         <Field label="Endpoint" type="url" placeholder={provider.placeholder} autoComplete="off" spellCheck={false} {...field('endpoint')} />
         <Field label="Bucket" placeholder={bucketExample(branding.studioName)} autoComplete="off" spellCheck={false} {...field('bucket')} />
-        <span className="muted">Keep the bucket private. Chuno opens photos with short-lived signed links.</span>
+        <span className="muted">Keep the bucket private. Chuno Photos opens photos with short-lived signed links.</span>
         <div className="field-row">
           <Field label="Access key ID" autoComplete="off" spellCheck={false} {...field('accessKeyId')} />
           <Field label="Secret access key" type="password" autoComplete="new-password" {...field('secretAccessKey')} />

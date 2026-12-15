@@ -80,11 +80,11 @@ describe('Privacy page', () => {
     expect(screen.getByRole('heading', { name: 'Privacy' })).toBeInTheDocument()
     expect(screen.getByText(/a random ID for this phone/)).toBeInTheDocument()
     expect(screen.getByText(/never used for face recognition or to train AI/)).toBeInTheDocument()
-    expect(screen.getByText(/runs on Chuno/)).toBeInTheDocument()
+    expect(screen.getByText(/runs on Chuno Photos/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to the photos' })).toHaveAttribute('href', `/s/${TOKEN}`)
   })
 
-  it('leaves Chuno out when "Made with Chuno" is off', () => {
+  it('leaves Chuno Photos out when "Made with Chuno Photos" is off', () => {
     render(<App config={{ ...config, branding: { ...config.branding, showMadeWith: false } }} session={SIGNED_OUT} path={`/s/${TOKEN}/privacy`} />)
     expect(screen.queryByText(/Chuno/)).toBeNull()
   })

@@ -120,13 +120,13 @@ export function HowToUpdate({ update, onClose }: { update: Update; onClose: () =
           </button>
         </div>
         <p>
-          Chuno runs from the Docker image <code>{update.image}</code>. Get the new version and restart. Galleries, picks
+          Chuno Photos runs from the Docker image <code>{update.image}</code>. Get the new version and restart. Galleries, picks
           and settings stay as they are.
         </p>
         <ol className="how-to-steps">
           <li>
             <h3>Railway</h3>
-            <p>Open your Chuno service, then Settings. Under Source, press the update button, or redeploy the service.</p>
+            <p>Open your Chuno Photos service, then Settings. Under Source, press the update button, or redeploy the service.</p>
           </li>
           <li>
             <h3>DigitalOcean</h3>

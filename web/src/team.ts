@@ -72,7 +72,7 @@ export function shortLink(link: string, tokenChars: number) {
 /** The design's WhatsApp message. *…* is bold in WhatsApp. */
 export function inviteMessage(name: string, studio: string, role: InviteRole, link: string) {
   return [
-    `Hi ${name}! You're invited to join *${studio}* on Chuno as ${withArticle(ROLE_LABEL[role])}.`,
+    `Hi ${name}! You're invited to join *${studio}* on Chuno Photos as ${withArticle(ROLE_LABEL[role])}.`,
     'Set up your account here (works once, valid 48 hrs):',
     link,
   ].join('\n')
@@ -81,7 +81,7 @@ export function inviteMessage(name: string, studio: string, role: InviteRole, li
 /** The WhatsApp message for a password reset link. */
 export function resetMessage(name: string, studio: string, link: string) {
   return [
-    `Hi ${name}! Here's a link to set a new password for *${studio}* on Chuno.`,
+    `Hi ${name}! Here's a link to set a new password for *${studio}* on Chuno Photos.`,
     'It works once and is valid for 48 hrs:',
     link,
   ].join('\n')

@@ -184,7 +184,7 @@ describe('Login', () => {
 describe('reset helpers', () => {
   it('builds the WhatsApp message and short link', () => {
     expect(resetMessage('Rohit', 'Friend Studios', LINK)).toBe(
-      `Hi Rohit! Here's a link to set a new password for *Friend Studios* on Chuno.\nIt works once and is valid for 48 hrs:\n${LINK}`,
+      `Hi Rohit! Here's a link to set a new password for *Friend Studios* on Chuno Photos.\nIt works once and is valid for 48 hrs:\n${LINK}`,
     )
     expect(shortLink(LINK, 6)).toBe('photos.friendstudios.in/reset/Zq81mP…')
   })

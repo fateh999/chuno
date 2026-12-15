@@ -75,7 +75,7 @@ export function ClientDone({ token, view }: { token: string; view: ClientView })
             View my selection
           </a>
         )}
-        {branding.showMadeWith && <span className="client-made">Made with Chuno</span>}
+        {branding.showMadeWith && <span className="client-made">Made with Chuno Photos</span>}
       </div>
     </main>
   )

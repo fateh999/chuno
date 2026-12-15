@@ -59,7 +59,7 @@ function Preview({ draft, logo }: { draft: BrandingSettings; logo: string }) {
           </div>
           <span className="brand-grow" />
           <span className="brand-start">Start selecting</span>
-          {draft.showMadeWith && <span className="brand-made">Made with Chuno</span>}
+          {draft.showMadeWith && <span className="brand-made">Made with Chuno Photos</span>}
         </div>
       </div>
     </aside>
@@ -301,7 +301,7 @@ export function Branding() {
             error={fieldError('whatsapp')}
           />
           <Switch
-            label="Show “Made with Chuno”"
+            label="Show “Made with Chuno Photos”"
             description="Small line at the bottom of client pages"
             checked={draft.showMadeWith}
             onChange={(on) => edit({ showMadeWith: on })}

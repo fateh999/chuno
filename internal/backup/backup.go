@@ -293,10 +293,10 @@ func Decode(r io.Reader) (*Backup, error) {
 		return nil, fmt.Errorf("backup: %w", err)
 	}
 	if b.Format != Format {
-		return nil, errors.New("backup: not a Chuno backup")
+		return nil, errors.New("backup: not a Chuno Photos backup")
 	}
 	if b.FormatVersion > FormatVersion {
-		return nil, fmt.Errorf("backup: made by a newer Chuno (format %d)", b.FormatVersion)
+		return nil, fmt.Errorf("backup: made by a newer Chuno Photos (format %d)", b.FormatVersion)
 	}
 	return &b, nil
 }

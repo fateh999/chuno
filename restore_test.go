@@ -138,7 +138,7 @@ func TestRestoreFromBucket(t *testing.T) {
 	newerKey := backup.Key(time.Now().Add(-time.Hour))
 	putBackup(t, bucket, newerKey, newer)
 	rec := a.post("/api/backups/restore", restoreBody(newerKey, "RESTORE"), owner)
-	if rec.Code != http.StatusConflict || errorOf(rec) != "This backup was made by a newer version of Chuno (v9.0.0). Update this server, then restore." {
+	if rec.Code != http.StatusConflict || errorOf(rec) != "This backup was made by a newer version of Chuno Photos (v9.0.0). Update this server, then restore." {
 		t.Errorf("newer = %d %s", rec.Code, rec.Body.String())
 	}
 	// A crafted file naming a table that isn't ours changes nothing.

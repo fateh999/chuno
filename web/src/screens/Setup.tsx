@@ -44,7 +44,7 @@ export function Setup() {
     <main className="auth-page">
       <div className="auth-card auth-card-wide">
         <div className="auth-intro">
-          <span className="auth-wordmark">Chuno</span>
+          <span className="auth-wordmark">Chuno Photos</span>
           <h1 className="auth-title">Set up your studio</h1>
           <span className="auth-lead">You're the first one here, so this account becomes the super admin.</span>
         </div>

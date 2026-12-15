@@ -39,7 +39,7 @@ export type Feature = keyof AppConfig['features']
 export const FALLBACK_CONFIG: AppConfig = {
   version: '',
   branding: {
-    studioName: 'Chuno',
+    studioName: 'Chuno Photos',
     primaryColor: DEFAULT_PRIMARY,
     logoUrl: '',
     whatsapp: '',

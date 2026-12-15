@@ -2,7 +2,7 @@
 
 Every install-wide setting is an environment variable. There are no config files.
 
-- Chuno checks every setting when it starts. A bad or missing value stops it with a one-line message that names the setting, like `SECRET_KEY is required`.
+- Chuno Photos checks every setting when it starts. A bad or missing value stops it with a one-line message that names the setting, like `SECRET_KEY is required`.
 - [`.env.example`](../.env.example) has the same list, with a comment on each. Copy it to `.env` for local development.
 - Studio settings (name, logo, colours, watermark, team) are not here. They are set in the app and kept in the database.
 
@@ -26,14 +26,14 @@ Photo storage in a private S3-compatible bucket. Set all four `S3_` values, or n
 | `S3_BUCKET` | empty | The bucket name. |
 | `S3_ACCESS_KEY_ID` | empty | Access key for that bucket only. |
 | `S3_SECRET_ACCESS_KEY` | empty | The key's secret. |
-| `STORAGE_PREFIX` | empty | A folder inside the bucket for all Chuno files. Empty means the bucket root. Useful when the bucket holds other things too. |
+| `STORAGE_PREFIX` | empty | A folder inside the bucket for all Chuno Photos files. Empty means the bucket root. Useful when the bucket holds other things too. |
 | `STORAGE_SETTINGS_EDITABLE` | `true` | Show storage settings in the app. Set `false` to fix storage to the `S3_` values, so nobody can change it in the app. |
 
 ## Features
 
 | Variable | Default | What it does |
 |---|---|---|
-| `UPDATE_CHECK` | `true` | Ask GitHub once a day for the newest Chuno release, and show the owner a banner when one is out. It sends only the app name and version, nothing about your studio. See [Updating](updating.md). |
+| `UPDATE_CHECK` | `true` | Ask GitHub once a day for the newest Chuno Photos release, and show the owner a banner when one is out. It sends only the app name and version, nothing about your studio. See [Updating](updating.md). |
 | `BACKUPS_ENABLED` | `true` | Save a backup of the data to the bucket every night at 2 AM server time, and keep the last 14. `false` hides the Backups card and stops the nightly job. See [Backups and restore](backups.md). |
 | `SETUP_CODE_ENABLED` | `true` | Allow first-run owner setup, and owner password recovery, with a one-time code from the logs. See [Owner forgot the password](studio.md#owner-forgot-the-password). |
 | `SITE_NOTICE` | empty | A banner shown at the top of every page, like `Demo install, data resets nightly`. Empty means no banner. |
@@ -53,9 +53,9 @@ Empty means no limit. Each must be a whole number above 0.
 | Variable | Default | What it does |
 |---|---|---|
 | `TRUSTED_PROXY` | `false` | Trust `X-Forwarded-*` headers for the visitor's address. Set `true` only behind a proxy you control: Railway, App Platform and the VPS setup set it for you. When `true`, a `CF-IPCity` header from the proxy also shows each signed-in device's city on the Account page. |
-| `DB_SCHEMA` | `public` | Postgres schema to use. Lowercase letters, digits and `_`, up to 63. Change it only to keep Chuno apart from other tables in the same database. |
+| `DB_SCHEMA` | `public` | Postgres schema to use. Lowercase letters, digits and `_`, up to 63. Change it only to keep Chuno Photos apart from other tables in the same database. |
 
-Chuno always listens on port 8080 inside its container.
+Chuno Photos always listens on port 8080 inside its container.
 
 The nightly backup runs at 2 AM in the server's time zone. Set the standard `TZ` variable, like `TZ=Asia/Kolkata`, to change it. Without `TZ`, containers use UTC.
 

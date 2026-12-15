@@ -1,4 +1,4 @@
-# Chuno v1 build checklist
+# Chuno Photos v1 build checklist
 
 Self-hosted photo selection for wedding photographers. Go + Postgres + S3-compatible storage, React frontend, one Docker image. AGPL.
 
