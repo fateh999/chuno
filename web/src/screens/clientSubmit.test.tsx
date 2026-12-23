@@ -189,7 +189,8 @@ describe('Selection sent', () => {
     await show(`/s/${TOKEN}/review`)
     const list = await screen.findByRole('list', { name: 'Photos' })
     expect(screen.getByRole('heading', { name: 'Your selection' })).toBeInTheDocument()
-    expect(within(list).queryAllByRole('button')).toHaveLength(0)
+    // The photos still open big; nothing changes a pick.
+    expect(within(list).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['View H1.JPG', 'View H3.JPG'])
     expect(within(list).getAllByRole('img', { name: /selected/ })).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Submit selection' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute('href', `/s/${TOKEN}`)

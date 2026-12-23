@@ -8,37 +8,57 @@ import { fetchReview, type PickStatus, type ReviewFilter, type ReviewPhoto } fro
 import { nav } from '../session'
 import { usePickSync } from '../usePickSync'
 import { AlbumFullSheet } from './AlbumFullSheet'
+import { ClientLook } from './ClientLook'
 import { SubmitSheet } from './SubmitSheet'
 
 interface Loaded {
   filter: ReviewFilter
   photos: ReviewPhoto[]
+  total: number
   next: number
 }
 
 const isMaybe = (s: PickStatus) => (s === 'maybe' ? 1 : 0)
 
-/** One photo in the grid: tap to pick it, or to take it out. */
-function ReviewCell({ photo, watermark, onToggle }: { photo: ReviewPhoto; watermark: boolean; onToggle?: () => void }) {
+/** One photo in the grid: tap it to see it big, tap its check mark to pick it or take it out. */
+function ReviewCell({
+  photo,
+  watermark,
+  onOpen,
+  onToggle,
+}: {
+  photo: ReviewPhoto
+  watermark: boolean
+  onOpen: () => void
+  onToggle?: () => void
+}) {
   const picked = photo.status === 'picked'
   const label = `${photo.filename}, ${picked ? 'selected' : photo.status === 'maybe' ? 'maybe' : 'not selected'}`
-  const Cell = onToggle ? 'button' : 'div'
+  const mark = picked ? (
+    <svg aria-hidden="true" width="26" height="26" viewBox="0 0 100 100">
+      <path d={COOKIE_PATH} fill="var(--md-primary)" />
+      <path d="M33 51l11 11 23-24" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ) : photo.status === 'maybe' ? (
+    <span className="review-maybe">Maybe</span>
+  ) : onToggle ? (
+    <span className="review-ring" aria-hidden="true" />
+  ) : null
   return (
-    <Cell
-      {...(onToggle ? { type: 'button' as const, 'aria-pressed': picked, onClick: onToggle } : { role: 'img' })}
-      className={`review-cell review-cell-${photo.status}`}
-      aria-label={label}
-    >
-      <WatermarkedPhoto src={photo.thumb} alt="" watermark={watermark} className="review-photo" />
-      {picked ? (
-        <svg className="review-badge" aria-hidden="true" width="26" height="26" viewBox="0 0 100 100">
-          <path d={COOKIE_PATH} fill="var(--md-primary)" />
-          <path d="M33 51l11 11 23-24" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      ) : photo.status === 'maybe' ? (
-        <span className="review-badge review-maybe">Maybe</span>
-      ) : null}
-    </Cell>
+    <div className={`review-cell review-cell-${photo.status}`}>
+      <button type="button" className="review-open" aria-label={`View ${photo.filename}`} onClick={onOpen}>
+        <WatermarkedPhoto src={photo.thumb} alt="" watermark={watermark} className="review-photo" />
+      </button>
+      {onToggle ? (
+        <button type="button" className="review-badge review-check" aria-pressed={picked} aria-label={label} onClick={onToggle}>
+          {mark}
+        </button>
+      ) : (
+        <span className="review-badge" role="img" aria-label={label}>
+          {mark}
+        </span>
+      )}
+    </div>
   )
 }
 
@@ -56,6 +76,8 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
   const [maybe, setMaybe] = useState(0)
   const [error, setError] = useState('')
   const [fullSheet, setFullSheet] = useState(false)
+  // The photo open big, by its place in the grid.
+  const [open, setOpen] = useState<number | null>(null)
   const loading = useRef(false)
   const more = useRef<HTMLButtonElement>(null)
   const watermark = view.watermark ?? true
@@ -107,7 +129,7 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
       if ('error' in res) return setError(res.error.error)
       setError('')
       const photos = overlay(res.data.photos)
-      setLoaded({ filter, photos, next: res.data.next })
+      setLoaded({ filter, photos, total: res.data.total, next: res.data.next })
       // The server's count, with this phone's unsent changes on top.
       setMaybe(res.data.maybe + photos.reduce((n, p, i) => n + isMaybe(p.status) - isMaybe(res.data.photos[i].status), 0))
     })
@@ -116,11 +138,11 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
     }
   }, [token, filter, sync.loaded, overlay])
 
-  const loadMore = () => {
+  const loadMore = async () => {
     if (!loaded?.next || loading.current) return
     loading.current = true
     const { filter: f, next } = loaded
-    void fetchReview(token, f, next).then((res) => {
+    await fetchReview(token, f, next).then((res) => {
       loading.current = false
       if ('error' in res) return setError(res.error.error)
       setLoaded((had) => (had && had.filter === f ? { ...had, photos: [...had.photos, ...overlay(res.data.photos)], next: res.data.next } : had))
@@ -131,7 +153,7 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
   useEffect(() => {
     const el = more.current
     if (!el || typeof IntersectionObserver === 'undefined') return
-    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && loadMore(), { rootMargin: '800px' })
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && void loadMore(), { rootMargin: '800px' })
     io.observe(el)
     return () => io.disconnect()
   })
@@ -144,6 +166,15 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
   }
 
   const photos = loaded?.filter === filter ? loaded.photos : null
+  const big = open === null ? undefined : photos?.[open]
+  // Past the last loaded photo, Next loads the next page first.
+  const toNext =
+    open !== null && photos && (open + 1 < photos.length || !!loaded?.next)
+      ? () => {
+          if (open + 1 < photos.length) setOpen(open + 1)
+          else void loadMore().then(() => setOpen(open + 1))
+        }
+      : undefined
   const filters: [ReviewFilter, string][] = [
     ['picked', `Selected · ${formatCount(picks)}`],
     ['maybe', `Maybe · ${formatCount(maybe)}`],
@@ -159,13 +190,21 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
         </a>
         <span>
           <h1>{sent ? 'Your selection' : 'Review your picks'}</h1>
-          <span>{sent ? `Sent to ${branding.studioName}. Ask them to reopen it for changes.` : 'Tap a photo to change your mind'}</span>
+          <span>{sent ? `Sent to ${branding.studioName}. Ask them to reopen it for changes.` : 'Tap a photo to see it big, the check mark to change your mind'}</span>
         </span>
       </header>
 
       <div className="review-filters" role="group" aria-label="Show">
         {filters.map(([key, label]) => (
-          <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>
+          <button
+            key={key}
+            type="button"
+            aria-pressed={filter === key}
+            onClick={() => {
+              setOpen(null)
+              setFilter(key)
+            }}
+          >
             {label}
           </button>
         ))}
@@ -180,15 +219,15 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
         {photos && !photos.length && !error && <p className="review-empty">{empty}</p>}
         {photos && photos.length > 0 && (
           <ul className="review-grid" aria-label="Photos">
-            {photos.map((p) => (
+            {photos.map((p, i) => (
               <li key={p.id}>
-                <ReviewCell photo={p} watermark={watermark} onToggle={sent ? undefined : () => toggle(p)} />
+                <ReviewCell photo={p} watermark={watermark} onOpen={() => setOpen(i)} onToggle={sent ? undefined : () => toggle(p)} />
               </li>
             ))}
           </ul>
         )}
         {!!loaded?.next && (
-          <button ref={more} type="button" className="btn btn-text review-more" onClick={loadMore}>
+          <button ref={more} type="button" className="btn btn-text review-more" onClick={() => void loadMore()}>
             Show more photos
           </button>
         )}
@@ -217,6 +256,19 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
         )}
       </div>
 
+      {big && open !== null && photos && (
+        <ClientLook
+          token={token}
+          view={view}
+          photo={big}
+          position={open + 1}
+          total={loaded?.total ?? photos.length}
+          upcoming={photos.slice(open + 1, open + 4)}
+          onPrev={open > 0 ? () => setOpen(open - 1) : undefined}
+          onNext={toNext}
+          onClose={() => setOpen(null)}
+        />
+      )}
       {fullSheet && <AlbumFullSheet limit={albumLimit} onClose={() => setFullSheet(false)} />}
       {confirm && (
         <SubmitSheet

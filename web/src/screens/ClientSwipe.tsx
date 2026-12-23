@@ -57,8 +57,11 @@ interface Step {
 
 type Leave = { photo: SwipePhoto; dir: 'left' | 'right' | 'up'; from: number }
 
-/** The photo card: drag right to select, left to skip. */
-function SwipeCard({
+/**
+ * The photo card: drag right to select, left to skip, tap for full screen.
+ * Without onDecide the swipes are locked, as when looking from Review picks.
+ */
+export function SwipeCard({
   photo,
   functionName,
   watermark,
@@ -72,7 +75,7 @@ function SwipeCard({
   watermark: boolean
   drag: number
   onDrag: (dx: number) => void
-  onDecide: (status: 'picked' | 'skipped', from: number) => void
+  onDecide?: (status: 'picked' | 'skipped', from: number) => void
   onOpen: () => void
 }) {
   const start = useRef<{ x: number; id: number } | null>(null)
@@ -81,7 +84,7 @@ function SwipeCard({
     e.currentTarget.setPointerCapture?.(e.pointerId)
   }
   const move = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (start.current?.id === e.pointerId) onDrag(e.clientX - start.current.x)
+    if (onDecide && start.current?.id === e.pointerId) onDrag(e.clientX - start.current.x)
   }
   const up = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (start.current?.id !== e.pointerId) return
@@ -90,7 +93,7 @@ function SwipeCard({
     if (Math.abs(dx) < TAP_SLOP) {
       onDrag(0)
       onOpen()
-    } else if (Math.abs(dx) > e.currentTarget.clientWidth * SWIPE_SHARE) onDecide(dx > 0 ? 'picked' : 'skipped', dx)
+    } else if (onDecide && Math.abs(dx) > e.currentTarget.clientWidth * SWIPE_SHARE) onDecide(dx > 0 ? 'picked' : 'skipped', dx)
     else onDrag(0)
   }
   const hint = drag > 24 ? 'picked' : drag < -24 ? 'skipped' : photo.status
