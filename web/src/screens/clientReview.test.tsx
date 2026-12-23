@@ -5,7 +5,7 @@ import { App } from '../App'
 import type { ClientView } from '../client'
 import { FALLBACK_CONFIG, type AppConfig } from '../config'
 import type { PickChange, PickStatus, ReviewPage, ReviewPhoto } from '../picks'
-import { SIGNED_OUT } from '../session'
+import { nav, SIGNED_OUT } from '../session'
 
 const reply = (status: number, body?: unknown) => Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status }))
 
@@ -75,7 +75,12 @@ const open = async () => {
   render(<App config={config} session={SIGNED_OUT} path={`/s/${TOKEN}/review`} />)
   await screen.findByRole('list', { name: 'Photos' })
 }
-const cells = () => within(screen.getByRole('list', { name: 'Photos' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'))
+/** Each photo's check mark, by its label. */
+const cells = () =>
+  within(screen.getByRole('list', { name: 'Photos' }))
+    .getAllByRole('button')
+    .map((b) => b.getAttribute('aria-label'))
+    .filter((l) => !l?.startsWith('Open '))
 const filter = (name: RegExp) => screen.getByRole('button', { name })
 const changes = () => sent.map((c) => `${c.photoId}:${c.status}`)
 
@@ -100,6 +105,14 @@ describe('Review your picks', () => {
     fireEvent.click(screen.getByRole('button', { name: 'H1.JPG, not selected' }))
     expect(filter(/^Selected · 2$/)).toBeInTheDocument()
     await waitFor(() => expect(changes()).toContain('H1:picked'))
+  })
+
+  it('opens a photo in the selection screen', async () => {
+    const go = vi.spyOn(nav, 'go').mockImplementation(() => {})
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Open H3.JPG' }))
+    expect(go).toHaveBeenCalledWith(`/s/${TOKEN}/pick?function=f1&photo=H3`)
+    expect(sent).toEqual([])
   })
 
   it('moves a Maybe to the picks', async () => {

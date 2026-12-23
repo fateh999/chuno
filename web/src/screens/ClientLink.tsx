@@ -388,7 +388,8 @@ export function ClientLink({ token, page }: { token: string; page?: 'pick' | 're
     if (page === 'review' && (v.state === 'open' || v.state === 'submitted')) return <ClientReview token={token} view={v} />
     if (v.state === 'submitted') return v.submission?.byThisPhone ? <ClientDone token={token} view={v} /> : <ClientSentOther token={token} view={v} />
     if (page === 'pick' && v.state === 'open') {
-      return <ClientSwipe token={token} view={v} startFunction={new URLSearchParams(window.location.search).get('function') ?? undefined} />
+      const query = new URLSearchParams(window.location.search)
+      return <ClientSwipe token={token} view={v} startFunction={query.get('function') ?? undefined} startPhoto={query.get('photo') ?? undefined} />
     }
     if (v.state === 'open' && v.returning) return <ClientResume view={v} busy={busy} onContinue={(fn) => void start(fn)} />
     return <ClientWelcome view={v} token={token} busy={busy} onStart={v.state === 'pin' ? () => setAskPin(true) : () => void start()} />

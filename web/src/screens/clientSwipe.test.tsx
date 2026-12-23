@@ -159,6 +159,29 @@ describe('Swipe to pick', () => {
     expect(shown()).toBe('H4.JPG')
   })
 
+  it('moves with the arrows without picking', async () => {
+    await open()
+    expect(shown()).toBe('H2.JPG')
+    fireEvent.click(screen.getByRole('button', { name: 'Previous photo' }))
+    expect(shown()).toBe('H1.JPG')
+    expect(screen.queryByRole('button', { name: 'Previous photo' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Next photo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next photo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next photo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next photo' }))
+    expect(shown()).toBe('H5.JPG')
+    expect(screen.queryByRole('button', { name: 'Next photo' })).toBeNull()
+    // Picking still works where the arrows led.
+    fireEvent.click(screen.getByRole('button', { name: 'Select photo' }))
+    await waitFor(() => expect(final()).toEqual({ H5: 'picked' }))
+  })
+
+  it('opens at the photo Review picks asks for', async () => {
+    await open(`/s/${TOKEN}/pick?function=f1&photo=H4`)
+    expect(shown()).toBe('H4.JPG')
+    expect(screen.getByRole('tab', { name: 'Haldi' })).toHaveAttribute('aria-selected', 'true')
+  })
+
   it('moves on to the next function at the end of one', async () => {
     await open()
     for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Skip photo' }))

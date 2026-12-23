@@ -18,27 +18,40 @@ interface Loaded {
 
 const isMaybe = (s: PickStatus) => (s === 'maybe' ? 1 : 0)
 
-/** One photo in the grid: tap to pick it, or to take it out. */
-function ReviewCell({ photo, watermark, onToggle }: { photo: ReviewPhoto; watermark: boolean; onToggle?: () => void }) {
+/**
+ * One photo in the grid: tap it to open it in the selection screen, tap its
+ * check mark to pick it or take it out. A sent selection only shows.
+ */
+function ReviewCell({ photo, watermark, onOpen, onToggle }: { photo: ReviewPhoto; watermark: boolean; onOpen?: () => void; onToggle?: () => void }) {
   const picked = photo.status === 'picked'
   const label = `${photo.filename}, ${picked ? 'selected' : photo.status === 'maybe' ? 'maybe' : 'not selected'}`
-  const Cell = onToggle ? 'button' : 'div'
+  const mark = picked ? (
+    <svg aria-hidden="true" width="26" height="26" viewBox="0 0 100 100">
+      <path d={COOKIE_PATH} fill="var(--md-primary)" />
+      <path d="M33 51l11 11 23-24" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ) : photo.status === 'maybe' ? (
+    <span className="review-maybe">Maybe</span>
+  ) : onToggle ? (
+    <span className="review-ring" aria-hidden="true" />
+  ) : null
+  if (!onToggle) {
+    return (
+      <div role="img" className={`review-cell review-cell-${photo.status}`} aria-label={label}>
+        <WatermarkedPhoto src={photo.thumb} alt="" watermark={watermark} className="review-photo" />
+        {mark && <span className="review-badge">{mark}</span>}
+      </div>
+    )
+  }
   return (
-    <Cell
-      {...(onToggle ? { type: 'button' as const, 'aria-pressed': picked, onClick: onToggle } : { role: 'img' })}
-      className={`review-cell review-cell-${photo.status}`}
-      aria-label={label}
-    >
-      <WatermarkedPhoto src={photo.thumb} alt="" watermark={watermark} className="review-photo" />
-      {picked ? (
-        <svg className="review-badge" aria-hidden="true" width="26" height="26" viewBox="0 0 100 100">
-          <path d={COOKIE_PATH} fill="var(--md-primary)" />
-          <path d="M33 51l11 11 23-24" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      ) : photo.status === 'maybe' ? (
-        <span className="review-badge review-maybe">Maybe</span>
-      ) : null}
-    </Cell>
+    <div className={`review-cell review-cell-${photo.status}`}>
+      <button type="button" className="review-open" aria-label={`Open ${photo.filename}`} onClick={onOpen}>
+        <WatermarkedPhoto src={photo.thumb} alt="" watermark={watermark} className="review-photo" />
+      </button>
+      <button type="button" className="review-badge review-check" aria-pressed={picked} aria-label={label} onClick={onToggle}>
+        {mark}
+      </button>
+    </div>
   )
 }
 
@@ -159,7 +172,7 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
         </a>
         <span>
           <h1>{sent ? 'Your selection' : 'Review your picks'}</h1>
-          <span>{sent ? `Sent to ${branding.studioName}. Ask them to reopen it for changes.` : 'Tap a photo to change your mind'}</span>
+          <span>{sent ? `Sent to ${branding.studioName}. Ask them to reopen it for changes.` : 'Tap the check mark to change your mind, or a photo to see it big'}</span>
         </span>
       </header>
 
@@ -182,7 +195,12 @@ export function ClientReview({ token, view }: { token: string; view: ClientView 
           <ul className="review-grid" aria-label="Photos">
             {photos.map((p) => (
               <li key={p.id}>
-                <ReviewCell photo={p} watermark={watermark} onToggle={sent ? undefined : () => toggle(p)} />
+                <ReviewCell
+                  photo={p}
+                  watermark={watermark}
+                  onOpen={sent ? undefined : () => nav.go(pickPath(token, p.functionId, p.id))}
+                  onToggle={sent ? undefined : () => toggle(p)}
+                />
               </li>
             ))}
           </ul>

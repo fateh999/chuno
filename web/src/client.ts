@@ -130,8 +130,10 @@ export const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-G
 export { n as formatCount }
 
 /** Where a client link goes after Start selecting, optionally at one function: swiping. */
-export const pickPath = (token: string, functionId?: string) =>
-  `/s/${token}/pick` + (functionId ? `?function=${encodeURIComponent(functionId)}` : '')
+export const pickPath = (token: string, functionId?: string, photoId?: string) =>
+  `/s/${token}/pick` +
+  (functionId ? `?function=${encodeURIComponent(functionId)}` : '') +
+  (functionId && photoId ? `&photo=${encodeURIComponent(photoId)}` : '')
 
 /** The review grid of a client link. */
 export const reviewPath = (token: string) => `/s/${token}/review`

@@ -133,8 +133,22 @@ function SwipeCard({
   )
 }
 
-/** /s/<token>/pick: swipe through the photos, one function at a time. */
-export function ClientSwipe({ token, view, startFunction }: { token: string; view: ClientView; startFunction?: string }) {
+/**
+ * /s/<token>/pick: swipe through the photos, one function at a time. The
+ * arrows on the photo move without picking. Review picks opens it at a photo.
+ */
+export function ClientSwipe({
+  token,
+  view,
+  startFunction,
+  startPhoto,
+}: {
+  token: string
+  view: ClientView
+  startFunction?: string
+  /** A photo in startFunction to open at, instead of the first one nobody swiped. */
+  startPhoto?: string
+}) {
   const { branding } = useConfig()
   const fns = view.functions ?? []
   const allowMaybe = !!view.allowMaybe
@@ -148,6 +162,8 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
   const [fullSheet, setFullSheet] = useState(false)
   const [zoomOpen, setZoomOpen] = useState(false)
   const loading = useRef(false)
+  // The photo to open at, once: the first time its function loads.
+  const startAt = useRef(startPhoto && startFunction ? { functionId: startFunction, photoId: startPhoto } : null)
   const setStatuses = (statuses: Map<string, PickStatus>) =>
     setLoaded((had) => (had ? { ...had, photos: had.photos.map((p) => (statuses.has(p.id) ? { ...p, status: statuses.get(p.id)! } : p)) } : had))
   const sync = usePickSync(token, { picks: view.picks ?? 0, albumLimit: view.albumLimit, preview: view.preview }, {
@@ -179,26 +195,50 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
     indexRef.current = index
   })
 
-  // A function's first page, starting at its first photo nobody swiped.
+  // A function's first page, starting at its first photo nobody swiped, or
+  // at the photo Review picks opened, loading pages until it's there.
   // Waits for the changes saved on this phone, which go on top.
   useEffect(() => {
     if (!fnId || !sync.loaded) return
     let live = true
     loading.current = true
-    void fetchSwipePhotos(token, fnId, 0).then((res) => {
+    const start = startAt.current?.functionId === fnId ? startAt.current.photoId : ''
+    startAt.current = null
+    void (async () => {
+      const res = await fetchSwipePhotos(token, fnId, 0)
       if (!live) return
+      if ('error' in res) {
+        loading.current = false
+        return setError(res.error.error)
+      }
+      let photos = overlay(res.data.photos)
+      let next = res.data.next
+      while (start && next && !photos.some((p) => p.id === start)) {
+        const more = await fetchSwipePhotos(token, fnId, next)
+        if (!live) return
+        if ('error' in more) break
+        photos = [...photos, ...overlay(more.data.photos)]
+        next = more.data.next
+      }
       loading.current = false
-      if ('error' in res) return setError(res.error.error)
       setError('')
-      const photos = overlay(res.data.photos)
-      setLoaded({ functionId: fnId, ...res.data, photos })
-      const at = firstUnseen(photos)
-      setIndex(at < 0 ? (res.data.next ? photos.length : 0) : at)
-    })
+      setLoaded({ functionId: fnId, total: res.data.total, photos, next })
+      const wanted = start ? photos.findIndex((p) => p.id === start) : -1
+      const at = wanted >= 0 ? wanted : firstUnseen(photos)
+      setIndex(at < 0 ? (next ? photos.length : 0) : at)
+    })()
     return () => {
       live = false
     }
   }, [token, fnId, sync.loaded, overlay])
+
+  /** Moves to another photo of this function without picking. */
+  const goTo = (i: number) => {
+    setLeave(null)
+    setDrag(0)
+    setIndex(i)
+  }
+  const hasNext = !!photo && (index + 1 < photos.length || !!loaded?.next)
 
   // The next page, before the loaded photos run out.
   useEffect(() => {
@@ -386,6 +426,16 @@ export function ClientSwipe({ token, view, startFunction }: { token: string; vie
           />
         ) : (
           <div className="swipe-card" aria-busy="true" />
+        )}
+        {photo && index > 0 && (
+          <button type="button" className="swipe-nav swipe-nav-prev" aria-label="Previous photo" onClick={() => goTo(index - 1)}>
+            <Icon name="back" size={22} />
+          </button>
+        )}
+        {hasNext && (
+          <button type="button" className="swipe-nav swipe-nav-next" aria-label="Next photo" onClick={() => goTo(index + 1)}>
+            <Icon name="forward" size={22} />
+          </button>
         )}
         {leave && (
           <div className={`swipe-card swipe-leave swipe-leave-${leave.dir}`} style={{ ['--from' as string]: `${leave.from}px` }} aria-hidden="true">
