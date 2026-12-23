@@ -48,6 +48,23 @@ func TestDefaults(t *testing.T) {
 	if c.ReleasesAPI != "https://api.github.com" {
 		t.Errorf("ReleasesAPI = %q, want GitHub's", c.ReleasesAPI)
 	}
+	if c.Email.On() || c.Email.API != "https://api.resend.com" {
+		t.Errorf("Email = %+v, want off", c.Email)
+	}
+}
+
+func TestEmail(t *testing.T) {
+	c, err := Load(env(map[string]string{"RESEND_API_KEY": "re_x", "EMAIL_FROM": "Marigold <photos@example.com>", "RESEND_BASE_URL": "http://localhost:3000/api/resend/"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Email.On() || c.Email.From != "Marigold <photos@example.com>" || c.Email.API != "http://localhost:3000/api/resend" {
+		t.Errorf("Email = %+v", c.Email)
+	}
+	// Without a key, a sender address alone turns nothing on.
+	if c, err := Load(env(map[string]string{"EMAIL_FROM": "photos@example.com"})); err != nil || c.Email.On() {
+		t.Errorf("EMAIL_FROM alone = %+v, %v", c, err)
+	}
 }
 
 func TestAllSet(t *testing.T) {
@@ -132,6 +149,9 @@ func TestBadValues(t *testing.T) {
 		{"bad S3 bucket", map[string]string{"S3_ENDPOINT": "https://x.r2.cloudflarestorage.com", "S3_BUCKET": "My_Photos", "S3_ACCESS_KEY_ID": "k", "S3_SECRET_ACCESS_KEY": "s"}, `S3_BUCKET must be 3 to 63 lowercase letters, digits, dots or dashes, got "My_Photos"`},
 		{"bad releases API", map[string]string{"DEV_RELEASES_API": "localhost:9999"}, "DEV_RELEASES_API must be a full http or https address"},
 		{"prefix dots", map[string]string{"STORAGE_PREFIX": "a/../b"}, "STORAGE_PREFIX must not contain"},
+		{"email key alone", map[string]string{"RESEND_API_KEY": "re_x"}, "EMAIL_FROM is required with RESEND_API_KEY"},
+		{"bad email from", map[string]string{"RESEND_API_KEY": "re_x", "EMAIL_FROM": "photos"}, `EMAIL_FROM must be an email address, like Studio <photos@example.com>, got "photos"`},
+		{"bad email API", map[string]string{"RESEND_BASE_URL": "api.resend.com"}, "RESEND_BASE_URL must be a full http or https address"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

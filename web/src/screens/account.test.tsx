@@ -128,6 +128,45 @@ describe('Account', () => {
     expect(screen.queryByRole('button', { name: 'Log out of all other devices' })).toBeNull()
   })
 
+  it('turns an email notification off and on', async () => {
+    routes({
+      '/api/account/devices': [() => reply(200, { devices: [mac] })],
+      '/api/account/notifications': [
+        () => reply(200, { notifications: [{ kind: 'selection_sent', on: true }] }),
+        () => reply(200, { notifications: [{ kind: 'selection_sent', on: false }] }),
+        () => reply(500, { error: 'Something went wrong.' }),
+      ],
+    })
+    render(<App config={withFeatures({ email: true })} session={owner} path="/settings/account" />)
+    const card = screen.getByRole('heading', { name: 'Email notifications' }).parentElement!
+    expect(within(card).getByText('Sent to owner@friendstudios.in.')).toBeInTheDocument()
+    const sw = await within(card).findByRole('switch', { name: 'A family sends their picks' })
+    expect(sw).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(sw)
+    expect(sw).toHaveAttribute('aria-checked', 'false')
+    const posted = fetchMock.mock.calls.filter(([url, init]) => url === '/api/account/notifications' && init?.body)
+    expect(JSON.parse(posted[0][1].body)).toEqual({ kind: 'selection_sent', on: false })
+    // A failed save puts the switch back.
+    await userEvent.click(sw)
+    expect(await within(card).findByRole('alert')).toHaveTextContent('Something went wrong.')
+    expect(sw).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('says when email is off, and asks the server nothing', () => {
+    routes({ '/api/account/devices': [() => reply(200, { devices: [mac] })] })
+    render(<App config={FALLBACK_CONFIG} session={owner} path="/settings/account" />)
+    expect(screen.getByText(/Email is off on this install/)).toBeInTheDocument()
+    expect(screen.queryByRole('switch')).toBeNull()
+    expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain('/api/account/notifications')
+  })
+
+  it('has no email notifications for uploaders', () => {
+    routes({ '/api/account/devices': [() => reply(200, { devices: [mac] })] })
+    const uploader: Session = { user: { ...owner.user!, role: 'uploader', permissions: ['photos.upload'] }, setupOpen: false }
+    render(<App config={withFeatures({ email: true })} session={uploader} path="/settings/account" />)
+    expect(screen.queryByRole('heading', { name: 'Email notifications' })).toBeNull()
+  })
+
   it('shows a wrong current password on its field', async () => {
     routes({
       '/api/account/devices': [() => reply(200, { devices: [mac] })],

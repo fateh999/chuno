@@ -84,6 +84,12 @@ type Job struct {
 	CreatedAt    pgtype.Timestamptz
 }
 
+type NotificationSetting struct {
+	UserID  pgtype.UUID
+	Kind    string
+	Enabled bool
+}
+
 type Photo struct {
 	ID            pgtype.UUID
 	GalleryID     pgtype.UUID

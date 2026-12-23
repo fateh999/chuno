@@ -5,11 +5,13 @@ package config
 
 import (
 	"fmt"
+	"net/mail"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/fateh999/chuno/internal/email"
 	"github.com/fateh999/chuno/internal/storage"
 	"github.com/fateh999/chuno/internal/updates"
 )
@@ -36,6 +38,9 @@ type Config struct {
 	TrustedProxy bool
 	SiteNotice   string
 
+	// Email is off when it has no API key. Everything else works without it.
+	Email EmailConfig
+
 	// ReleasesAPI is where the update check asks for the latest release:
 	// GitHub's API, unless DEV_RELEASES_API points it at a fake one for
 	// development and demos. Not an install setting.
@@ -51,6 +56,18 @@ type S3Config struct {
 	SecretAccessKey string
 	Prefix          string
 }
+
+// EmailConfig sends notifications with Resend's API, or a service that
+// answers the same calls.
+type EmailConfig struct {
+	APIKey string
+	// API is the service's address, Resend's unless set.
+	API  string
+	From string
+}
+
+// On reports whether email is set up.
+func (e EmailConfig) On() bool { return e.APIKey != "" }
 
 // Configured reports whether storage was set with environment variables.
 func (s S3Config) Configured() bool { return s.Endpoint != "" }
@@ -82,6 +99,7 @@ func Load(getenv func(string) string) (*Config, error) {
 
 		TrustedProxy: p.boolean("TRUSTED_PROXY", false),
 		SiteNotice:   p.get("SITE_NOTICE"),
+		Email:        p.email(),
 
 		ReleasesAPI: p.address("DEV_RELEASES_API", updates.DefaultAPI),
 	}
@@ -143,6 +161,21 @@ func (p *parser) address(name, def string) string {
 		return def
 	}
 	return strings.TrimRight(v, "/")
+}
+
+// email reads the email settings. Without RESEND_API_KEY email is off and
+// the others don't matter.
+func (p *parser) email() EmailConfig {
+	e := EmailConfig{APIKey: p.get("RESEND_API_KEY"), API: p.address("RESEND_BASE_URL", email.DefaultAPI), From: p.get("EMAIL_FROM")}
+	if e.APIKey == "" {
+		return EmailConfig{API: e.API}
+	}
+	if e.From == "" {
+		p.fail("EMAIL_FROM is required with RESEND_API_KEY, like Studio <photos@example.com>")
+	} else if _, err := mail.ParseAddress(e.From); err != nil {
+		p.fail("EMAIL_FROM must be an email address, like Studio <photos@example.com>, got %q", e.From)
+	}
+	return e
 }
 
 func (p *parser) databaseURL(name string) string {

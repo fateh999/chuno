@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, Card, Chip, Field } from '../components/ui'
-import { useReloadConfig } from '../config'
-import { getJSON, nav, postJSON, type ApiError, type Session } from '../session'
+import { Button, Card, Chip, Field, Switch } from '../components/ui'
+import { useFeature, useReloadConfig } from '../config'
+import { can, getJSON, nav, postJSON, useSession, type ApiError, type Session } from '../session'
 import { timeAgo } from '../time'
 
 /** One signed-in browser, from GET /api/account/devices. */
@@ -179,8 +179,81 @@ function Devices({ devices, error, onChange }: { devices: Device[] | null; error
   )
 }
 
-/** Settings → Account: profile, password and signed-in devices. */
+/** Each kind of email the server can send, as the Account page lists it. */
+const NOTIFICATIONS: Record<string, { label: string; description: string }> = {
+  selection_sent: { label: 'A family sends their picks', description: 'How many they picked, with a link to the gallery.' },
+}
+
+interface NotificationSetting {
+  kind: string
+  on: boolean
+}
+
+/**
+ * Email notifications: a switch for each kind this person's role gets. The
+ * install's email settings are on the server, never here.
+ */
+function Notifications({ email }: { email: string }) {
+  const emailOn = useFeature('email')
+  const [settings, setSettings] = useState<NotificationSetting[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!emailOn) return
+    let live = true
+    void getJSON<{ notifications: NotificationSetting[] }>('/api/account/notifications').then((res) => {
+      if (!live) return
+      if ('data' in res) setSettings(res.data.notifications)
+      else if (unlessLoggedOut(res.error)) setError(res.error.error)
+    })
+    return () => {
+      live = false
+    }
+  }, [emailOn])
+
+  const change = async (kind: string, on: boolean) => {
+    const flip = (to: boolean) => setSettings((s) => s && s.map((n) => (n.kind === kind ? { ...n, on: to } : n)))
+    flip(on)
+    setError(null)
+    const err = unlessLoggedOut(await postJSON('/api/account/notifications', { kind, on }))
+    if (err) {
+      flip(!on)
+      setError(err.error)
+    }
+  }
+
+  return (
+    <Card title="Email notifications">
+      {!emailOn ? (
+        <p className="muted">Email is off on this install. Whoever runs it can turn it on in the server settings.</p>
+      ) : (
+        <>
+          <p className="muted">Sent to {email}.</p>
+          {settings
+            ?.filter((n) => NOTIFICATIONS[n.kind])
+            .map((n) => (
+              <Switch
+                key={n.kind}
+                label={NOTIFICATIONS[n.kind].label}
+                description={NOTIFICATIONS[n.kind].description}
+                checked={n.on}
+                onChange={(on) => void change(n.kind, on)}
+              />
+            ))}
+        </>
+      )}
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
+      )}
+    </Card>
+  )
+}
+
+/** Settings → Account: profile, password, email notifications and signed-in devices. */
 export function Account({ user }: { user: NonNullable<Session['user']> }) {
+  const session = useSession()
   const [devices, setDevices] = useState<Device[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Bumped to load the device list again.
@@ -211,6 +284,7 @@ export function Account({ user }: { user: NonNullable<Session['user']> }) {
       </div>
       <aside className="split-side">
         <Devices devices={devices} error={error} onChange={load} />
+        {can(session, 'galleries.manage') && <Notifications email={user.email} />}
       </aside>
     </div>
   )

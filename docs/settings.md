@@ -38,6 +38,16 @@ Photo storage in a private S3-compatible bucket. Set all four `S3_` values, or n
 | `SETUP_CODE_ENABLED` | `true` | Allow first-run owner setup, and owner password recovery, with a one-time code from the logs. See [Owner forgot the password](studio.md#owner-forgot-the-password). |
 | `SITE_NOTICE` | empty | A banner shown at the top of every page, like `Demo install, data resets nightly`. Empty means no banner. |
 
+## Email
+
+Email notifications, like "a family sent their picks". With no `RESEND_API_KEY`, email is off: the Account page says so, and everything else works the same. Each person turns each kind on or off in **Settings → Account**; see [Email notifications](studio.md#email-notifications).
+
+| Variable | Default | What it does |
+|---|---|---|
+| `RESEND_API_KEY` | empty | An API key from [Resend](https://resend.com). Turns email on. Add and verify your sending domain in Resend first. |
+| `EMAIL_FROM` | empty | Who the emails come from, like `Marigold Studio <photos@example.com>`. Its domain must be verified with the email service. Required with `RESEND_API_KEY`. |
+| `RESEND_BASE_URL` | `https://api.resend.com` | Another service that answers the same API as Resend (`POST /emails`), to use it instead. |
+
 ## Limits
 
 Empty means no limit. Each must be a whole number above 0.
