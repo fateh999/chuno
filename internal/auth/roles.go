@@ -35,10 +35,12 @@ const (
 	// PermUpdatesView: see the "new version" banner and close it. Only the
 	// owner runs the server, so only the owner is told about updates.
 	PermUpdatesView Permission = "updates.view"
+	// PermEmailManage: set the email service notifications go out through.
+	PermEmailManage Permission = "email.manage"
 )
 
 var rolePermissions = map[string][]Permission{
-	RoleOwner:    {PermGalleriesManage, PermExportsRead, PermPhotosUpload, PermTeamManage, PermStorageManage, PermBrandingManage, PermUpdatesView},
+	RoleOwner:    {PermGalleriesManage, PermExportsRead, PermPhotosUpload, PermTeamManage, PermStorageManage, PermBrandingManage, PermUpdatesView, PermEmailManage},
 	RoleEditor:   {PermGalleriesManage, PermExportsRead, PermPhotosUpload},
 	RoleUploader: {PermPhotosUpload},
 }

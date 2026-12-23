@@ -19,6 +19,15 @@ type ClientDevice struct {
 	ActiveSeconds int32
 }
 
+type EmailSetting struct {
+	ID          bool
+	ApiUrl      string
+	FromAddress string
+	ApiKeyEnc   []byte
+	KeyHint     string
+	UpdatedAt   pgtype.Timestamptz
+}
+
 type Gallery struct {
 	ID                pgtype.UUID
 	Name              string

@@ -74,6 +74,10 @@ func (b *brandingAPI) config(w http.ResponseWriter, r *http.Request) {
 		// Before setup, or if the database is down, the defaults keep the
 		// app usable.
 		_ = b.db.Tx(r, func(q *dbgen.Queries) error {
+			// Email set on Settings → Email turns it on too.
+			if on, err := b.emailOn(r.Context(), q); err == nil {
+				resp.Features.Email = on
+			}
 			s, err := q.GetStudioSettings(r.Context())
 			if err != nil {
 				return err

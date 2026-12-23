@@ -195,6 +195,7 @@ interface NotificationSetting {
  */
 function Notifications({ email }: { email: string }) {
   const emailOn = useFeature('email')
+  const owner = can(useSession(), 'email.manage')
   const [settings, setSettings] = useState<NotificationSetting[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -225,7 +226,15 @@ function Notifications({ email }: { email: string }) {
   return (
     <Card title="Email notifications">
       {!emailOn ? (
-        <p className="muted">Email is off on this install. Whoever runs it can turn it on in the server settings.</p>
+        <p className="muted">
+          {owner ? (
+            <>
+              Email is off. Set it up in <a href="/settings/email">Settings → Email</a>.
+            </>
+          ) : (
+            'Email is off. The studio owner can set it up.'
+          )}
+        </p>
       ) : (
         <>
           <p className="muted">Sent to {email}.</p>

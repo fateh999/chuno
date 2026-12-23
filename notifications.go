@@ -23,7 +23,8 @@ import (
 
 // Email notifications: each kind goes to the team members whose role has its
 // permission, unless they turned it off on the Account page. They are only
-// sent with RESEND_API_KEY set; without it everything else works the same.
+// sent once email is set up, in the server settings or on Settings → Email;
+// without it everything else works the same.
 
 // notifySelectionSent: a family sent their picks.
 const notifySelectionSent = "selection_sent"
@@ -183,9 +184,6 @@ func (g *galleriesAPI) selectionSentEmailJob(ctx context.Context, j jobs.Job) er
 // notify emails n to everyone who gets kind. A retried job doesn't send
 // twice: each email's idempotency key is the job and the person.
 func (g *galleriesAPI) notify(ctx context.Context, j jobs.Job, kind string, n notice) error {
-	if g.mail == nil {
-		return nil // email was turned off after the job was queued
-	}
 	var perm auth.Permission
 	for _, k := range notificationKinds {
 		if k.id == kind {
@@ -193,9 +191,13 @@ func (g *galleriesAPI) notify(ctx context.Context, j jobs.Job, kind string, n no
 		}
 	}
 	var to []dbgen.NotificationRecipientsRow
+	var mail *email.Sender
 	studio := ""
 	err := g.db.InSchema(ctx, j.Schema, func(q *dbgen.Queries) error {
 		var err error
+		if mail, err = g.mailIn(ctx, q); err != nil || mail == nil {
+			return err
+		}
 		if to, err = q.NotificationRecipients(ctx, dbgen.NotificationRecipientsParams{Kind: kind, Roles: auth.RolesWith(perm)}); err != nil {
 			return err
 		}
@@ -208,8 +210,8 @@ func (g *galleriesAPI) notify(ctx context.Context, j jobs.Job, kind string, n no
 		}
 		return err
 	})
-	if err != nil {
-		return err
+	if err != nil || mail == nil {
+		return err // nil: email was turned off after the job was queued
 	}
 	n.Studio = studio
 	n.Settings = g.cfg.BaseURL.JoinPath("settings", "account").String()
@@ -219,7 +221,7 @@ func (g *galleriesAPI) notify(ctx context.Context, j jobs.Job, kind string, n no
 	}
 	for _, u := range to {
 		m := email.Message{To: u.Email, Subject: n.Subject, Text: text, HTML: html, IdempotencyKey: fmt.Sprintf("chuno-%s-%d-%s", j.Schema, j.ID, u.ID.String())}
-		if err := g.mail.Send(ctx, m); err != nil {
+		if err := mail.Send(ctx, m); err != nil {
 			return err
 		}
 	}

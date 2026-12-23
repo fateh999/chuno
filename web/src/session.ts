@@ -9,6 +9,7 @@ export type Permission =
   | 'storage.manage'
   | 'branding.manage'
   | 'updates.view'
+  | 'email.manage'
 
 export type Role = 'owner' | 'editor' | 'uploader'
 
@@ -114,7 +115,7 @@ export async function getJSON<T>(path: string): Promise<{ data: T } | { error: A
   }
 }
 
-const SETTINGS_TABS = ['branding', 'watermark', 'storage', 'account']
+const SETTINGS_TABS = ['branding', 'watermark', 'storage', 'email', 'account']
 
 /** Where a path should go for this session, or null to stay. */
 export function redirectFor(path: string, session: Session, setupEnabled: boolean): string | null {
@@ -137,6 +138,8 @@ export function redirectFor(path: string, session: Session, setupEnabled: boolea
         SETTINGS_TABS.includes(tab) &&
         (tab !== 'storage' || storageOK) &&
         (tab !== 'branding' || brandingOK) &&
+        // Email is for the owner only.
+        (tab !== 'email' || can(session, 'email.manage')) &&
         path.split('/').length === 3
       return ok ? null : brandingOK ? '/settings/branding' : '/settings/account'
     }

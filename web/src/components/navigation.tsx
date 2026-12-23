@@ -65,7 +65,7 @@ export function NavRail({ active, onLogout }: { active?: RailSection; onLogout?:
   )
 }
 
-export type SettingsTab = 'branding' | 'watermark' | 'storage' | 'account'
+export type SettingsTab = 'branding' | 'watermark' | 'storage' | 'email' | 'account'
 
 /**
  * Settings sections. Branding and Storage are for the owner only. With
@@ -76,16 +76,18 @@ export function SettingsTabs({ active }: { active: SettingsTab }) {
   const session = useSession()
   const storage = can(session, 'storage.manage')
   const branding = can(session, 'branding.manage')
+  const email = can(session, 'email.manage')
   const tabs: [SettingsTab, string][] = [
     ['branding', 'Branding'],
     ['watermark', 'Watermark'],
     ['storage', 'Storage'],
+    ['email', 'Email'],
     ['account', 'Account'],
   ]
   return (
     <nav aria-label="Settings sections" className="segmented segmented-scroll">
       {tabs
-        .filter(([id]) => (id !== 'storage' || storage) && (id !== 'branding' || branding))
+        .filter(([id]) => (id !== 'storage' || storage) && (id !== 'branding' || branding) && (id !== 'email' || email))
         .map(([id, label]) => (
           <a
             key={id}

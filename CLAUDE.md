@@ -49,6 +49,7 @@ Photographers upload a wedding. Families get one WhatsApp link. They swipe to pi
 | `SITE_NOTICE` | empty | Banner text shown on every page |
 | `RESEND_API_KEY`, `EMAIL_FROM` | empty (email off) | Email notifications through Resend |
 | `RESEND_BASE_URL` | `https://api.resend.com` | Another service with Resend's API |
+| `EMAIL_SETTINGS_EDITABLE` | `true` | Show email service settings in the app |
 | `SECRET_KEY` | — (required) | Encrypts stored keys and signs sessions |
 
 - The frontend learns which features are on from `GET /api/config` and hides the rest.

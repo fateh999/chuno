@@ -52,8 +52,8 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, queue *jobs.Qu
 	a.teamRoutes(r)
 	a.resetRoutes(r)
 	s.routes(r)
+	s.emailRoutes(r)
 	galleries := &galleriesAPI{storageAPI: s, queue: queue}
-	galleries.mail = newMail(cfg)
 	if queue != nil {
 		galleries.jobs(queue)
 		galleries.cleanupJobs(queue)

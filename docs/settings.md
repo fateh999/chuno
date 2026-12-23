@@ -40,13 +40,14 @@ Photo storage in a private S3-compatible bucket. Set all four `S3_` values, or n
 
 ## Email
 
-Email notifications, like "a family sent their picks". With no `RESEND_API_KEY`, email is off: the Account page says so, and everything else works the same. Each person turns each kind on or off in **Settings → Account**; see [Email notifications](studio.md#email-notifications).
+Email notifications, like "a family sent their picks". The owner can set up email in the app, on **Settings → Email**; these settings are for setting it on the server instead, and win when set. Without either, email is off and everything else works the same. Each person turns each kind on or off in **Settings → Account**; see [Email notifications](studio.md#email-notifications).
 
 | Variable | Default | What it does |
 |---|---|---|
 | `RESEND_API_KEY` | empty | An API key from [Resend](https://resend.com). Turns email on. Add and verify your sending domain in Resend first. |
 | `EMAIL_FROM` | empty | Who the emails come from, like `Marigold Studio <photos@example.com>`. Its domain must be verified with the email service. Required with `RESEND_API_KEY`. |
 | `RESEND_BASE_URL` | `https://api.resend.com` | Another service that answers the same API as Resend (`POST /emails`), to use it instead. |
+| `EMAIL_SETTINGS_EDITABLE` | `true` | Let the owner set up email on **Settings → Email**. Set `false` so only the settings above can turn email on; the Email page then just shows them. |
 
 ## Limits
 

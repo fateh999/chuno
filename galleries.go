@@ -15,7 +15,6 @@ import (
 
 	"github.com/fateh999/chuno/internal/auth"
 	"github.com/fateh999/chuno/internal/db/dbgen"
-	"github.com/fateh999/chuno/internal/email"
 	"github.com/fateh999/chuno/internal/jobs"
 )
 
@@ -101,8 +100,6 @@ type galleriesAPI struct {
 	*storageAPI
 	// queue runs the jobs the routes enqueue; nil in tests that run none.
 	queue *jobs.Queue
-	// mail sends notifications; nil when email is off.
-	mail *email.Sender
 }
 
 func (g *galleriesAPI) routes(r chi.Router) {
