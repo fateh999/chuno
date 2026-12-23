@@ -93,6 +93,20 @@ describe('Storage', () => {
     expect(within(steps).getAllByText(/✓/).map((c) => c.textContent)).toEqual(['Write ✓', 'Read ✓', 'Delete ✓'])
   })
 
+  it('shows usage and the limit, but no bucket form, when storage settings are off', async () => {
+    const fixed = { ...install, editable: false, limitGB: 200 }
+    routes({ '/api/storage': [() => reply(200, fixed)] })
+    open()
+    expect(await screen.findByText('Connected')).toBeInTheDocument()
+    expect(screen.getByText(/Your bucket/)).toHaveTextContent('Your bucket · set up for you')
+    expect(screen.getByText('3.2 GB')).toBeInTheDocument()
+    expect(screen.getByText('Limit: 200 GB.')).toBeInTheDocument()
+    expect(screen.queryByText(/bills you directly/)).toBeNull()
+    expect(screen.queryByText(/New galleries use the new storage/)).toBeNull()
+    expect(screen.queryByLabelText('Endpoint')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Test connection' })).toBeInTheDocument()
+  })
+
   it('tests a connection on open when the last test is old', async () => {
     const old = { ...own, connection: { ...own.connection!, testedAt: '2026-01-01T00:00:00Z' } }
     routes({ '/api/storage': [() => reply(200, old)], '/api/storage/test': [() => reply(200, failing)] })

@@ -72,7 +72,7 @@ describe('dashboard theme', () => {
 })
 
 describe('SettingsTabs', () => {
-  it('hides Storage when storage settings are switched off', () => {
+  it('shows Storage to the owner when storage settings are switched off', () => {
     const features = { ...FALLBACK_CONFIG.features, storageSettingsEditable: false }
     render(
       <ConfigContext.Provider value={withConfig({ features })}>
@@ -81,7 +81,7 @@ describe('SettingsTabs', () => {
         </SessionContext.Provider>
       </ConfigContext.Provider>,
     )
-    expect(screen.queryByRole('link', { name: 'Storage' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Storage' })).toHaveAttribute('href', '/settings/storage')
     expect(screen.getByRole('link', { name: 'Branding' })).toHaveAttribute('aria-current', 'page')
   })
 

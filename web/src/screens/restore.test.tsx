@@ -133,7 +133,6 @@ describe('Restore a backup', () => {
 
   it('is for the owner only', () => {
     expect(redirectFor('/settings/storage/restore', owner, true)).toBeNull()
-    expect(redirectFor('/settings/storage/restore', owner, true, false)).toBe('/settings/account')
     expect(redirectFor('/settings/storage/restore', editor, true)).toBe('/settings/account')
     expect(redirectFor('/settings/storage/restore', { user: null, setupOpen: false }, true)).toBe('/login')
   })

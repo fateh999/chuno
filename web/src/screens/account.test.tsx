@@ -65,20 +65,19 @@ describe('Settings', () => {
     await screen.findByText('Chrome on Mac')
   })
 
-  it('hides Storage when storage settings are off', () => {
+  it('shows Storage when storage settings are off', () => {
     render(<App config={withFeatures({ storageSettingsEditable: false })} session={owner} path="/settings/branding" />)
-    expect(screen.queryByRole('link', { name: 'Storage' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Storage' })).toBeInTheDocument()
   })
 
   it.each([
-    ['/settings', true, '/settings/branding'],
-    ['/settings/nope', true, '/settings/branding'],
-    ['/settings/account/x', true, '/settings/branding'],
-    ['/settings/storage', true, null],
-    ['/settings/storage', false, '/settings/branding'],
-    ['/settings/account', false, null],
-  ] as const)('redirects %s (storage %s)', (path, storage, want) => {
-    expect(redirectFor(path, owner, true, storage)).toBe(want)
+    ['/settings', '/settings/branding'],
+    ['/settings/nope', '/settings/branding'],
+    ['/settings/account/x', '/settings/branding'],
+    ['/settings/storage', null],
+    ['/settings/account', null],
+  ] as const)('redirects %s', (path, want) => {
+    expect(redirectFor(path, owner, true)).toBe(want)
   })
 })
 
