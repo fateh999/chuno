@@ -12,8 +12,7 @@ const distance = (a: Pointer, b: Pointer) => Math.hypot(a.x - b.x, a.y - b.y)
  * A photo full screen: pinch (or scroll, on a computer) to zoom, drag to
  * look around, double tap to zoom in or out. "View full quality" swaps in
  * the 3000 px copy when the gallery offers it. Select, Maybe and Skip work
- * from here too, when onDecide is given; from Review picks, the previous and
- * next photo instead.
+ * from here too.
  */
 export function ClientZoom({
   photo,
@@ -23,23 +22,16 @@ export function ClientZoom({
   onDecide,
   onClose,
   onDownload,
-  onPrev,
-  onNext,
 }: {
   photo: SwipePhoto
   /** The function and the photo's place, e.g. "Haldi · 112 of 2,400". */
   caption: string
   watermark: boolean
   allowMaybe: boolean
-  /** Shows Select, Maybe and Skip. */
-  onDecide?: (status: Exclude<PickStatus, 'unseen'>) => void
+  onDecide: (status: Exclude<PickStatus, 'unseen'>) => void
   onClose: () => void
   /** Saves this photo, clean. Only when the gallery lets the family download it. */
   onDownload?: () => Promise<string | null>
-  /** Moves to the previous photo; none on the first. */
-  onPrev?: () => void
-  /** Moves to the next photo; none on the last. */
-  onNext?: () => void
 }) {
   const [zoom, setZoom] = useState<Zoom>(NO_ZOOM)
   const [hd, setHd] = useState<'off' | 'loading' | 'on'>('off')
@@ -54,12 +46,10 @@ export function ClientZoom({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
-      else if (e.key === 'ArrowLeft') onPrev?.()
-      else if (e.key === 'ArrowRight') onNext?.()
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [onClose, onPrev, onNext])
+  }, [onClose])
 
   const box = () => ({ width: stage.current?.clientWidth || 1, height: stage.current?.clientHeight || 1 })
   const set = (z: Zoom) => setZoom(clampZoom(z, photo, box()))
@@ -146,8 +136,6 @@ export function ClientZoom({
           lazy={false}
           className="zoom-photo"
         />
-        {onPrev && <NavButton dir="prev" onClick={onPrev} />}
-        {onNext && <NavButton dir="next" onClick={onNext} />}
       </div>
       <div className="zoom-tools">
         {photo.hdUrl && (
@@ -158,39 +146,19 @@ export function ClientZoom({
         )}
         <span>{zoom.scale > 1 ? `${zoom.scale.toFixed(1)}×` : 'Pinch to zoom'}</span>
       </div>
-      {onDecide && (
-        <div className="swipe-actions zoom-actions">
-          <button type="button" className="swipe-skip" aria-label="Skip photo" onClick={() => onDecide('skipped')}>
-            <Icon name="close" size={28} />
+      <div className="swipe-actions zoom-actions">
+        <button type="button" className="swipe-skip" aria-label="Skip photo" onClick={() => onDecide('skipped')}>
+          <Icon name="close" size={28} />
+        </button>
+        {allowMaybe && (
+          <button type="button" className="swipe-maybe" onClick={() => onDecide('maybe')}>
+            Maybe
           </button>
-          {allowMaybe && (
-            <button type="button" className="swipe-maybe" onClick={() => onDecide('maybe')}>
-              Maybe
-            </button>
-          )}
-          <button type="button" className="swipe-select" aria-label="Select photo" onClick={() => onDecide('picked')}>
-            <Icon name="check" size={34} strokeWidth={2.4} />
-          </button>
-        </div>
-      )}
+        )}
+        <button type="button" className="swipe-select" aria-label="Select photo" onClick={() => onDecide('picked')}>
+          <Icon name="check" size={34} strokeWidth={2.4} />
+        </button>
+      </div>
     </div>
-  )
-}
-
-/** The previous or next arrow on the photo. It doesn't start a drag or a zoom. */
-function NavButton({ dir, onClick }: { dir: 'prev' | 'next'; onClick: () => void }) {
-  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
-  return (
-    <button
-      type="button"
-      className={`zoom-nav zoom-${dir}`}
-      aria-label={dir === 'prev' ? 'Previous photo' : 'Next photo'}
-      onPointerDown={stop}
-      onPointerUp={stop}
-      onDoubleClick={stop}
-      onClick={onClick}
-    >
-      <Icon name={dir === 'prev' ? 'back' : 'forward'} size={22} />
-    </button>
   )
 }

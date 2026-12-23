@@ -5,7 +5,7 @@ import { App } from '../App'
 import type { ClientView } from '../client'
 import { FALLBACK_CONFIG, type AppConfig } from '../config'
 import type { PickChange, PickStatus, ReviewPage, ReviewPhoto } from '../picks'
-import { SIGNED_OUT } from '../session'
+import { nav, SIGNED_OUT } from '../session'
 
 const reply = (status: number, body?: unknown) => Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status }))
 
@@ -80,7 +80,7 @@ const cells = () =>
   within(screen.getByRole('list', { name: 'Photos' }))
     .getAllByRole('button')
     .map((b) => b.getAttribute('aria-label'))
-    .filter((l) => !l?.startsWith('View '))
+    .filter((l) => !l?.startsWith('Open '))
 const filter = (name: RegExp) => screen.getByRole('button', { name })
 const changes = () => sent.map((c) => `${c.photoId}:${c.status}`)
 
@@ -107,40 +107,11 @@ describe('Review your picks', () => {
     await waitFor(() => expect(changes()).toContain('H1:picked'))
   })
 
-  it('opens a photo big, with the swipes locked, and moves between photos', async () => {
+  it('opens a photo in the selection screen', async () => {
+    const go = vi.spyOn(nav, 'go').mockImplementation(() => {})
     await open()
-    fireEvent.click(filter(/^All$/))
-    await waitFor(() => expect(cells()).toHaveLength(5))
-    fireEvent.click(screen.getByRole('button', { name: 'View H1.JPG' }))
-    let look = screen.getByRole('dialog', { name: 'H1.JPG, 1 of 5' })
-    const card = () => within(screen.getByRole('dialog')).getByRole('button', { name: /^View .* full screen$/ })
-    expect(card()).toHaveAccessibleName('View H1.JPG full screen')
-    // The pick shows on the card, as when swiping; it changes in the grid.
-    expect(within(look).getByText('Selected')).toBeInTheDocument()
-    expect(within(look).queryByRole('button', { name: 'Select photo' })).toBeNull()
-    expect(within(look).getByRole('button', { name: 'Previous' })).toBeDisabled()
-
-    fireEvent.click(within(look).getByRole('button', { name: 'Next' }))
-    look = screen.getByRole('dialog', { name: 'H2.JPG, 2 of 5' })
-    expect(within(look).getByText('Maybe')).toBeInTheDocument()
-    fireEvent.keyDown(window, { key: 'ArrowRight' })
-    fireEvent.keyDown(window, { key: 'ArrowRight' })
-    look = screen.getByRole('dialog', { name: 'H4.JPG, 4 of 5' })
-    expect(within(look).queryByText('Selected')).toBeNull()
-    fireEvent.keyDown(window, { key: 'ArrowLeft' })
-    expect(card()).toHaveAccessibleName('View H3.JPG full screen')
-
-    // Tap the card for full screen, without Select, Maybe and Skip.
-    fireEvent.keyDown(card(), { key: 'Enter' })
-    const zoom = screen.getByRole('dialog', { name: 'H3.JPG, full screen' })
-    expect(within(zoom).queryByRole('button', { name: 'Select photo' })).toBeNull()
-    fireEvent.click(within(zoom).getByRole('button', { name: 'Next photo' }))
-    expect(screen.getByRole('dialog', { name: 'H4.JPG, full screen' })).toBeInTheDocument()
-    fireEvent.keyDown(window, { key: 'Escape' })
-    expect(card()).toHaveAccessibleName('View H4.JPG full screen')
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back to your picks' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open H3.JPG' }))
+    expect(go).toHaveBeenCalledWith(`/s/${TOKEN}/pick?function=f1&photo=H3`)
     expect(sent).toEqual([])
   })
 
