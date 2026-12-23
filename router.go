@@ -48,13 +48,16 @@ func newRouter(cfg *config.Config, opts Options, database *db.DB, queue *jobs.Qu
 	r.Post("/api/account/devices/{id}/logout", a.logoutDevice)
 	r.Post("/api/account/profile", a.updateProfile)
 	r.Post("/api/account/password", a.changePassword)
+	a.notificationRoutes(r)
 	a.teamRoutes(r)
 	a.resetRoutes(r)
 	s.routes(r)
 	galleries := &galleriesAPI{storageAPI: s, queue: queue}
+	galleries.mail = newMail(cfg)
 	if queue != nil {
 		galleries.jobs(queue)
 		galleries.cleanupJobs(queue)
+		galleries.emailJobs(queue)
 	}
 	if cfg.BackupsEnabled {
 		backups := newBackupsAPI(s, queue)

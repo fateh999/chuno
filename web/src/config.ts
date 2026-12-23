@@ -29,6 +29,8 @@ export interface AppConfig {
     setupCode: boolean
     /** S3_* sets the storage, so restoring at setup needs no bucket details. */
     installStorage: boolean
+    /** Notifications can be emailed: the install has an email key. */
+    email: boolean
   }
   siteNotice: string
 }
@@ -47,7 +49,7 @@ export const FALLBACK_CONFIG: AppConfig = {
     dashboardTheme: true,
   },
   watermark: DEFAULT_WATERMARK,
-  features: { storageSettingsEditable: true, updateCheck: true, backups: true, setupCode: true, installStorage: false },
+  features: { storageSettingsEditable: true, updateCheck: true, backups: true, setupCode: true, installStorage: false, email: false },
   siteNotice: '',
 }
 

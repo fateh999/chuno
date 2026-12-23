@@ -50,7 +50,7 @@ describe('the seed', () => {
   it('signs in the owner and turns off what needs a server', async () => {
     const config = (await get<AppConfig>('/api/config')).data
     expect(config.siteNotice).toBe('Demo: nothing is saved. Reload to start over.')
-    expect(config.features).toEqual({ storageSettingsEditable: false, updateCheck: false, backups: false, setupCode: false, installStorage: true })
+    expect(config.features).toEqual({ storageSettingsEditable: false, updateCheck: false, backups: false, setupCode: false, installStorage: true, email: false })
     expect(config.branding.studioName).toBe('Marigold Studio')
     expect(config.watermark.text).toBe('MARIGOLD STUDIO')
     const session = (await get<Session>('/api/session')).data

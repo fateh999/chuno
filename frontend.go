@@ -48,6 +48,8 @@ type clientFeatures struct {
 	// InstallStorage: the S3_* variables set the storage, so restoring at
 	// setup needs no bucket details.
 	InstallStorage bool `json:"installStorage"`
+	// Email: notifications can be emailed.
+	Email bool `json:"email"`
 }
 
 // GET /api/config: one small query, plus signing the logo link.
@@ -63,6 +65,7 @@ func (b *brandingAPI) config(w http.ResponseWriter, r *http.Request) {
 			Backups:                 b.cfg.BackupsEnabled,
 			SetupCode:               b.cfg.SetupCodeEnabled,
 			InstallStorage:          b.cfg.S3.Configured(),
+			Email:                   b.cfg.Email.On(),
 		},
 		SiteNotice: b.cfg.SiteNotice,
 		Watermark:  defaultWatermark("Chuno Photos"),

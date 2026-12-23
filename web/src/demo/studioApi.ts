@@ -42,7 +42,7 @@ function config(c: Ctx) {
       dashboardTheme: s.dashboardTheme,
     },
     watermark: watermark(c.db),
-    features: { storageSettingsEditable: false, updateCheck: false, backups: false, setupCode: false, installStorage: true },
+    features: { storageSettingsEditable: false, updateCheck: false, backups: false, setupCode: false, installStorage: true, email: false },
     siteNotice: DEMO_NOTICE,
   }
   return ok(body)

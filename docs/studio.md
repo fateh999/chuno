@@ -14,6 +14,16 @@ The owner invites people from **Team**. An invite is a one-time link, good for 4
 
 Team members who forget their password ask the owner. The owner sends them a one-time reset link from **Team**.
 
+## Email notifications
+
+**Settings → Account → Email notifications** has a switch for each kind of email. Each person sets their own; they're all on at first.
+
+| Email | Who gets it |
+|---|---|
+| **A family sends their picks**: how many they picked, with a link to the gallery. | The owner and editors. |
+
+Uploaders get none. The emails go to the address on each person's profile. They need email set up on the server: see [Email](settings.md#email). Without it, the card says email is off.
+
 ## Branding
 
 **Settings → Branding** (owner only) sets the studio name, logo, theme colour, the WhatsApp number for "Message studio" buttons, and whether the dashboard uses the theme too. Every client link shows them.

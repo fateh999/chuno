@@ -47,6 +47,8 @@ Photographers upload a wedding. Families get one WhatsApp link. They swipe to pi
 | `MAX_LINK_EXPIRY_DAYS` | empty (365) | Limit on how long a link works |
 | `TRUSTED_PROXY` | `false` | Trust `X-Forwarded-*` headers |
 | `SITE_NOTICE` | empty | Banner text shown on every page |
+| `RESEND_API_KEY`, `EMAIL_FROM` | empty (email off) | Email notifications through Resend |
+| `RESEND_BASE_URL` | `https://api.resend.com` | Another service with Resend's API |
 | `SECRET_KEY` | — (required) | Encrypts stored keys and signs sessions |
 
 - The frontend learns which features are on from `GET /api/config` and hides the rest.

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/fateh999/chuno/internal/db/dbgen"
+	"github.com/fateh999/chuno/internal/jobs"
 )
 
 // msgNothingPicked refuses sending an empty selection.
@@ -51,6 +52,12 @@ func (c *clientAPI) submit(w http.ResponseWriter, r *http.Request) {
 			default:
 				row = sent
 				c.logger.InfoContext(r.Context(), "selection submitted", "gallery_id", row.ID.String(), "picks", picks)
+				if c.cfg.Email.On() {
+					job := selectionSentJob{GalleryID: row.ID.String(), Picks: picks}
+					if err := jobs.Enqueue(r.Context(), q, jobSelectionSentEmail, job, jobs.Options{}); err != nil {
+						return nil, err
+					}
+				}
 			}
 		}
 		v, err := c.view(r, q, row, true, device, now)
