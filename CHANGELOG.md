@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/fateh999/chuno/compare/v1.4.0...v1.5.0) (2026-12-23)
+
+
+### Features
+
+* open a photo from Review picks, and arrows in the selection screen ([#164](https://github.com/fateh999/chuno/issues/164)) ([27ef4c1](https://github.com/fateh999/chuno/commit/27ef4c1451496ceb2eb98ceb5ec1a778e1bee46a))
+
 ## [1.4.0](https://github.com/fateh999/chuno/compare/v1.3.0...v1.4.0) (2026-12-23)
 
 
