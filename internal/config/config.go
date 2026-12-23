@@ -26,9 +26,11 @@ type Config struct {
 	S3 S3Config
 
 	StorageSettingsEditable bool
-	UpdateCheck             bool
-	BackupsEnabled          bool
-	SetupCodeEnabled        bool
+	// EmailSettingsEditable: the owner may set the email service in the app.
+	EmailSettingsEditable bool
+	UpdateCheck           bool
+	BackupsEnabled        bool
+	SetupCodeEnabled      bool
 
 	// These are 0 when there is no limit.
 	MaxActiveGalleries int
@@ -89,6 +91,7 @@ func Load(getenv func(string) string) (*Config, error) {
 		S3:          p.s3(),
 
 		StorageSettingsEditable: p.boolean("STORAGE_SETTINGS_EDITABLE", true),
+		EmailSettingsEditable:   p.boolean("EMAIL_SETTINGS_EDITABLE", true),
 		UpdateCheck:             p.boolean("UPDATE_CHECK", true),
 		BackupsEnabled:          p.boolean("BACKUPS_ENABLED", true),
 		SetupCodeEnabled:        p.boolean("SETUP_CODE_ENABLED", true),

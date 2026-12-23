@@ -85,7 +85,7 @@ func (a *authTest) exec(sql string, args ...any) {
 func TestInviteAndJoin(t *testing.T) {
 	a := newAuthTest(t)
 	owner := a.owner()
-	if s := a.session(owner); s.Checklist.TeamInvited || len(s.User.Permissions) != 7 {
+	if s := a.session(owner); s.Checklist.TeamInvited || len(s.User.Permissions) != 8 {
 		t.Errorf("owner before invites: %+v %+v", s.User, s.Checklist)
 	}
 

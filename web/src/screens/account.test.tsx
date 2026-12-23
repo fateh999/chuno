@@ -36,7 +36,7 @@ afterEach(() => {
 })
 
 const owner: Session = {
-  user: { id: '1', name: 'Owner', email: 'owner@friendstudios.in', role: 'owner', permissions: ['galleries.manage', 'exports.read', 'photos.upload', 'team.manage', 'storage.manage', 'branding.manage'] },
+  user: { id: '1', name: 'Owner', email: 'owner@friendstudios.in', role: 'owner', permissions: ['galleries.manage', 'exports.read', 'photos.upload', 'team.manage', 'storage.manage', 'branding.manage', 'email.manage'] },
   setupOpen: false,
 }
 const signedOut: Session = { user: null, setupOpen: false }
@@ -55,11 +55,11 @@ const sentBody = (path: string) => {
 }
 
 describe('Settings', () => {
-  it('shows the four tabs with Account selected', async () => {
+  it('shows the five tabs with Account selected', async () => {
     routes({ '/api/account/devices': [() => reply(200, { devices: [mac] })] })
     render(<App config={FALLBACK_CONFIG} session={owner} path="/settings/account" />)
     const tabs = screen.getByRole('navigation', { name: 'Settings sections' })
-    expect(within(tabs).getAllByRole('link').map((a) => a.textContent)).toEqual(['Branding', 'Watermark', 'Storage', 'Account'])
+    expect(within(tabs).getAllByRole('link').map((a) => a.textContent)).toEqual(['Branding', 'Watermark', 'Storage', 'Email', 'Account'])
     expect(within(tabs).getByRole('link', { name: 'Account' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { level: 1, name: 'Account' })).toBeInTheDocument()
     await screen.findByText('Chrome on Mac')
@@ -155,7 +155,7 @@ describe('Account', () => {
   it('says when email is off, and asks the server nothing', () => {
     routes({ '/api/account/devices': [() => reply(200, { devices: [mac] })] })
     render(<App config={FALLBACK_CONFIG} session={owner} path="/settings/account" />)
-    expect(screen.getByText(/Email is off on this install/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Settings → Email' })).toHaveAttribute('href', '/settings/email')
     expect(screen.queryByRole('switch')).toBeNull()
     expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain('/api/account/notifications')
   })
@@ -165,6 +165,16 @@ describe('Account', () => {
     const uploader: Session = { user: { ...owner.user!, role: 'uploader', permissions: ['photos.upload'] }, setupOpen: false }
     render(<App config={withFeatures({ email: true })} session={uploader} path="/settings/account" />)
     expect(screen.queryByRole('heading', { name: 'Email notifications' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Email' })).toBeNull()
+  })
+
+  it('tells editors the owner sets email up', () => {
+    routes({ '/api/account/devices': [() => reply(200, { devices: [mac] })] })
+    const editor: Session = { user: { ...owner.user!, role: 'editor', permissions: ['galleries.manage', 'exports.read', 'photos.upload'] }, setupOpen: false }
+    render(<App config={FALLBACK_CONFIG} session={editor} path="/settings/account" />)
+    expect(screen.getByText('Email is off. The studio owner can set it up.')).toBeInTheDocument()
+    expect(redirectFor('/settings/email', editor, true)).toBe('/settings/account')
+    expect(redirectFor('/settings/email', owner, true)).toBeNull()
   })
 
   it('shows a wrong current password on its field', async () => {

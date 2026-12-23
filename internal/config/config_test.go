@@ -48,6 +48,9 @@ func TestDefaults(t *testing.T) {
 	if c.ReleasesAPI != "https://api.github.com" {
 		t.Errorf("ReleasesAPI = %q, want GitHub's", c.ReleasesAPI)
 	}
+	if !c.EmailSettingsEditable {
+		t.Error("EmailSettingsEditable should default to true")
+	}
 	if c.Email.On() || c.Email.API != "https://api.resend.com" {
 		t.Errorf("Email = %+v, want off", c.Email)
 	}

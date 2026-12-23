@@ -22,7 +22,19 @@ Team members who forget their password ask the owner. The owner sends them a one
 |---|---|
 | **A family sends their picks**: how many they picked, with a link to the gallery. | The owner and editors. |
 
-Uploaders get none. The emails go to the address on each person's profile. They need email set up on the server: see [Email](settings.md#email). Without it, the card says email is off.
+Uploaders get none. The emails go to the address on each person's profile. Without email set up, the card says email is off.
+
+### Setting up email
+
+**Settings → Email** (owner only). Emails go out through [Resend](https://resend.com), an email service with a free plan (3,000 emails a month).
+
+1. Sign up at Resend, open **Domains**, and add your studio's domain, like `marigoldstudio.in`. Add the DNS records it shows where your domain's DNS is, and wait until Resend says **Verified**.
+2. In Resend, open **API Keys** and create a key with **Sending access**.
+3. On **Settings → Email**, fill in **Send from** (like `Marigold Studio <photos@marigoldstudio.in>`, on that domain) and paste the key. **Save**, then **Send test email**: it goes to your own address.
+
+The key is stored encrypted with `SECRET_KEY`, and the page only ever shows its last 4 characters. If `SECRET_KEY` changes, paste the key again. **Turn off email** removes it.
+
+**Service address** is only for another service that answers Resend's API. If the server settings set email up ([Email](settings.md#email)), the page shows them instead and can't change them.
 
 ## Branding
 

@@ -59,9 +59,10 @@ func TestNotificationSettings(t *testing.T) {
 
 // fakeResend records the emails sent to it.
 type fakeResend struct {
-	mu   sync.Mutex
-	sent []map[string]any
-	keys []string
+	mu    sync.Mutex
+	sent  []map[string]any
+	keys  []string
+	auths []string
 }
 
 func newFakeResend(t *testing.T) (*fakeResend, string) {
@@ -72,6 +73,7 @@ func newFakeResend(t *testing.T) (*fakeResend, string) {
 		f.mu.Lock()
 		f.sent = append(f.sent, m)
 		f.keys = append(f.keys, r.Header.Get("Idempotency-Key"))
+		f.auths = append(f.auths, r.Header.Get("Authorization"))
 		f.mu.Unlock()
 		_, _ = w.Write([]byte(`{"id":"e1"}`))
 	}))
@@ -99,7 +101,7 @@ func TestSelectionSentEmail(t *testing.T) {
 	id, token, _ := a.sharedGallery(owner, "Riya & Kabir", false)
 	a.pickAndSubmit(token)
 
-	api := &galleriesAPI{storageAPI: newStorageAPI(newAuthAPI(a.cfg, a.db, a.setup, quietLogger), nil), mail: newMail(a.cfg)}
+	api := &galleriesAPI{storageAPI: newStorageAPI(newAuthAPI(a.cfg, a.db, a.setup, quietLogger), nil)}
 	q := jobs.New(a.pool, []string{a.schema}, quietLogger)
 	api.emailJobs(q)
 	q.RunDue(a.ctx)

@@ -52,7 +52,11 @@ func (c *clientAPI) submit(w http.ResponseWriter, r *http.Request) {
 			default:
 				row = sent
 				c.logger.InfoContext(r.Context(), "selection submitted", "gallery_id", row.ID.String(), "picks", picks)
-				if c.cfg.Email.On() {
+				on, err := c.emailOn(r.Context(), q)
+				if err != nil {
+					return nil, err
+				}
+				if on {
 					job := selectionSentJob{GalleryID: row.ID.String(), Picks: picks}
 					if err := jobs.Enqueue(r.Context(), q, jobSelectionSentEmail, job, jobs.Options{}); err != nil {
 						return nil, err
