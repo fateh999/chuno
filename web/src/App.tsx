@@ -115,9 +115,7 @@ export function App({
   const dev = !!DevPage
   // Send signed-out visitors to Login (or Setup on a fresh install), and
   // signed-in ones away from those screens.
-  const redirect = dev
-    ? null
-    : redirectFor(path, session, config.features.setupCode, config.features.storageSettingsEditable)
+  const redirect = dev ? null : redirectFor(path, session, config.features.setupCode)
   const shown = redirect ?? path
   useEffect(() => {
     if (redirect) window.history.replaceState(null, '', redirect)

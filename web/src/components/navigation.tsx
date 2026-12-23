@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useConfig, useFeature } from '../config'
+import { useConfig } from '../config'
 import { can, useSession, type Permission } from '../session'
 import { COOKIE_PATH } from './cookie'
 import { Button } from './ui'
@@ -68,12 +68,13 @@ export function NavRail({ active, onLogout }: { active?: RailSection; onLogout?:
 export type SettingsTab = 'branding' | 'watermark' | 'storage' | 'account'
 
 /**
- * Settings sections. Branding and Storage are for the owner only; Storage is
- * hidden for everyone when STORAGE_SETTINGS_EDITABLE=false.
+ * Settings sections. Branding and Storage are for the owner only. With
+ * STORAGE_SETTINGS_EDITABLE=false, Storage shows usage and backups but no
+ * bucket form.
  */
 export function SettingsTabs({ active }: { active: SettingsTab }) {
   const session = useSession()
-  const storage = useFeature('storageSettingsEditable') && can(session, 'storage.manage')
+  const storage = can(session, 'storage.manage')
   const branding = can(session, 'branding.manage')
   const tabs: [SettingsTab, string][] = [
     ['branding', 'Branding'],

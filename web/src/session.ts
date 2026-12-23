@@ -117,7 +117,7 @@ export async function getJSON<T>(path: string): Promise<{ data: T } | { error: A
 const SETTINGS_TABS = ['branding', 'watermark', 'storage', 'account']
 
 /** Where a path should go for this session, or null to stay. */
-export function redirectFor(path: string, session: Session, setupEnabled: boolean, storageEditable = true): string | null {
+export function redirectFor(path: string, session: Session, setupEnabled: boolean): string | null {
   const setupOpen = setupEnabled && session.setupOpen
   // Invite, reset and client links work signed in or out.
   if (path.startsWith('/join/') || path.startsWith('/reset/') || path.startsWith('/s/')) return null
@@ -127,8 +127,8 @@ export function redirectFor(path: string, session: Session, setupEnabled: boolea
     if (path === '/galleries/new' && !can(session, 'galleries.manage')) return '/'
     if (path === '/settings' || path.startsWith('/settings/')) {
       const tab = path.split('/')[2]
-      // Storage is for the owner only, and only when it can be edited in the app.
-      const storageOK = storageEditable && can(session, 'storage.manage')
+      // Storage is for the owner only.
+      const storageOK = can(session, 'storage.manage')
       // Branding is for the owner only.
       const brandingOK = can(session, 'branding.manage')
       // Restore is part of the Storage page.

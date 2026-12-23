@@ -73,7 +73,8 @@ function Usage({ status }: { status: StorageStatus }) {
         </div>
       </div>
       <span className="muted">
-        {status.limitGB ? `Limit: ${status.limitGB} GB.` : 'No limit.'} Your storage provider bills you directly.
+        {status.limitGB ? `Limit: ${status.limitGB} GB.` : 'No limit.'}
+        {status.editable && ' Your storage provider bills you directly.'}
       </span>
     </>
   )
@@ -138,7 +139,7 @@ function CurrentStorage({
   const install = c.source === 'install'
   const where = install ? (
     <>
-      Your bucket <span className="muted-inline">· set up during install</span>
+      Your bucket <span className="muted-inline">· {status.editable ? 'set up during install' : 'set up for you'}</span>
     </>
   ) : (
     <>
@@ -301,7 +302,7 @@ function OwnStorageForm({
   )
 }
 
-/** Settings → Storage. Owner only; hidden when STORAGE_SETTINGS_EDITABLE=false. */
+/** Settings → Storage. Owner only; with STORAGE_SETTINGS_EDITABLE=false it shows usage and backups, but no bucket form. */
 export function Storage() {
   const [status, setStatus] = useState<StorageStatus | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -396,7 +397,9 @@ export function Storage() {
       <aside className="split-side">
         <Card title="How it works" tight>
           <span className="storage-how">Only resized previews are stored. Your originals stay on your computer.</span>
-          <span className="storage-how">New galleries use the new storage. Old galleries keep working where they are.</span>
+          {status.editable && (
+            <span className="storage-how">New galleries use the new storage. Old galleries keep working where they are.</span>
+          )}
           <span className="storage-how">
             Photos are deleted 7 days after the family submits, or 14 days after the link expires. Selections and exports
             are kept.

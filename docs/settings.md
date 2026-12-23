@@ -27,7 +27,7 @@ Photo storage in a private S3-compatible bucket. Set all four `S3_` values, or n
 | `S3_ACCESS_KEY_ID` | empty | Access key for that bucket only. |
 | `S3_SECRET_ACCESS_KEY` | empty | The key's secret. |
 | `STORAGE_PREFIX` | empty | A folder inside the bucket for all Chuno Photos files. Empty means the bucket root. Useful when the bucket holds other things too. |
-| `STORAGE_SETTINGS_EDITABLE` | `true` | Show storage settings in the app. Set `false` to fix storage to the `S3_` values, so nobody can change it in the app. |
+| `STORAGE_SETTINGS_EDITABLE` | `true` | Show storage settings in the app. Set `false` to fix storage to the `S3_` values, so nobody can change it in the app. The Storage page then shows only the space used, the limit and backups. |
 
 ## Features
 
