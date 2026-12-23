@@ -284,7 +284,7 @@ describe('Gallery page', () => {
     expect(screen.getByRole('link', { name: 'Gallery settings' })).toHaveAttribute('href', '/galleries/g1/settings')
   })
 
-  it('marks the picks and opens a photo full screen', async () => {
+  it('marks the picks and opens the photos in the locked selection screen', async () => {
     const page = (prefix: string, count: number, next: number): PhotosPage => ({ ...thumbs(prefix, count, next), total: 4 })
     const first = page('H', 3, 3)
     first.photos[0].status = 'picked'
@@ -301,26 +301,34 @@ describe('Gallery page', () => {
     expect(within(grid).getAllByRole('button').map((b) => b.textContent)).toEqual([', picked', 'Maybe', ''])
 
     fireEvent.click(within(grid).getByAltText('H_1.JPG'))
-    let dialog = screen.getByRole('dialog', { name: 'H_1.JPG, full screen' })
-    expect(within(dialog).getByText('Haldi · 1 of 4')).toBeInTheDocument()
-    expect(within(dialog).getByText('Picked')).toBeInTheDocument()
-    // The photographer looks; the family picks.
-    expect(within(dialog).queryByRole('button', { name: 'Select photo' })).toBeNull()
-    expect(within(dialog).queryByRole('button', { name: 'Previous photo' })).toBeNull()
+    const look = screen.getByRole('dialog', { name: 'Riya & Kabir, Haldi' })
+    const card = () => within(look).getByRole('button', { name: /^View .* full screen$/ })
+    expect(card()).toHaveAccessibleName('View H_1.JPG full screen')
+    expect(within(look).getByText('Haldi · 1 of 4')).toBeInTheDocument()
+    // The family's pick shows; the photographer can't change it.
+    expect(within(look).getByText('Selected')).toBeInTheDocument()
+    expect(within(look).queryByRole('button', { name: 'Select photo' })).toBeNull()
+    expect(within(look).queryByRole('button', { name: 'Skip photo' })).toBeNull()
+    expect(within(look).getByRole('button', { name: 'Previous' })).toBeDisabled()
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Next photo' }))
-    dialog = screen.getByRole('dialog', { name: 'H_2.JPG, full screen' })
-    expect(within(dialog).getByText('Maybe')).toBeInTheDocument()
+    fireEvent.click(within(look).getByRole('button', { name: 'Next' }))
+    expect(card()).toHaveAccessibleName('View H_2.JPG full screen')
+    expect(within(look).getByText('Maybe')).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'ArrowRight' })
-    expect(screen.getByRole('dialog', { name: 'H_3.JPG, full screen' })).toBeInTheDocument()
+    expect(card()).toHaveAccessibleName('View H_3.JPG full screen')
     // Past the last loaded photo, the next page loads.
     fireEvent.keyDown(window, { key: 'ArrowRight' })
-    dialog = await screen.findByRole('dialog', { name: 'J_1.JPG, full screen' })
-    expect(within(dialog).getByText('Haldi · 4 of 4')).toBeInTheDocument()
-    expect(within(dialog).queryByRole('button', { name: 'Next photo' })).toBeNull()
+    await waitFor(() => expect(card()).toHaveAccessibleName('View J_1.JPG full screen'))
+    expect(within(look).getByText('Haldi · 4 of 4')).toBeInTheDocument()
+    expect(within(look).getByRole('button', { name: 'Next' })).toBeDisabled()
     fireEvent.keyDown(window, { key: 'ArrowLeft' })
-    expect(screen.getByRole('dialog', { name: 'H_3.JPG, full screen' })).toBeInTheDocument()
+    expect(card()).toHaveAccessibleName('View H_3.JPG full screen')
 
+    // Tap the card for full screen; Esc closes it, then the selection screen.
+    fireEvent.keyDown(card(), { key: 'Enter' })
+    expect(screen.getByRole('dialog', { name: 'H_3.JPG, full screen' })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'H_3.JPG, full screen' })).toBeNull()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
   })

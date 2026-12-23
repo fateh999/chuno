@@ -180,7 +180,7 @@ export function ClientZoom({
         {pick === 'picked' ? (
           <span className="zoom-pick">
             <PickedMark size={18} />
-            Picked
+            Selected
           </span>
         ) : pick === 'maybe' ? (
           <span className="zoom-pick">Maybe</span>

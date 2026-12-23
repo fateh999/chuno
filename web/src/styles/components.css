@@ -1596,6 +1596,13 @@ a.auth-link { text-decoration: none; }
 .zoom-hd:disabled { opacity: 0.6; cursor: default; }
 .zoom-actions > .swipe-skip { background: #3a2f32; color: #fff; }
 .zoom-wide { max-width: none; }
+
+/* A gallery's photos in the selection screen, for the photographer (GalleryLook) */
+.gallery-look { position: fixed; inset: 0; z-index: 25; background: var(--md-surface); display: flex; justify-content: center; }
+.gallery-look > .swipe-page { width: 100%; }
+.look-close { width: 48px; height: 48px; flex-shrink: 0; border: none; border-radius: 999px; background: var(--md-surface-high); color: var(--md-on-surface); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.gallery-look .swipe-actions > button { gap: 8px; font-size: 16px; font-weight: 700; }
+.swipe-actions > .swipe-next { background: var(--md-surface-high); color: var(--md-on-surface); border-radius: 10px 36px 36px 10px; }
 .zoom-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border: none; border-radius: 999px; background: rgb(20 15 16 / 0.6); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .zoom-prev { left: 8px; }
 .zoom-next { right: 8px; }

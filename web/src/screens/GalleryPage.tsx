@@ -24,7 +24,8 @@ import { getJSON, requestJSON, useCan } from '../session'
 import { shortLink, whatsAppURL } from '../team'
 import { UNSUPPORTED_NOTE } from './CopyPicks'
 import { GalleryHead } from './NewGallery'
-import { ClientZoom, PickedMark } from './ClientZoom'
+import { PickedMark } from './ClientZoom'
+import { GalleryLook } from './GalleryLook'
 import { useCopy } from './teamHooks'
 
 const n = (x: number) => x.toLocaleString('en')
@@ -36,14 +37,24 @@ function headSub(g: Page) {
   return `${eventLabel(g.eventType)} · ${photos} · Album limit ${n(g.albumLimit)} · ${expiryLine(g)}`
 }
 
-/** One function's thumbnails, a page at a time, with the family's picks. Tap one to see it full screen. */
-function Thumbnails({ galleryId, functionId, functionName }: { galleryId: string; functionId: string; functionName: string }) {
+/** One function's thumbnails, a page at a time, with the family's picks. Tap one to look through them in the selection screen. */
+function Thumbnails({
+  galleryId,
+  galleryName,
+  functionId,
+  functionName,
+}: {
+  galleryId: string
+  galleryName: string
+  functionId: string
+  functionName: string
+}) {
   const [photos, setPhotos] = useState<GalleryPhoto[]>([])
   const [next, setNext] = useState(0)
   const [total, setTotal] = useState(0)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  // The photo open full screen, by its place in the list.
+  // The photo open in the selection screen, by its place in the list.
   const [open, setOpen] = useState<number | null>(null)
 
   const fetchPage = useCallback(
@@ -107,13 +118,13 @@ function Thumbnails({ galleryId, functionId, functionName }: { galleryId: string
         </Button>
       )}
       {photo && open !== null && (
-        <ClientZoom
-          key={photo.id}
-          photo={{ id: photo.id, filename: photo.filename, ...photo.full, hdUrl: photo.hdUrl, status: photo.status }}
-          caption={`${functionName} · ${n(open + 1)} of ${n(total)}`}
-          watermark={false}
-          pick={photo.status}
-          wide
+        <GalleryLook
+          galleryName={galleryName}
+          functionName={functionName}
+          photo={photo}
+          position={open + 1}
+          total={total}
+          upcoming={photos.slice(open + 1, open + 4)}
           onClose={() => setOpen(null)}
           onPrev={open > 0 ? () => setOpen(open - 1) : undefined}
           onNext={toNext}
@@ -182,7 +193,13 @@ function PhotosCard({ page, canUpload }: { page: Page; canUpload: boolean }) {
         </div>
       )}
       {shown && (
-        <Thumbnails key={shown} galleryId={page.id} functionId={shown} functionName={page.functions.find((f) => f.id === shown)?.name ?? ''} />
+        <Thumbnails
+          key={shown}
+          galleryId={page.id}
+          galleryName={page.name}
+          functionId={shown}
+          functionName={page.functions.find((f) => f.id === shown)?.name ?? ''}
+        />
       )}
     </Card>
   )
