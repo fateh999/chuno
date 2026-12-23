@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { AppShell } from '../components/navigation'
-import { COOKIE_PATH } from '../components/cookie'
 import { Button, Card, Chip } from '../components/ui'
 import { minutesLabel } from '../client'
 import { canCopyToFolder } from '../copyPicks'
@@ -17,6 +16,7 @@ import {
   seenPercent,
   shortDate,
   type GalleryPage as Page,
+  type GalleryPhoto,
   type PhotosPage,
   type Thumbnail,
 } from '../galleries'
@@ -24,6 +24,7 @@ import { getJSON, requestJSON, useCan } from '../session'
 import { shortLink, whatsAppURL } from '../team'
 import { UNSUPPORTED_NOTE } from './CopyPicks'
 import { GalleryHead } from './NewGallery'
+import { ClientZoom, PickedMark } from './ClientZoom'
 import { useCopy } from './teamHooks'
 
 const n = (x: number) => x.toLocaleString('en')
@@ -35,12 +36,15 @@ function headSub(g: Page) {
   return `${eventLabel(g.eventType)} · ${photos} · Album limit ${n(g.albumLimit)} · ${expiryLine(g)}`
 }
 
-/** One function's thumbnails, a page at a time. */
-function Thumbnails({ galleryId, functionId }: { galleryId: string; functionId: string }) {
-  const [photos, setPhotos] = useState<Thumbnail[]>([])
+/** One function's thumbnails, a page at a time, with the family's picks. Tap one to see it full screen. */
+function Thumbnails({ galleryId, functionId, functionName }: { galleryId: string; functionId: string; functionName: string }) {
+  const [photos, setPhotos] = useState<GalleryPhoto[]>([])
   const [next, setNext] = useState(0)
+  const [total, setTotal] = useState(0)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  // The photo open full screen, by its place in the list.
+  const [open, setOpen] = useState<number | null>(null)
 
   const fetchPage = useCallback(
     (offset: number) => getJSON<PhotosPage>(`${api(galleryId)}/photos?function=${encodeURIComponent(functionId)}&offset=${offset}`),
@@ -52,6 +56,7 @@ function Thumbnails({ galleryId, functionId }: { galleryId: string; functionId: 
     setError('')
     setPhotos((had) => (offset ? [...had, ...res.data.photos] : res.data.photos))
     setNext(res.data.next)
+    setTotal(res.data.total)
   }
   // Each function mounts its own Thumbnails (keyed by function), so this runs once per function.
   useEffect(() => {
@@ -59,8 +64,18 @@ function Thumbnails({ galleryId, functionId }: { galleryId: string; functionId: 
   }, [fetchPage])
   const more = () => {
     setLoading(true)
-    void fetchPage(next).then((res) => apply(next, res))
+    return fetchPage(next).then((res) => apply(next, res))
   }
+
+  const photo = open === null ? undefined : photos[open]
+  // Past the last loaded photo, the next one loads the next page first.
+  const toNext =
+    open !== null && (open + 1 < photos.length || (next > 0 && !loading))
+      ? () => {
+          if (open + 1 < photos.length) setOpen(open + 1)
+          else void more().then(() => setOpen(open + 1))
+        }
+      : undefined
 
   return (
     <>
@@ -70,16 +85,39 @@ function Thumbnails({ galleryId, functionId }: { galleryId: string; functionId: 
         </p>
       )}
       <ul className="thumb-grid" aria-label="Photos" aria-busy={loading}>
-        {photos.map((p) => (
+        {photos.map((p, i) => (
           <li key={p.id}>
-            <img src={p.url} alt={p.filename} title={p.filename} width={p.width} height={p.height} loading="lazy" decoding="async" />
+            <button type="button" className="thumb-open" onClick={() => setOpen(i)}>
+              <img src={p.url} alt={p.filename} title={p.filename} width={p.width} height={p.height} loading="lazy" decoding="async" />
+              {p.status === 'picked' ? (
+                <span className="review-badge">
+                  <PickedMark size={22} />
+                  <span className="visually-hidden">, picked</span>
+                </span>
+              ) : p.status === 'maybe' ? (
+                <span className="review-badge review-maybe">Maybe</span>
+              ) : null}
+            </button>
           </li>
         ))}
       </ul>
       {next > 0 && (
-        <Button variant="text" className="thumb-more" disabled={loading} onClick={more}>
+        <Button variant="text" className="thumb-more" disabled={loading} onClick={() => void more()}>
           Show more
         </Button>
+      )}
+      {photo && open !== null && (
+        <ClientZoom
+          key={photo.id}
+          photo={{ id: photo.id, filename: photo.filename, ...photo.full, hdUrl: photo.hdUrl, status: photo.status }}
+          caption={`${functionName} · ${n(open + 1)} of ${n(total)}`}
+          watermark={false}
+          pick={photo.status}
+          wide
+          onClose={() => setOpen(null)}
+          onPrev={open > 0 ? () => setOpen(open - 1) : undefined}
+          onNext={toNext}
+        />
       )}
     </>
   )
@@ -143,7 +181,9 @@ function PhotosCard({ page, canUpload }: { page: Page; canUpload: boolean }) {
           ))}
         </div>
       )}
-      {shown && <Thumbnails key={shown} galleryId={page.id} functionId={shown} />}
+      {shown && (
+        <Thumbnails key={shown} galleryId={page.id} functionId={shown} functionName={page.functions.find((f) => f.id === shown)?.name ?? ''} />
+      )}
     </Card>
   )
 }
@@ -169,10 +209,7 @@ function LatestPicks({ latest, removed, dense = false }: { latest: Thumbnail[]; 
       {latest.map((p) => (
         <li key={p.id}>
           <img src={p.url} alt={p.filename} title={p.filename} width={p.width} height={p.height} loading="lazy" decoding="async" />
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 100 100">
-            <path d={COOKIE_PATH} fill="var(--md-primary)" />
-            <path d="M33 51l11 11 23-24" fill="none" stroke="#fff" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <PickedMark size={20} />
         </li>
       ))}
     </ul>

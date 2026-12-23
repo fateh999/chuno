@@ -15,6 +15,7 @@ import (
 
 	"github.com/fateh999/chuno/internal/auth"
 	"github.com/fateh999/chuno/internal/db/dbgen"
+	"github.com/fateh999/chuno/internal/storage"
 )
 
 // Messages on the gallery page.
@@ -378,15 +379,34 @@ type thumbnail struct {
 	Height int    `json:"height"`
 }
 
+// photoCopy is one copy of a photo: a signed link and its size.
+type photoCopy struct {
+	URL    string `json:"url"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+}
+
+// galleryPhoto is a photo in the gallery page's grid, with what the full
+// screen view needs.
+type galleryPhoto struct {
+	thumbnail
+	// Full is the 1600 px copy.
+	Full photoCopy `json:"full"`
+	// HDURL is a signed link to the 3000 px copy, when there is one.
+	HDURL string `json:"hdUrl,omitempty"`
+	// Status is the family's pick: picked, maybe, skipped or unseen.
+	Status string `json:"status"`
+}
+
 type photosResponse struct {
-	Photos []thumbnail `json:"photos"`
-	Total  int         `json:"total"`
+	Photos []galleryPhoto `json:"photos"`
+	Total  int            `json:"total"`
 	// Next is the offset of the next page, 0 when this is the last.
 	Next int `json:"next"`
 }
 
 // GET /api/galleries/{id}/photos?function=<id>&offset=<n>: a page of one
-// function's thumbnails, in natural filename order.
+// function's photos, in natural filename order.
 func (g *galleriesAPI) photos(w http.ResponseWriter, r *http.Request) {
 	id, ok := galleryID(w, r)
 	if !ok {
@@ -436,25 +456,51 @@ func (g *galleriesAPI) photos(w http.ResponseWriter, r *http.Request) {
 	}
 
 	slices.SortFunc(rows, func(a, b dbgen.FunctionPhotosRow) int { return naturalCompare(a.Filename, b.Filename) })
-	resp := photosResponse{Photos: []thumbnail{}, Total: len(rows)}
+	resp := photosResponse{Photos: []galleryPhoto{}, Total: len(rows)}
 	end := min(offset+photosPage, len(rows))
 	if end < len(rows) {
 		resp.Next = end
 	}
 	now := time.Now()
 	for _, p := range rows[min(offset, end):end] {
-		u, err := bucket.PresignGet(r.Context(), p.Key400, now)
+		photo, err := g.galleryPhoto(r, bucket, p, now)
 		if err != nil {
 			g.serverError(w, r, err)
 			return
 		}
-		tw, th := copySize(int(p.Width), int(p.Height), sizeGrid)
-		resp.Photos = append(resp.Photos, thumbnail{ID: p.ID.String(), Filename: p.Filename, URL: u, Width: tw, Height: th})
+		resp.Photos = append(resp.Photos, photo)
 	}
 	// The links change every signing window; don't let the browser keep the
 	// list longer than one.
 	w.Header().Set("Cache-Control", "private, max-age=600")
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// galleryPhoto signs p's copies. The photographer always gets the 3000 px
+// copy when it exists, whatever the family is allowed to see.
+func (g *galleriesAPI) galleryPhoto(r *http.Request, bucket *storage.Bucket, p dbgen.FunctionPhotosRow, now time.Time) (galleryPhoto, error) {
+	grid, err := bucket.PresignGet(r.Context(), p.Key400, now)
+	if err != nil {
+		return galleryPhoto{}, err
+	}
+	full, err := bucket.PresignGet(r.Context(), p.Key1600, now)
+	if err != nil {
+		return galleryPhoto{}, err
+	}
+	hd := ""
+	if p.Key3000 != nil {
+		if hd, err = bucket.PresignGet(r.Context(), *p.Key3000, now); err != nil {
+			return galleryPhoto{}, err
+		}
+	}
+	tw, th := copySize(int(p.Width), int(p.Height), sizeGrid)
+	fw, fh := copySize(int(p.Width), int(p.Height), sizeSwipe)
+	return galleryPhoto{
+		thumbnail: thumbnail{ID: p.ID.String(), Filename: p.Filename, URL: grid, Width: tw, Height: th},
+		Full:      photoCopy{URL: full, Width: fw, Height: fh},
+		HDURL:     hd,
+		Status:    p.Status,
+	}, nil
 }
 
 // copySize is the size of a photo's copy with its long edge at

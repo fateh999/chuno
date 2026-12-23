@@ -210,6 +210,18 @@ func TestGalleryPhotos(t *testing.T) {
 		u.Query().Get("X-Amz-Signature") == "" || th.Width != 400 || th.Height != 267 {
 		t.Errorf("thumbnail = %+v", th)
 	}
+	// The full screen view gets the 1600 px copy and the family's pick.
+	if !strings.Contains(th.Full.URL, "/"+th.ID+"/1600.webp") || th.Full.Width != 1600 || th.Full.Height != 1067 || th.HDURL != "" || th.Status != pickUnseen {
+		t.Errorf("full copy = %+v", th)
+	}
+	a.exec(`INSERT INTO $schema.picks (photo_id, gallery_id, status, set_at, device_id) VALUES ($1, $2, 'picked', now(), gen_random_uuid())`, th.ID, g.ID)
+	a.exec(`INSERT INTO $schema.picks (photo_id, gallery_id, status, set_at, device_id) VALUES ($1, $2, 'maybe', now(), gen_random_uuid())`, first.Photos[1].ID, g.ID)
+	// The photographer sees the 3000 px copy even when the family can't.
+	a.exec(`UPDATE $schema.photos SET key_3000 = replace(key_1600, '/1600.', '/3000.'), bytes_3000 = 900000 WHERE id = $1`, th.ID)
+	if got := get("function=" + haldi.ID).Photos; got[0].Status != pickPicked || got[1].Status != pickMaybe || got[2].Status != pickUnseen ||
+		!strings.Contains(got[0].HDURL, "/"+th.ID+"/3000.webp") || got[1].HDURL != "" {
+		t.Errorf("picks and HD: %s %s %s %q %q", got[0].Status, got[1].Status, got[2].Status, got[0].HDURL, got[1].HDURL)
+	}
 	// Links stay the same within a signing window, so the browser can cache.
 	if again := get("function=" + haldi.ID); again.Photos[0].URL != th.URL {
 		t.Error("thumbnail link changed between requests")

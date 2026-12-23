@@ -23,9 +23,11 @@ func (q *Queries) CountGalleryPhotos(ctx context.Context, galleryID pgtype.UUID)
 }
 
 const functionPhotos = `-- name: FunctionPhotos :many
-SELECT id, filename, width, height, key_400
-FROM photos
-WHERE gallery_id = $1 AND function_id = $2
+SELECT p.id, p.filename, p.width, p.height, p.key_400, p.key_1600, p.key_3000,
+    COALESCE(k.status, 'unseen')::text AS status
+FROM photos p
+LEFT JOIN picks k ON k.photo_id = p.id
+WHERE p.gallery_id = $1 AND p.function_id = $2
 `
 
 type FunctionPhotosParams struct {
@@ -39,10 +41,13 @@ type FunctionPhotosRow struct {
 	Width    int32
 	Height   int32
 	Key400   string
+	Key1600  string
+	Key3000  *string
+	Status   string
 }
 
-// A function's photos for the gallery page. The caller sorts them by
-// filename in natural order (DSC_2 before DSC_10).
+// A function's photos for the gallery page, with the family's pick. The
+// caller sorts them by filename in natural order (DSC_2 before DSC_10).
 func (q *Queries) FunctionPhotos(ctx context.Context, arg FunctionPhotosParams) ([]FunctionPhotosRow, error) {
 	rows, err := q.db.Query(ctx, functionPhotos, arg.GalleryID, arg.FunctionID)
 	if err != nil {
@@ -58,6 +63,9 @@ func (q *Queries) FunctionPhotos(ctx context.Context, arg FunctionPhotosParams) 
 			&i.Width,
 			&i.Height,
 			&i.Key400,
+			&i.Key1600,
+			&i.Key3000,
+			&i.Status,
 		); err != nil {
 			return nil, err
 		}

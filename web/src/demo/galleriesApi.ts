@@ -1,7 +1,7 @@
 // The dashboard, the gallery page and its settings (galleries.go,
 // gallerypage.go, gallerysettings.go, export.go) in memory.
 import type { ExportPick } from '../copyPicks'
-import { MSG, type GalleriesResponse, type Gallery, type GalleryPage, type GallerySettings, type NewGalleryRequest, type PhotosPage, type Thumbnail } from '../galleries'
+import { MSG, type GalleriesResponse, type Gallery, type GalleryPage, type GalleryPhoto, type GallerySettings, type NewGalleryRequest, type PhotosPage, type Thumbnail } from '../galleries'
 import type { DemoDb, GalleryRow } from './db'
 import { copySize, DAY, fail, iso, json, naturalCompare, newPIN, noContent, notFound, offsetOf, ok, page, type Ctx, type Route } from './http'
 
@@ -64,6 +64,18 @@ function latest(c: Ctx, g: GalleryRow, count: number): Thumbnail[] {
 function thumbnail(c: Ctx, p: DemoDb['photos'][number]): Thumbnail {
   const [width, height] = copySize(p.width, p.height, 400)
   return { id: p.id, filename: p.filename, url: c.bucket.getURL(p.key400), width, height }
+}
+
+/** A photo in the gallery page's grid (galleryPhoto in gallerypage.go). */
+function galleryPhoto(c: Ctx, p: DemoDb['photos'][number]): GalleryPhoto {
+  const [width, height] = copySize(p.width, p.height, 1600)
+  const status = c.db.galleryPicks(p.galleryId).find((k) => k.photoId === p.id)?.status ?? 'unseen'
+  return {
+    ...thumbnail(c, p),
+    full: { url: c.bucket.getURL(p.key1600), width, height },
+    ...(p.key3000 ? { hdUrl: c.bucket.getURL(p.key3000) } : {}),
+    status,
+  }
 }
 
 /** GET /api/galleries/{id}'s answer for g (page in gallerypage.go). The owner sees the link and PIN. */
@@ -181,7 +193,7 @@ function photos(c: Ctx): Response {
   if (!g || !fn) return notFound()
   const rows = c.db.photos.filter((p) => p.galleryId === g.id && p.functionId === fn).sort((a, b) => naturalCompare(a.filename, b.filename))
   const { rows: shown, next } = page(rows, offsetOf(c.url), 120)
-  const body: PhotosPage = { photos: shown.map((p) => thumbnail(c, p)), total: rows.length, next }
+  const body: PhotosPage = { photos: shown.map((p) => galleryPhoto(c, p)), total: rows.length, next }
   return ok(body)
 }
 

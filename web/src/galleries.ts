@@ -1,4 +1,5 @@
 // Types and formatting for galleries (galleries.go).
+import type { PickStatus } from './picks'
 import { timeAgo } from './time'
 
 export type EventType = 'wedding' | 'engagement' | 'pre_wedding' | 'other'
@@ -210,8 +211,18 @@ export interface Thumbnail {
   height: number
 }
 
+/** A photo in the gallery page's grid, with what the full screen view needs. */
+export interface GalleryPhoto extends Thumbnail {
+  /** Signed link to the 1600 px copy, and its size. */
+  full: { url: string; width: number; height: number }
+  /** Signed link to the 3000 px copy, when there is one. */
+  hdUrl?: string
+  /** The family's pick. */
+  status: PickStatus
+}
+
 export interface PhotosPage {
-  photos: Thumbnail[]
+  photos: GalleryPhoto[]
   total: number
   /** Offset of the next page; 0 when this is the last. */
   next: number

@@ -73,6 +73,8 @@ const thumbs = (prefix: string, count: number, next = 0): PhotosPage => ({
     url: `https://bucket.example/${prefix}${i}/400.webp?X-Amz-Signature=x`,
     width: 400,
     height: 267,
+    full: { url: `https://bucket.example/${prefix}${i}/1600.webp?X-Amz-Signature=x`, width: 1600, height: 1067 },
+    status: 'unseen' as const,
   })),
   total: count,
   next,
@@ -280,6 +282,47 @@ describe('Gallery page', () => {
     expect(screen.getByAltText('W_1.JPG')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Choose folder' })).toHaveAttribute('href', '/galleries/g1/upload')
     expect(screen.getByRole('link', { name: 'Gallery settings' })).toHaveAttribute('href', '/galleries/g1/settings')
+  })
+
+  it('marks the picks and opens a photo full screen', async () => {
+    const page = (prefix: string, count: number, next: number): PhotosPage => ({ ...thumbs(prefix, count, next), total: 4 })
+    const first = page('H', 3, 3)
+    first.photos[0].status = 'picked'
+    first.photos[1].status = 'maybe'
+    fetchMock.mockImplementation((url: string) => {
+      if (url === '/api/galleries/g1') return reply(200, draft)
+      if (url === '/api/galleries/g1/photos?function=f1&offset=0') return reply(200, first)
+      if (url === '/api/galleries/g1/photos?function=f1&offset=3') return reply(200, page('J', 1, 0))
+      throw new Error(`unexpected fetch ${url}`)
+    })
+    open(editor)
+    const grid = await screen.findByRole('list', { name: 'Photos' })
+    await waitFor(() => expect(within(grid).getAllByRole('button')).toHaveLength(3))
+    expect(within(grid).getAllByRole('button').map((b) => b.textContent)).toEqual([', picked', 'Maybe', ''])
+
+    fireEvent.click(within(grid).getByAltText('H_1.JPG'))
+    let dialog = screen.getByRole('dialog', { name: 'H_1.JPG, full screen' })
+    expect(within(dialog).getByText('Haldi · 1 of 4')).toBeInTheDocument()
+    expect(within(dialog).getByText('Picked')).toBeInTheDocument()
+    // The photographer looks; the family picks.
+    expect(within(dialog).queryByRole('button', { name: 'Select photo' })).toBeNull()
+    expect(within(dialog).queryByRole('button', { name: 'Previous photo' })).toBeNull()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next photo' }))
+    dialog = screen.getByRole('dialog', { name: 'H_2.JPG, full screen' })
+    expect(within(dialog).getByText('Maybe')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(screen.getByRole('dialog', { name: 'H_3.JPG, full screen' })).toBeInTheDocument()
+    // Past the last loaded photo, the next page loads.
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    dialog = await screen.findByRole('dialog', { name: 'J_1.JPG, full screen' })
+    expect(within(dialog).getByText('Haldi · 4 of 4')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Next photo' })).toBeNull()
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    expect(screen.getByRole('dialog', { name: 'H_3.JPG, full screen' })).toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('shares the link on Copy, which starts the expiry clock', async () => {
